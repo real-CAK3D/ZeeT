@@ -10,7 +10,7 @@ import { alerts, toggleAlert } from '../lib/alerts'
 import { db } from '../lib/db'
 import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
 import { listDevices, getCam, levelMeter } from '../call/media'
-import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile } from '../ui/kit'
+import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag } from '../ui/kit'
 import { NowPlayingEditor } from '../ui/NowPlaying'
 
 type Sec = 'profile' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about'
@@ -79,9 +79,9 @@ function ProfileSec() {
   return (
     <div className="col">
       <div className="row">
-        <Avatar emoji={me.avatar} color={me.color} size={72} url={me.avatar_url} uid={me.id} />
+        <Avatar emoji={me.avatar} color={me.color} size={72} url={me.avatar_url} flair={me.flair} uid={me.id} />
         <div>
-          <div style={{ fontWeight: 900, fontSize: '1.2em' }}>{me.display_name}</div>
+          <div style={{ fontWeight: 900, fontSize: '1.2em' }}><Name p={me} /></div>
           <div className="sub small">@{me.handle} · <span className="lvl">LVL {lvl}</span> · {me.xp} XP</div>
         </div>
       </div>
@@ -156,7 +156,7 @@ function ImagesEditor() {
       <div className="row" style={{ marginTop: -34, paddingLeft: 14, alignItems: 'flex-end' }}>
         <label style={{ cursor: 'pointer', position: 'relative' }}>
           <input type="file" accept="image/*" hidden onChange={(e) => up('avatar', e.target.files?.[0])} />
-          <Avatar emoji={me.avatar} color={me.color} size={76} url={me.avatar_url} />
+          <Avatar emoji={me.avatar} color={me.color} size={76} url={me.avatar_url} flair={me.flair} />
           <span className="imged-cam">{busy === 'avatar' ? '⏳' : '📷'}</span>
         </label>
         <div className="row wrap" style={{ gap: 6 }}>
@@ -694,7 +694,7 @@ function AboutSec() {
         <img src="/icon-192.png" alt="" style={{ width: 64, borderRadius: 16 }} />
         <div>
           <b style={{ fontSize: '1.2em' }}>ZeeT</b>
-          <div className="small sub">Version 0.2.0 · made for friends</div>
+          <div className="small sub">Version 0.3.0 · made for friends</div>
         </div>
       </div>
       {standalone ? (

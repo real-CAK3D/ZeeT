@@ -7,7 +7,7 @@ import { sb, APP_URL, roleRank, type Room, type Profile } from '../lib/supabase'
 import { MODE_THEMES } from '../lib/theme'
 import { alerts, toggleAlert } from '../lib/alerts'
 import { sfx } from '../lib/sounds'
-import { Avatar, QR, Sheet, Toggle, confetti, timeAgo } from '../ui/kit'
+import { Avatar, QR, Sheet, Toggle, confetti, timeAgo, Name, TitleTag } from '../ui/kit'
 
 const openRoom = (r: Room) => window.dispatchEvent(new CustomEvent('zeet:open-room', { detail: r }))
 
@@ -417,7 +417,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                   .filter((f) => f.status === 'accepted')
                   .map((f) => (
                     <div key={f.profile.id} className="row">
-                      <Avatar emoji={f.profile.avatar} color={f.profile.color} size={32} online={!!s.online[f.profile.id]} url={f.profile.avatar_url} />
+                      <Avatar emoji={f.profile.avatar} color={f.profile.color} size={32} online={!!s.online[f.profile.id]} url={f.profile.avatar_url} flair={f.profile.flair} />
                       <span className="grow">{f.profile.display_name}</span>
                       {myRank >= 2 && !members.some((m) => m.user_id === f.profile.id) && (
                         <button
@@ -457,9 +457,9 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
             .sort((a, b) => roleRank(b.role) - roleRank(a.role))
             .map((m) => (
               <div key={m.user_id} className="card row" style={{ padding: 10, opacity: m.banned ? 0.5 : 1 }}>
-                <Avatar emoji={m.zt_profiles?.avatar || '🙂'} color={m.zt_profiles?.color || '#888'} size={36} online={!!s.online[m.user_id]} url={m.zt_profiles?.avatar_url} uid={m.user_id} />
+                <Avatar emoji={m.zt_profiles?.avatar || '🙂'} color={m.zt_profiles?.color || '#888'} size={36} online={!!s.online[m.user_id]} url={m.zt_profiles?.avatar_url} flair={m.zt_profiles?.flair} uid={m.user_id} />
                 <div className="grow">
-                  <b>{m.zt_profiles?.display_name}</b>
+                  <b>{m.zt_profiles && <Name p={m.zt_profiles} />}</b> <TitleTag flair={m.zt_profiles?.flair} />
                   <div className="tiny sub">
                     {m.role === 'owner' ? '👑 Owner' : m.role === 'admin' ? '⭐ Admin' : m.role === 'mod' ? '🛡️ Mod' : 'Member'}
                     {m.banned && ' · banned'}
@@ -592,7 +592,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
             return (
               <div key={b.id} className="card row" style={{ padding: 10 }}>
                 <div style={{ width: 26, textAlign: 'center', fontWeight: 900 }}>{['🥇', '🥈', '🥉'][i] || i + 1}</div>
-                <Avatar emoji={m?.zt_profiles?.avatar || '🙂'} color={m?.zt_profiles?.color || '#888'} size={32} url={m?.zt_profiles?.avatar_url} />
+                <Avatar emoji={m?.zt_profiles?.avatar || '🙂'} color={m?.zt_profiles?.color || '#888'} size={32} url={m?.zt_profiles?.avatar_url} flair={m?.zt_profiles?.flair} />
                 <div className="grow">
                   <div className="row between">
                     <b>{m?.zt_profiles?.display_name || 'Former member'}</b>

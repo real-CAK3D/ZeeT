@@ -49,6 +49,9 @@ export type Profile = {
   gifts_sent: number
   gifts_received: number
   showcase: string[]
+  flair: import('./shop').Flair
+  flair_value: number
+  points_earned: number
 }
 export type Group = { id: string; code: string; name: string; emoji: string; owner_id: string; locked: boolean; created_at: string; role?: string }
 

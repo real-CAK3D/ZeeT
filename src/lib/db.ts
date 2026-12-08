@@ -7,6 +7,7 @@ export type LocalMsg = {
   from: string
   name?: string
   avatar?: string
+  bubble?: string
   text: string
   kind: 'text' | 'image' | 'gif' | 'voice' | 'system'
   data?: string // dataURL for image / voice

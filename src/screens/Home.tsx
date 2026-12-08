@@ -4,7 +4,8 @@ import { app, go, toast, sendToUserLive } from '../lib/app'
 import { sb, type Room } from '../lib/supabase'
 import { levelFor, xpForLevel, MODE_THEMES } from '../lib/theme'
 import { streakMult } from '../lib/levels'
-import { Avatar, Sheet, Scanner, useNow } from '../ui/kit'
+import { fmtPts } from '../lib/shop'
+import { Avatar, Sheet, Scanner, useNow, Name, TitleTag } from '../ui/kit'
 import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
 
@@ -83,7 +84,7 @@ export default function Home() {
 
       <motion.div className="hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
         <div className="row" style={{ position: 'relative', zIndex: 1 }}>
-          <Avatar emoji={me.avatar} color={me.color} size={58} url={me.avatar_url} uid={me.id} />
+          <Avatar emoji={me.avatar} color={me.color} size={58} url={me.avatar_url} flair={me.flair} uid={me.id} />
           <div className="grow">
             <div style={{ fontSize: '1.35em', fontWeight: 900 }}>
               {isBday ? `Happy birthday, ${me.display_name}! 🎂` : `${hi}, ${me.display_name}`}
@@ -94,7 +95,7 @@ export default function Home() {
               </span>
               <span>🔥 {Math.max(streak, me.active_streak)} day streak</span>
               {me.active_streak >= 3 && <span>⚡ {streakMult(me.active_streak)}×</span>}
-              <span className="points">🪙 {me.points}</span>
+              <span className="points">🪙 {fmtPts(me.points)}</span>
             </div>
             <div className="xpbar" style={{ marginTop: 8 }}>
               <motion.div initial={{ width: 0 }} animate={{ width: pct + '%' }} transition={{ type: 'spring', stiffness: 60 }} />
@@ -109,6 +110,9 @@ export default function Home() {
         </button>
         <button className="btn sm" style={{ marginTop: 12, marginLeft: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => go('progress')}>
           🏆 Quests & rewards
+        </button>
+        <button className="btn sm" style={{ marginTop: 12, marginLeft: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => go('shop')}>
+          🛍️ Flair shop
         </button>
       </motion.div>
 
@@ -166,9 +170,9 @@ export default function Home() {
               const o = s.online[f.profile.id]
               return (
                 <div key={f.profile.id} className="card row" style={{ padding: 12, opacity: o ? 1 : 0.6 }}>
-                  <Avatar emoji={f.profile.avatar} color={f.profile.color} size={42} online={!!o && !o.room} live={!!o?.room} url={f.profile.avatar_url} uid={f.profile.id} />
+                  <Avatar emoji={f.profile.avatar} color={f.profile.color} size={42} online={!!o && !o.room} live={!!o?.room} url={f.profile.avatar_url} flair={f.profile.flair} uid={f.profile.id} />
                   <div className="grow" style={{ minWidth: 0 }}>
-                    <b>{f.profile.display_name}</b>
+                    <b><Name p={f.profile} /></b>
                     <div className="tiny sub">{o?.room ? `In ${o.roomName}` : o ? 'Online' : 'Offline'}</div>
                     <NowPlayingLine p={f.profile} compact />
                   </div>

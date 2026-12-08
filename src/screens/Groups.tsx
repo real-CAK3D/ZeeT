@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { app, toast, loadGroups, loadRooms, joinGroup, sendToUserLive } from '../lib/app'
 import { sb, APP_URL, type Group, type Profile, type Room } from '../lib/supabase'
 import { MODE_THEMES } from '../lib/theme'
-import { Avatar, QR, Sheet, Toggle, confetti } from '../ui/kit'
+import { Avatar, QR, Sheet, Toggle, confetti, Name, TitleTag } from '../ui/kit'
 
 const GROUP_EMOJIS = ['👥', '🏫', '🏋️', '🎮', '🎓', '🏀', '⚽', '🎸', '🧪', '🍕', '🌙', '🔥', '👑', '🐺', '🦄', '💜']
 
@@ -192,9 +192,9 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
               return (
                 <div key={m.user_id} className="card" style={{ padding: 10, opacity: m.banned ? 0.5 : 1 }}>
                   <div className="row">
-                    <Avatar emoji={p?.avatar || '🙂'} color={p?.color || '#888'} size={36} url={p?.avatar_url} uid={m.user_id} online={!!s.online[m.user_id]} />
+                    <Avatar emoji={p?.avatar || '🙂'} color={p?.color || '#888'} size={36} url={p?.avatar_url} flair={p?.flair} uid={m.user_id} online={!!s.online[m.user_id]} />
                     <div className="grow" style={{ minWidth: 0 }}>
-                      <b>{p?.display_name}</b> <span className="tiny sub">@{p?.handle}</span>
+                      <b>{p && <Name p={p} />}</b> <span className="tiny sub">@{p?.handle}</span>
                       <div className="tiny sub">
                         {m.role === 'owner' ? '👑 Owner' : m.role === 'admin' ? '⭐ Admin' : 'Member'}
                         {m.banned ? ' · banned' : ` · ${has.size}/${gRooms.length} rooms`}
@@ -252,7 +252,7 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
               <div className="col" style={{ gap: 6, marginTop: 8 }}>
                 {nonMembers.map((f) => (
                   <div key={f.profile.id} className="row">
-                    <Avatar emoji={f.profile.avatar} color={f.profile.color} size={30} url={f.profile.avatar_url} />
+                    <Avatar emoji={f.profile.avatar} color={f.profile.color} size={30} url={f.profile.avatar_url} flair={f.profile.flair} />
                     <span className="grow">{f.profile.display_name}</span>
                     <button
                       className="btn sm"

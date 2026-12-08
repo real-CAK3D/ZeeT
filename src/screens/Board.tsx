@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { app, toast, report } from '../lib/app'
 import { sb, roleRank, type Profile } from '../lib/supabase'
-import { Avatar, PollView, Sheet, confetti, timeAgo } from '../ui/kit'
+import { Avatar, PollView, Sheet, confetti, timeAgo, Name, TitleTag } from '../ui/kit'
 
 type Post = { id: number; author_id: string; room_id: string | null; body: string; poll: { options: string[]; closes_at?: string } | null; pinned: boolean; created_at: string; zt_profiles: Profile }
 const REACTS = ['❤️', '😂', '🔥', '👀', '💯', '😮']
@@ -74,7 +74,7 @@ export default function Board() {
           return (
             <motion.div key={p.id} className="card" layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }}>
               <div className="row">
-                <Avatar emoji={p.zt_profiles?.avatar} color={p.zt_profiles?.color} size={38} url={p.zt_profiles?.avatar_url} uid={p.author_id} />
+                <Avatar emoji={p.zt_profiles?.avatar} color={p.zt_profiles?.color} size={38} url={p.zt_profiles?.avatar_url} flair={p.zt_profiles?.flair} uid={p.author_id} />
                 <div className="grow">
                   <b>{p.zt_profiles?.display_name}</b> {p.pinned && <span className="chip" style={{ padding: '1px 8px' }}>📌 pinned</span>}
                   <div className="tiny sub">@{p.zt_profiles?.handle} · {timeAgo(p.created_at)}</div>

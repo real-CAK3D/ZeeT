@@ -4,7 +4,8 @@ import { sb, type Profile } from '../lib/supabase'
 import { app, toast, sendToUserLive, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, streakMult, titleFor } from '../lib/levels'
-import { Avatar, Sheet, confetti } from './kit'
+import { Avatar, Name, Sheet, TitleTag, confetti } from './kit'
+import { item, shortPts, type Flair } from '../lib/shop'
 import { NowPlayingLine } from './NowPlaying'
 import { sfx } from '../lib/sounds'
 
@@ -12,6 +13,19 @@ type Extra = { friends: number; mutual: number; rooms_shared: number; is_friend:
 type GiftRow = { id: number; from_id: string; gift: string; note: string; created_at: string }
 
 const hrs = (m: number) => (m >= 60 ? `${Math.round(m / 6) / 10}h` : `${m}m`)
+
+/** animated background layer for a profile card (from the flair shop) */
+export function CardFx({ flair }: { flair?: Flair | null }) {
+  const it = item(flair?.card_fx)
+  if (!it) return null
+  return (
+    <div className={'cardfx cardfx-' + it.id} aria-hidden>
+      {it.glyphs?.map((g, i) => (
+        <b key={i} style={{ ['--i' as string]: i }}>{g}</b>
+      ))}
+    </div>
+  )
+}
 
 /** hosts the pop-up; listens for window 'zeet:profile' (detail = user id) */
 export function ProfileCardHost() {
@@ -96,6 +110,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         transition={{ type: 'spring', damping: 20, stiffness: 260 }}
         onClick={(e) => e.stopPropagation()}
       >
+        <CardFx flair={p.flair} />
         <div className="pc-header" style={p.header_url ? { backgroundImage: `url(${p.header_url})` } : undefined}>
           {!p.header_url && <div className="pc-header-art" />}
           <button className="iconbtn pc-close" onClick={onClose} aria-label="Close">✕</button>
@@ -121,13 +136,16 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                 transition={{ delay: 0.3, duration: 1.1, ease: 'easeOut' }}
               />
             </svg>
-            <Avatar emoji={p.avatar} color={p.color} size={92} url={p.avatar_url} online={!!online && !online.room} live={!!online?.room} />
+            <Avatar emoji={p.avatar} color={p.color} size={92} url={p.avatar_url} online={!!online && !online.room} live={!!online?.room} flair={p.flair} />
             <motion.span className="pc-lvl" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.5, type: 'spring' }}>
               {lvl}
             </motion.span>
           </motion.div>
           <div className="pc-names">
-            <h2>{p.display_name}</h2>
+            <h2>
+              <Name p={p} />
+            </h2>
+            <TitleTag flair={p.flair} />
             <div className="sub">
               @{p.handle}
               {p.pronouns && <> · {p.pronouns}</>}
@@ -171,7 +189,19 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
             >
               ✏️ Edit profile
             </button>
-          ) : (
+          ) : null}
+          {(isMe || Object.keys(p.flair || {}).length > 0) && (
+            <button
+              className="btn sm"
+              onClick={() => {
+                onClose()
+                app.set({ tab: 'shop' })
+              }}
+            >
+              🛍️ {isMe ? 'Flair shop' : 'Get flair like this'}
+            </button>
+          )}
+          {isMe ? null : (
             <>
               {isFriend && (
                 <button
@@ -236,6 +266,8 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     {!isMe && <Stat icon="👯" v={String(extra?.mutual ?? '–')} l="Mutual" />}
                     {!isMe && <Stat icon="🏠" v={String(extra?.rooms_shared ?? '–')} l="Shared rooms" />}
                     <Stat icon="🎁" v={String(p.gifts_received)} l="Gifts got" />
+                    <Stat icon="💎" v={shortPts(p.flair_value || 0)} l="Flair value" />
+                    <Stat icon="🪙" v={shortPts(p.points_earned || 0)} l="Points earned" />
                   </div>
                   {tags.length > 0 &&
                     (tagsVisible ? (

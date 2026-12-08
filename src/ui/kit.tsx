@@ -5,29 +5,61 @@ import jsQR from 'jsqr'
 import { app } from '../lib/app'
 import { settings } from '../lib/settings'
 import { currentBackground } from '../lib/theme'
+import { frameProps, item, nameProps, type Flair } from '../lib/shop'
 
 /** open someone's profile card from anywhere */
 export const openProfile = (uid: string) => window.dispatchEvent(new CustomEvent('zeet:profile', { detail: uid }))
 
-export function Avatar({ emoji, color, size = 44, online, live, url, uid }: { emoji: string; color: string; size?: number; online?: boolean; live?: boolean; url?: string | null; uid?: string }) {
+export function Avatar({ emoji, color, size = 44, online, live, url, uid, flair }: { emoji: string; color: string; size?: number; online?: boolean; live?: boolean; url?: string | null; uid?: string; flair?: Flair | null }) {
   const click = uid
     ? (e: React.MouseEvent) => {
         e.stopPropagation()
         openProfile(uid)
       }
     : undefined
+  const fr = frameProps(flair)
+  const fx = item(flair?.avatar_fx)
+  const bw = Math.max(2, Math.round(size / 18))
   return (
     <div
-      className={'avatar' + (uid ? ' clickable' : '')}
+      className={'avatar' + (uid ? ' clickable' : '') + fr.cls + (fx ? ' ' + fx.id.replace('_', '-') : '')}
       onClick={click}
       role={uid ? 'button' : undefined}
       aria-label={uid ? 'View profile' : undefined}
-      style={{ width: size, height: size, fontSize: size * 0.52, background: `radial-gradient(circle at 30% 25%, ${color}ee, ${color}88)` }}
+      style={{ width: size, height: size, fontSize: size * 0.52, background: `radial-gradient(circle at 30% 25%, ${color}ee, ${color}88)`, ['--bw' as string]: bw + 'px', ...fr.style }}
     >
       {url ? <img src={url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : emoji}
+      {fx?.glyphs && size >= 34 && (
+        <span className={'afx afx-' + fx.id} style={{ fontSize: Math.max(10, size * 0.28) }} aria-hidden>
+          {fx.glyphs.map((g, i) => (
+            <b key={i} style={{ ['--i' as string]: i, ['--n' as string]: fx.glyphs!.length }}>{g}</b>
+          ))}
+        </span>
+      )}
       {(online || live) && <i className={'dot' + (live ? ' live' : '')} />}
     </div>
   )
+}
+
+/** a display name wearing its owner's name color / name FX */
+export function Name({ p, className, style }: { p: { display_name: string; flair?: Flair | null }; className?: string; style?: React.CSSProperties }) {
+  const n = nameProps(p.flair)
+  const wave = p.flair?.name_fx === 'nf_wave'
+  return (
+    <span className={n.cls + (className ? ' ' + className : '')} style={{ ...n.style, ...style }} data-text={p.display_name}>
+      {wave
+        ? [...p.display_name].map((ch, i) => (
+            <span key={i} style={{ ['--i' as string]: i }}>{ch === ' ' ? ' ' : ch}</span>
+          ))
+        : p.display_name}
+    </span>
+  )
+}
+
+export function TitleTag({ flair }: { flair?: Flair | null }) {
+  const t = item(flair?.title)
+  if (!t) return null
+  return <span className={'titletag tier-' + t.tier}>{t.name}</span>
 }
 
 /** shrink an image file to a JPEG blob (max side px) */

@@ -9,6 +9,8 @@ import { levelFor } from './lib/theme'
 import { Background, Splash, Toasts, confetti } from './ui/kit'
 import { ProfileCardHost } from './ui/ProfileCard'
 import Progress from './screens/Progress'
+import Shop, { entranceBurst } from './screens/Shop'
+import { item } from './lib/shop'
 import Onboarding from './screens/Onboarding'
 import Home from './screens/Home'
 import Rooms, { joinByCode, RoomDetail } from './screens/Rooms'
@@ -116,9 +118,18 @@ export default function App() {
       const d = (e as CustomEvent).detail
       if (settings.get().xpToasts && d?.xp) toast(`+${d.xp} XP${d.mult > 1 ? ` (${d.mult}×)` : ''}`, '⚡')
     }
+    const ent = (e: Event) => {
+      const d = (e as CustomEvent).detail
+      const it = item(d.id)
+      if (!it) return
+      entranceBurst(it.glyphs?.[0] || '🎉')
+      toast(`${d.name} made an entrance`, it.glyphs?.[0] || '🎉')
+    }
     window.addEventListener('zeet:milestone', ms)
     window.addEventListener('zeet:xp', xp)
+    window.addEventListener('zeet:entrance', ent)
     return () => {
+      window.removeEventListener('zeet:entrance', ent)
       window.removeEventListener('zeet:milestone', ms)
       window.removeEventListener('zeet:xp', xp)
     }
@@ -166,7 +177,7 @@ export default function App() {
   } else if (!s.me) {
     content = <Onboarding />
   } else {
-    const Page = { home: Home, rooms: Rooms, chats: Chats, board: Board, friends: Friends, settings: Settings, progress: Progress }[s.tab]
+    const Page = { home: Home, rooms: Rooms, chats: Chats, board: Board, friends: Friends, settings: Settings, progress: Progress, shop: Shop }[s.tab]
     content = (
       <div className="shell">
         <aside className="side">
@@ -174,7 +185,7 @@ export default function App() {
             <img src="/icon-192.png" alt="" />
             <span className="gradtext">ZeeT</span>
           </div>
-          {[...TABS, { id: 'progress' as Tab, icon: '🏆', label: 'Progress' }, { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
+          {[...TABS, { id: 'progress' as Tab, icon: '🏆', label: 'Progress' }, { id: 'shop' as Tab, icon: '🛍️', label: 'Flair shop' },{ id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
             <button key={t.id} className={'navbtn' + (s.tab === t.id ? ' on' : '')} onClick={() => go(t.id)}>
               <span className="ic">{t.icon}</span>
               {t.label}

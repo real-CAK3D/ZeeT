@@ -8,7 +8,8 @@ import { setModeTheme, MODE_THEMES, levelFor } from '../lib/theme'
 import { audioCtx, sfx } from '../lib/sounds'
 import { RoomSession, camOf, screenOf, type Participant } from './session'
 import { ActivitiesPanel, PollsPanel, TimerView, Whiteboard, WatchTogether } from './Activities'
-import { Avatar, QR, confetti, useNow } from '../ui/kit'
+import { Avatar, Name, QR, confetti, useNow } from '../ui/kit'
+import { bubbleBg } from '../lib/shop'
 import { fmt } from './PreJoin'
 import { fileToDataURL } from '../screens/Chats'
 import { NowPlayingLine } from '../ui/NowPlaying'
@@ -62,7 +63,7 @@ function Tile({ t, level, onPin, pinned, ses, myRank }: { t: TileInfo; level: nu
       <div className="who">
         {!t.isScreen && <span>{t.p.mic ? (speaking ? '🔊' : '🎙️') : '🔇'}</span>}
         <span>
-          {t.isScreen ? `🖥️ ${t.p.name}'s screen` : t.isMe ? `${t.p.name} (you)` : t.p.name}
+          {t.isScreen ? `🖥️ ${t.p.name}'s screen` : <><Name p={{ display_name: t.p.name, flair: t.p.flair }} />{t.isMe && ' (you)'}</>}
         </span>
         {t.p.role !== 'member' && !t.isScreen && <span>{t.p.role === 'owner' ? '👑' : t.p.role === 'admin' ? '⭐' : '🛡️'}</span>}
         {!t.isScreen && t.p.lvl && settings.get().showLevelsOnTiles && <span className="lvl tiny">L{t.p.lvl}</span>}
@@ -484,7 +485,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                     {st.chat.map((m) => (
                       <div key={m.id} className={'msg' + (m.mine ? ' mine' : '')}>
                         {!m.mine && <span style={{ fontSize: 22 }}>{m.avatar}</span>}
-                        <div className="bubble">
+                        <div className="bubble" style={bubbleBg({ bubble: m.bubble }) ? { background: bubbleBg({ bubble: m.bubble }), color: '#fff' } : undefined}>
                           {!m.mine && <div className="tiny" style={{ fontWeight: 800, opacity: 0.8 }}>{m.name}</div>}
                           {m.kind === 'image' && m.data && <img src={m.data} alt="" />}
                           {m.text}
@@ -684,9 +685,9 @@ function PeoplePanel({ ses, hands, myRank }: { ses: RoomSession; hands: Particip
         return (
           <div key={p.peerId} className="card" style={{ padding: 10 }}>
             <div className="row">
-              <Avatar emoji={p.avatar} color={p.color} size={36} url={isMe ? ses.meProfile.avatar_url : f?.avatar_url} uid={p.uid} />
+              <Avatar emoji={p.avatar} color={p.color} size={36} url={isMe ? ses.meProfile.avatar_url : f?.avatar_url} uid={p.uid} flair={p.flair} />
               <div className="grow" style={{ minWidth: 0 }}>
-                <b>{p.name}{isMe && ' (you)'}</b>
+                <b><Name p={{ display_name: p.name, flair: p.flair }} />{isMe && ' (you)'}</b>
                 <div className="tiny sub">
                   {p.role === 'owner' ? '👑 Owner' : p.role === 'admin' ? '⭐ Admin' : p.role === 'mod' ? '🛡️ Mod' : 'Member'} {p.mic ? '🎙️' : '🔇'} {p.cam ? '📹' : ''} {p.screenId ? '🖥️' : ''}
                   {p.playing && ` · 🎮 ${p.playing}`}

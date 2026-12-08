@@ -10,28 +10,28 @@ export const STREAK_STEPS = [
 ]
 
 export const QUESTS = [
-  { id: 'checkin', icon: '👋', name: 'Show up', desc: 'Open ZeeT today', reward: 5, goal: 1, key: 'checked_in' },
-  { id: 'workout15', icon: '💪', name: 'Get moving', desc: '15 min in a Workout room', reward: 60, goal: 15, key: 'mins_workout' },
-  { id: 'study30', icon: '📚', name: 'Lock in', desc: '30 min in a Study room', reward: 50, goal: 30, key: 'mins_study' },
-  { id: 'hangout20', icon: '🛋️', name: 'Hang out', desc: '20 min in any room', reward: 25, goal: 20, key: 'mins_any' },
-  { id: 'chat10', icon: '💬', name: 'Chatty', desc: 'Send 10 messages', reward: 15, goal: 10, key: 'chat_xp' },
-  { id: 'gift1', icon: '🎁', name: 'Generous', desc: 'Send a gift', reward: 10, goal: 1, key: 'gifts' }
+  { id: 'checkin', icon: '👋', name: 'Show up', desc: 'Open ZeeT today', reward: 50, goal: 1, key: 'checked_in' },
+  { id: 'workout15', icon: '💪', name: 'Get moving', desc: '15 min in a Workout room', reward: 600, goal: 15, key: 'mins_workout' },
+  { id: 'study30', icon: '📚', name: 'Lock in', desc: '30 min in a Study room', reward: 500, goal: 30, key: 'mins_study' },
+  { id: 'hangout20', icon: '🛋️', name: 'Hang out', desc: '20 min in any room', reward: 250, goal: 20, key: 'mins_any' },
+  { id: 'chat10', icon: '💬', name: 'Chatty', desc: 'Send 10 messages', reward: 150, goal: 10, key: 'chat_xp' },
+  { id: 'gift1', icon: '🎁', name: 'Generous', desc: 'Send a gift', reward: 100, goal: 1, key: 'gifts' }
 ] as const
 
 export const GIFTS: { id: string; emoji: string; name: string; cost: number }[] = [
-  { id: 'rose', emoji: '🌹', name: 'Rose', cost: 10 },
-  { id: 'heart', emoji: '💜', name: 'Heart', cost: 20 },
-  { id: 'coffee', emoji: '☕', name: 'Coffee', cost: 25 },
-  { id: 'star', emoji: '⭐', name: 'Gold star', cost: 40 },
-  { id: 'pizza', emoji: '🍕', name: 'Pizza', cost: 50 },
-  { id: 'teddy', emoji: '🧸', name: 'Teddy', cost: 60 },
-  { id: 'fire', emoji: '🔥', name: 'On fire', cost: 75 },
-  { id: 'cake', emoji: '🎂', name: 'Cake', cost: 80 },
-  { id: 'trophy', emoji: '🏆', name: 'Trophy', cost: 100 },
-  { id: 'rocket', emoji: '🚀', name: 'Rocket', cost: 150 },
-  { id: 'crown', emoji: '👑', name: 'Crown', cost: 250 },
-  { id: 'diamond', emoji: '💎', name: 'Diamond', cost: 500 },
-  { id: 'unicorn', emoji: '🦄', name: 'Unicorn', cost: 1000 }
+  { id: 'rose', emoji: '🌹', name: 'Rose', cost: 100 },
+  { id: 'heart', emoji: '💜', name: 'Heart', cost: 200 },
+  { id: 'coffee', emoji: '☕', name: 'Coffee', cost: 250 },
+  { id: 'star', emoji: '⭐', name: 'Gold star', cost: 400 },
+  { id: 'pizza', emoji: '🍕', name: 'Pizza', cost: 500 },
+  { id: 'teddy', emoji: '🧸', name: 'Teddy', cost: 600 },
+  { id: 'fire', emoji: '🔥', name: 'On fire', cost: 750 },
+  { id: 'cake', emoji: '🎂', name: 'Cake', cost: 800 },
+  { id: 'trophy', emoji: '🏆', name: 'Trophy', cost: 1000 },
+  { id: 'rocket', emoji: '🚀', name: 'Rocket', cost: 1500 },
+  { id: 'crown', emoji: '👑', name: 'Crown', cost: 2500 },
+  { id: 'diamond', emoji: '💎', name: 'Diamond', cost: 5000 },
+  { id: 'unicorn', emoji: '🦄', name: 'Unicorn', cost: 10000 }
 ]
 export const giftEmoji = (id: string) => GIFTS.find((g) => g.id === id)?.emoji || '🎁'
 

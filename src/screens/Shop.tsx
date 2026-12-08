@@ -1,0 +1,212 @@
+import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { sb } from '../lib/supabase'
+import { app, toast, refreshMe } from '../lib/app'
+import { SHOP, SLOTS, TIERS, fmtPts, shortPts, item, type Flair, type ShopItem, type Slot } from '../lib/shop'
+import { Avatar, Name, TitleTag, confetti } from '../ui/kit'
+import { CardFx } from '../ui/ProfileCard'
+import { sfx } from '../lib/sounds'
+
+export async function loadOwned(uid: string) {
+  const { data } = await sb.from('zt_owned').select('item_id').eq('user_id', uid)
+  return new Set((data || []).map((r) => r.item_id as string))
+}
+
+export function entranceBurst(glyph: string) {
+  const el = document.createElement('div')
+  el.className = 'entrance-burst'
+  el.textContent = glyph
+  document.body.appendChild(el)
+  setTimeout(() => el.remove(), 1700)
+  confetti({ count: 120, emoji: glyph })
+}
+
+export default function Shop() {
+  const me = app.use((s) => s.me)!
+  const [owned, setOwned] = useState<Set<string>>(new Set())
+  const [slot, setSlot] = useState<Slot>('frame')
+  const [sel, setSel] = useState<ShopItem | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    loadOwned(me.id).then(setOwned)
+    refreshMe()
+  }, [me.id])
+
+  const flair: Flair = me.flair || {}
+  const preview: Flair = sel ? { ...flair, [sel.slot]: sel.id } : flair
+  const items = SHOP.filter((i) => i.slot === slot).sort((a, b) => a.price - b.price)
+  const next = useMemo(() => SHOP.filter((i) => !owned.has(i.id) && i.price > me.points).sort((a, b) => a.price - b.price)[0], [owned, me.points])
+  const ownedCount = owned.size
+
+  const buy = async (it: ShopItem) => {
+    if (!confirm(`Buy ${it.name} for ${fmtPts(it.price)} points? Points can't be refunded.`)) return
+    setBusy(true)
+    const { data, error } = await sb.rpc('zt_buy_item', { p_item: it.id })
+    setBusy(false)
+    if (error) return toast(error.message, '⚠️')
+    if (!data.ok) return toast(data.reason, '🤔')
+    setOwned(new Set([...owned, it.id]))
+    sfx('done')
+    if (it.slot === 'entrance') entranceBurst(it.glyphs?.[0] || '🎉')
+    else confetti({ count: it.tier === 'mythic' ? 260 : it.tier === 'legendary' ? 180 : 100, emoji: it.glyphs?.[0] })
+    toast(`${it.name} unlocked and equipped!`, '🛍️')
+    await refreshMe()
+  }
+  const equip = async (s: Slot, id: string | null) => {
+    const { error } = await sb.rpc('zt_equip', { p_slot: s, p_item: id })
+    if (error) return toast(error.message, '⚠️')
+    sfx('tick')
+    await refreshMe()
+  }
+
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <div className="row between">
+        <h1 style={{ margin: 0 }}>Flair shop</h1>
+        <b className="points" style={{ fontSize: '1.3em' }}>🪙 {fmtPts(me.points)}</b>
+      </div>
+
+      <motion.div className="card" style={{ position: 'relative', overflow: 'hidden' }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+        <CardFx flair={preview} />
+        <div className="shop-hero" style={{ position: 'relative', zIndex: 1 }}>
+          <div style={{ padding: 18 }}>
+            <Avatar emoji={me.avatar} color={me.color} size={96} url={me.avatar_url} flair={preview} />
+          </div>
+          <div className="info grow">
+            <div style={{ fontSize: '1.5em' }}>
+              <Name p={{ display_name: me.display_name, flair: preview }} />
+            </div>
+            <TitleTag flair={preview} />
+            <div className="tiny sub" style={{ marginTop: 6 }}>
+              {ownedCount} owned · collection worth 🪙 {fmtPts(me.flair_value || 0)}
+            </div>
+            {item(preview.bubble)?.v && (
+              <div className="bubble-prev" style={{ background: item(preview.bubble)!.v, display: 'inline-block', marginTop: 6 }}>
+                hey, you joining? 👀
+              </div>
+            )}
+          </div>
+        </div>
+        {sel && <div className="tiny sub" style={{ position: 'relative', zIndex: 1 }}>Previewing <b>{sel.name}</b></div>}
+      </motion.div>
+
+      {next && (
+        <div className="card">
+          <div className="row between small">
+            <span>Next up: <b>{next.name}</b> <span className={'tier-' + next.tier}>· {TIERS[next.tier].name}</span></span>
+            <span className="sub">{fmtPts(next.price - me.points)} to go</span>
+          </div>
+          <div className="xpbar thin" style={{ height: 8 }}>
+            <motion.i initial={{ width: 0 }} animate={{ width: Math.min(100, (me.points / next.price) * 100) + '%' }} transition={{ duration: 0.9 }} />
+          </div>
+          <div className="tiny sub" style={{ marginTop: 4 }}>Workout rooms earn the fastest: about 1,200 points an hour, up to 3,000 with a streak and friends.</div>
+        </div>
+      )}
+
+      <div className="tabs">
+        {SLOTS.map((s) => (
+          <button key={s.id} className={'chip' + (slot === s.id ? ' on' : '')} onClick={() => { setSlot(s.id); setSel(null) }}>
+            {s.icon} {s.name}
+          </button>
+        ))}
+      </div>
+      <div className="small sub" style={{ marginTop: -6 }}>{SLOTS.find((s) => s.id === slot)!.desc}</div>
+
+      <div className="shop-grid">
+        {items.map((it, i) => {
+          const has = owned.has(it.id)
+          const on = flair[it.slot] === it.id
+          const can = me.points >= it.price
+          const streakLock = it.req_streak && me.best_streak < it.req_streak
+          return (
+            <motion.button
+              key={it.id}
+              className={'shopcell ' + it.tier + (sel?.id === it.id ? ' sel' : '') + (on ? ' equipped' : '')}
+              onClick={() => setSel(sel?.id === it.id ? null : it)}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: Math.min(i * 0.03, 0.4) }}
+              whileTap={{ scale: 0.95 }}
+            >
+              <span className="tierbar" style={{ background: TIERS[it.tier].color }} />
+              <Swatch it={it} me={me} flair={flair} />
+              <b className="small">{it.name}</b>
+              <span className="tiny" style={{ color: TIERS[it.tier].color, fontWeight: 800 }}>{TIERS[it.tier].name}</span>
+              {has ? (
+                <span className="tiny sub">{on ? 'Equipped' : 'Owned'}</span>
+              ) : streakLock ? (
+                <span className="tiny">🔥 {it.req_streak}-day streak · 🪙 {shortPts(it.price)}</span>
+              ) : (
+                <span className={'price' + (can ? '' : ' cant')}>🪙 {fmtPts(it.price)}</span>
+              )}
+            </motion.button>
+          )
+        })}
+      </div>
+
+      <AnimatePresence>
+        {sel && (
+          <motion.div className="card row" style={{ position: 'sticky', bottom: 84, zIndex: 5, gap: 10 }} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <b>{sel.name}</b>
+              <div className="tiny sub">{TIERS[sel.tier].name} · {SLOTS.find((s) => s.id === sel.slot)!.name}</div>
+            </div>
+            {owned.has(sel.id) ? (
+              flair[sel.slot] === sel.id ? (
+                <button className="btn" onClick={() => equip(sel.slot, null)}>Take off</button>
+              ) : (
+                <button className="btn primary" onClick={() => equip(sel.slot, sel.id)}>Equip</button>
+              )
+            ) : sel.req_streak && me.best_streak < sel.req_streak ? (
+              <button className="btn" disabled>Needs {sel.req_streak}-day streak</button>
+            ) : me.points >= sel.price ? (
+              <button className="btn primary" disabled={busy} onClick={() => buy(sel)}>Buy · 🪙 {fmtPts(sel.price)}</button>
+            ) : (
+              <button className="btn" disabled>Need {fmtPts(sel.price - me.points)} more</button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function Swatch({ it, me, flair }: { it: ShopItem; me: NonNullable<ReturnType<typeof app.get>['me']>; flair: Flair }) {
+  const f: Flair = { ...flair, [it.slot]: it.id }
+  if (it.slot === 'frame' || it.slot === 'avatar_fx')
+    return (
+      <div className="shop-swatch">
+        <Avatar emoji={me.avatar} color={me.color} size={48} url={me.avatar_url} flair={it.slot === 'frame' ? { frame: it.id } : { avatar_fx: it.id, frame: flair.frame }} />
+      </div>
+    )
+  if (it.slot === 'name_color' || it.slot === 'name_fx')
+    return (
+      <div className="shop-swatch" style={{ fontSize: '1.15em', maxWidth: '100%', overflow: 'hidden' }}>
+        <Name p={{ display_name: me.display_name, flair: it.slot === 'name_color' ? { name_color: it.id } : { name_fx: it.id, name_color: flair.name_color } }} />
+      </div>
+    )
+  if (it.slot === 'title')
+    return (
+      <div className="shop-swatch">
+        <TitleTag flair={f} />
+      </div>
+    )
+  if (it.slot === 'card_fx')
+    return (
+      <div className="shop-swatch" style={{ position: 'relative', width: '100%', borderRadius: 12, overflow: 'hidden', background: 'var(--bg2)' }}>
+        <CardFx flair={{ card_fx: it.id }} />
+      </div>
+    )
+  if (it.slot === 'bubble')
+    return (
+      <div className="shop-swatch">
+        <span className="bubble-prev" style={{ background: it.v }}>yo 👋</span>
+      </div>
+    )
+  return (
+    <div className="shop-swatch" style={{ fontSize: 40 }}>
+      {it.glyphs?.[0] || '🎉'}
+    </div>
+  )
+}

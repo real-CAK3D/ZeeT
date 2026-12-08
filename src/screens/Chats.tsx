@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react'
 import { app, sendDM, clearThread, sendToUserLive, toast } from '../lib/app'
 import { db, threadMsgs, type LocalMsg } from '../lib/db'
 import { settings } from '../lib/settings'
-import { Avatar, Sheet, timeAgo, useNow } from '../ui/kit'
+import { Avatar, Sheet, timeAgo, useNow, Name, TitleTag } from '../ui/kit'
 import { NowPlayingLine } from '../ui/NowPlaying'
 
 export async function fileToDataURL(file: Blob, maxSide = 900, quality = 0.75): Promise<string> {
@@ -69,10 +69,10 @@ export default function Chats() {
             transition={{ delay: i * 0.03 }}
             onClick={() => app.set((st) => ({ openDM: f.profile.id, unread: { ...st.unread, [f.profile.id]: 0 } }))}
           >
-            <Avatar emoji={f.profile.avatar} color={f.profile.color} size={46} online={!!s.online[f.profile.id]} url={f.profile.avatar_url} />
+            <Avatar emoji={f.profile.avatar} color={f.profile.color} size={46} online={!!s.online[f.profile.id]} url={f.profile.avatar_url} flair={f.profile.flair} />
             <div className="grow" style={{ minWidth: 0 }}>
               <div className="row between">
-                <b>{f.profile.display_name}</b>
+                <b><Name p={f.profile} /></b>
                 {m && <span className="tiny sub">{timeAgo(m.ts)}</span>}
               </div>
               <div className="small sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -152,9 +152,9 @@ function Thread({ friendId }: { friendId: string }) {
         <button className="iconbtn" onClick={() => app.set({ openDM: null })} aria-label="Back">
           ←
         </button>
-        <Avatar emoji={f.avatar} color={f.color} size={40} online={!!s.online[f.id]} url={f.avatar_url} uid={f.id} />
+        <Avatar emoji={f.avatar} color={f.color} size={40} online={!!s.online[f.id]} url={f.avatar_url} flair={f.flair} uid={f.id} />
         <div className="grow" style={{ minWidth: 0 }}>
-          <b>{f.display_name}</b>
+          <b><Name p={f} /></b>
           <NowPlayingLine p={f} compact />
         </div>
         <button className="iconbtn" title="Nudge" onClick={() => sendToUserLive(f.id, 'nudge', {}).then(() => toast('Nudged!', '👉'))}>

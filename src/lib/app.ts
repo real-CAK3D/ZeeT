@@ -6,7 +6,7 @@ import { sfx, vibrate } from './sounds'
 import { settings } from './settings'
 import { checkAlerts } from './alerts'
 
-export type Tab = 'home' | 'rooms' | 'chats' | 'board' | 'friends' | 'settings' | 'progress'
+export type Tab = 'home' | 'rooms' | 'chats' | 'board' | 'friends' | 'settings' | 'progress' | 'shop'
 export type FriendRow = { profile: Profile; status: 'pending' | 'accepted'; incoming: boolean }
 export type Online = { uid: string; room?: string | null; roomName?: string | null; mode?: string | null; at: number }
 export type Toast = { id: string; text: string; icon?: string; action?: { label: string; run: () => void } }
@@ -113,7 +113,12 @@ async function afterProfile() {
   sb.channel('zt-profiles')
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'zt_profiles' }, (p) => {
       const id = (p.new as Profile).id
-      if (id === app.get().userId) return
+      if (id === app.get().userId) {
+        // my own points / XP / flair changed on the server: show it right away
+        const me = app.get().me
+        if (me) app.set({ me: { ...me, ...(p.new as Profile) } })
+        return
+      }
       if (!app.get().friends.some((f) => f.profile.id === id)) return
       clearTimeout(t)
       t = window.setTimeout(loadFriends, 800)

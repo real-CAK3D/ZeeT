@@ -4,7 +4,7 @@ import { sb, type Profile } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, MODE_MULT, QUESTS, STREAK_STEPS, TIER_COLOR, streakMult, titleFor } from '../lib/levels'
-import { Avatar, confetti } from '../ui/kit'
+import { Avatar, confetti, Name, TitleTag } from '../ui/kit'
 import { GiftSheet } from '../ui/ProfileCard'
 
 type Daily = { day: string; mins_workout: number; mins_study: number; mins_any: number; chat_xp: number; gifts: number; claimed: string[]; checked_in: boolean }
@@ -13,7 +13,7 @@ export default function Progress() {
   const s = app.use()
   const me = s.me!
   const [daily, setDaily] = useState<Daily | null>(null)
-  const [board, setBoard] = useState<'xp' | 'streak' | 'workout' | 'study'>('xp')
+  const [board, setBoard] = useState<'xp' | 'streak' | 'workout' | 'study' | 'flex'>('xp')
   const [giftTo, setGiftTo] = useState<Profile | null>(null)
   const today = new Date().toISOString().slice(0, 10)
 
@@ -45,7 +45,7 @@ export default function Progress() {
   }
 
   const crew: Profile[] = [me, ...s.friends.filter((f) => f.status === 'accepted').map((f) => f.profile)]
-  const key = { xp: (p: Profile) => p.xp, streak: (p: Profile) => p.active_streak, workout: (p: Profile) => p.mins_workout, study: (p: Profile) => p.mins_study }[board]
+  const key = { xp: (p: Profile) => p.xp, streak: (p: Profile) => p.active_streak, workout: (p: Profile) => p.mins_workout, study: (p: Profile) => p.mins_study, flex: (p: Profile) => p.flair_value || 0 }[board]
   const ranked = [...crew].sort((a, b) => key(b) - key(a))
 
   return (
@@ -54,7 +54,7 @@ export default function Progress() {
 
       <motion.div className="card hero prog-hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
         <div className="row">
-          <Avatar emoji={me.avatar} color={me.color} size={64} url={me.avatar_url} uid={me.id} />
+          <Avatar emoji={me.avatar} color={me.color} size={64} url={me.avatar_url} flair={me.flair} uid={me.id} />
           <div className="grow">
             <div className="tiny sub">{titleFor(lvl)}</div>
             <div style={{ fontWeight: 900, fontSize: '1.6em' }}>Level {lvl}</div>
@@ -140,9 +140,9 @@ export default function Progress() {
         <div className="row between">
           <h3 style={{ margin: 0 }}>🏆 Friends leaderboard</h3>
           <div className="seg">
-            {(['xp', 'streak', 'workout', 'study'] as const).map((b) => (
+            {(['xp', 'streak', 'workout', 'study', 'flex'] as const).map((b) => (
               <button key={b} className={board === b ? 'on' : ''} onClick={() => setBoard(b)}>
-                {b === 'xp' ? 'XP' : b === 'streak' ? '🔥' : b === 'workout' ? '💪' : '📚'}
+                {b === 'xp' ? 'XP' : b === 'streak' ? '🔥' : b === 'workout' ? '💪' : b === 'study' ? '📚' : '💎'}
               </button>
             ))}
           </div>
@@ -151,9 +151,9 @@ export default function Progress() {
           {ranked.map((p, i) => (
             <motion.div key={p.id} layout className={'lbrow' + (p.id === me.id ? ' me' : '')}>
               <span className="rank">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</span>
-              <Avatar emoji={p.avatar} color={p.color} size={32} url={p.avatar_url} uid={p.id} />
-              <span className="grow ellipsis">{p.display_name} <span className="tiny sub">L{levelFor(p.xp)}</span></span>
-              <b>{board === 'xp' ? p.xp.toLocaleString() : board === 'streak' ? p.active_streak + 'd' : Math.round(key(p) / 6) / 10 + 'h'}</b>
+              <Avatar emoji={p.avatar} color={p.color} size={32} url={p.avatar_url} flair={p.flair} uid={p.id} />
+              <span className="grow ellipsis"><Name p={p} /> <span className="tiny sub">L{levelFor(p.xp)}</span></span>
+              <b>{board === 'xp' ? p.xp.toLocaleString() : board === 'streak' ? p.active_streak + 'd' : board === 'flex' ? '🪙 ' + (p.flair_value || 0).toLocaleString() : Math.round(key(p) / 6) / 10 + 'h'}</b>
               {p.id !== me.id && (
                 <button className="iconbtn sm" aria-label={'Gift ' + p.display_name} onClick={() => setGiftTo(p)}>
                   🎁

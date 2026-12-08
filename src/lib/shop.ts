@@ -1,0 +1,57 @@
+import raw from './shop.json'
+
+export type Slot = 'frame' | 'avatar_fx' | 'name_color' | 'name_fx' | 'title' | 'card_fx' | 'entrance' | 'bubble'
+export type Tier = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
+export type ShopItem = { id: string; slot: Slot; name: string; price: number; tier: Tier; req_streak?: number; v?: string; anim?: string; glyphs?: string[] }
+export type Flair = Partial<Record<Slot, string>>
+
+export const SHOP = raw as ShopItem[]
+const byId = new Map(SHOP.map((i) => [i.id, i]))
+export const item = (id?: string | null) => (id ? byId.get(id) : undefined)
+
+export const SLOTS: { id: Slot; icon: string; name: string; desc: string }[] = [
+  { id: 'frame', icon: '⭕', name: 'Frames', desc: 'A border around your picture' },
+  { id: 'avatar_fx', icon: '💫', name: 'Avatar FX', desc: 'Make your picture move' },
+  { id: 'name_color', icon: '🎨', name: 'Name color', desc: 'Color your display name' },
+  { id: 'name_fx', icon: '✨', name: 'Name FX', desc: 'Animate your display name' },
+  { id: 'title', icon: '🏷️', name: 'Titles', desc: 'A tag under your name' },
+  { id: 'card_fx', icon: '🪪', name: 'Card FX', desc: 'Animated profile card background' },
+  { id: 'entrance', icon: '🚪', name: 'Entrances', desc: 'Everyone sees it when you join a room' },
+  { id: 'bubble', icon: '💬', name: 'Chat bubbles', desc: 'Color your messages in rooms' }
+]
+
+export const TIERS: Record<Tier, { name: string; color: string }> = {
+  common: { name: 'Common', color: '#94a3b8' },
+  rare: { name: 'Rare', color: '#38bdf8' },
+  epic: { name: 'Epic', color: '#a855f7' },
+  legendary: { name: 'Legendary', color: '#f59e0b' },
+  mythic: { name: 'Mythic', color: '#f43f5e' }
+}
+
+export const fmtPts = (n: number) => n.toLocaleString()
+export const shortPts = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(n % 1e6 ? 1 : 0) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n))
+
+/** CSS custom properties + classes for an equipped look */
+export function frameProps(f?: Flair | null) {
+  const fr = item(f?.frame)
+  return fr ? { cls: ' fr' + (fr.anim ? ' fr-' + fr.anim : ''), style: { ['--fr' as string]: fr.v } } : { cls: '', style: {} }
+}
+export function nameProps(f?: Flair | null) {
+  const nc = item(f?.name_color)
+  const nf = item(f?.name_fx)
+  let cls = 'uname'
+  const style: Record<string, string> = {}
+  if (nc?.v) {
+    if (nc.v.startsWith('linear')) {
+      cls += ' grad'
+      style['--nc'] = nc.v
+    } else style.color = nc.v
+  }
+  if (nf) cls += ' ' + nf.id.replace('_', '-')
+  return { cls, style }
+}
+export const bubbleBg = (f?: Flair | null) => item(f?.bubble)?.v
+export const entranceGlyph = (f?: Flair | null) => {
+  const e = item(f?.entrance)
+  return e ? e.glyphs?.[0] || '🎉' : null
+}

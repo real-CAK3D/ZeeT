@@ -23,6 +23,7 @@ export type Participant = {
   bday: string | null
   lvl?: number
   photo?: string | null
+  flair?: import('../lib/shop').Flair
   joinSound: string
   group: string
   joinedAt: number
@@ -144,6 +145,7 @@ export class RoomSession {
       bday: this.meProfile.birthday ? this.meProfile.birthday.slice(5) : null,
       lvl: Math.floor(Math.sqrt(Math.max(0, this.meProfile.xp) / 10)) + 1,
       photo: this.meProfile.avatar_url,
+      flair: this.meProfile.flair || {},
       joinSound: this.meProfile.join_sound,
       group: '',
       joinedAt: Date.now(),
@@ -157,7 +159,10 @@ export class RoomSession {
     for (const ev of ROOM_EVENTS) this.ch.on('broadcast', { event: ev }, ({ payload }) => this.onEvent(ev, payload))
     this.ch.on('presence', { event: 'sync' }, () => this.onPresence())
     this.ch.on('presence', { event: 'join' }, ({ newPresences }) => {
-      for (const p of newPresences as unknown as Participant[]) if (p.peerId !== this.peerId && Date.now() - p.joinedAt < 15000) playJoin(p.joinSound)
+      for (const p of newPresences as unknown as Participant[]) if (p.peerId !== this.peerId && Date.now() - p.joinedAt < 15000) {
+          playJoin(p.joinSound)
+          if (p.flair?.entrance) window.dispatchEvent(new CustomEvent('zeet:entrance', { detail: { id: p.flair.entrance, name: p.name } }))
+        }
     })
     this.ch.on('presence', { event: 'leave' }, () => sfx('leave'))
     await new Promise<void>((resolve, reject) => {
@@ -175,6 +180,7 @@ export class RoomSession {
     })
     this.store.set({ status: 'live' })
     playJoin(this.meProfile.join_sound)
+    if (this.meProfile.flair?.entrance) window.dispatchEvent(new CustomEvent('zeet:entrance', { detail: { id: this.meProfile.flair.entrance, name: this.meProfile.display_name } }))
     this.send('state-req', { from: this.peerId })
     this.send('hist-req', { from: this.peerId })
     this.startLoops()
@@ -565,7 +571,7 @@ export class RoomSession {
 
   // ---------- chat / reactions / sounds ----------
   async sendChat(text: string, kind: LocalMsg['kind'] = 'text', data?: string) {
-    const m: LocalMsg = { id: uid(), thread: 'room:' + this.room.id, from: this.meProfile.id, name: this.meProfile.display_name, avatar: this.meProfile.avatar, text, kind, data, ts: Date.now(), mine: true }
+    const m: LocalMsg = { id: uid(), thread: 'room:' + this.room.id, from: this.meProfile.id, name: this.meProfile.display_name, avatar: this.meProfile.avatar, bubble: this.meProfile.flair?.bubble, text, kind, data, ts: Date.now(), mine: true }
     await saveMsg(m)
     this.store.set((s) => ({ chat: [...s.chat, m].slice(-300) }))
     this.send('chat', m as unknown as Record<string, unknown>)
