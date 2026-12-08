@@ -111,4 +111,4 @@ export async function sendToUser(userId: string, event: string, payload: Record<
 
 export const APP_URL = typeof location !== 'undefined' && location.hostname !== 'localhost' && !location.hostname.startsWith('192.')
   ? location.origin
-  : 'https://zeet-app.vercel.app'
+  : 'https://zeetchat.vercel.app'
