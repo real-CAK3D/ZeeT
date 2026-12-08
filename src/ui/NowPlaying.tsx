@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import type { Profile } from '../lib/supabase'
 import { app, updateProfile, toast } from '../lib/app'
-import { GAMES, PLATFORMS, PLATFORM_ICON, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam } from '../lib/nowplaying'
+import { GAMES, PLATFORMS, PLATFORM_ICON, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord } from '../lib/nowplaying'
 import { Sheet, Toggle } from './kit'
 
 /** small "now playing" lines under a friend */
@@ -40,6 +40,85 @@ export function NowPlayingLine({ p, compact }: { p: Profile; compact?: boolean }
   )
 }
 
+/** a fold-open setup walkthrough */
+function Guide({ icon, title, sub, on, children }: { icon: string; title: string; sub?: string; on?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="card" style={{ padding: 12 }}>
+      <button className="row" style={{ width: '100%', textAlign: 'left', gap: 10 }} onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span style={{ fontSize: 22 }}>{icon}</span>
+        <span className="grow">
+          <b>{title}</b>
+          {sub && <div className="tiny sub">{on ? '✅ ' : ''}{sub}</div>}
+        </span>
+        <span className="sub">{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div className="col" style={{ marginTop: 10 }}>
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Discord via Lanyard: the one way to show Xbox, PlayStation and most PC games (Rockstar, Epic, Battle.net…) */
+function DiscordGuide({ music }: { music?: boolean }) {
+  const me = app.use((s) => s.me)!
+  const [id, setId] = useState(me.discord_id || '')
+  const [busy, setBusy] = useState(false)
+  async function link() {
+    const clean = id.trim()
+    if (!clean) {
+      await updateProfile({ discord_id: null })
+      return toast('Discord unlinked', '💬')
+    }
+    if (!/^\d{15,21}$/.test(clean)) return toast("That's not a Discord user ID. It's only numbers (see step 4)", '⚠️')
+    setBusy(true)
+    const c = await checkDiscord(clean)
+    setBusy(false)
+    if (!c.ok) return toast(c.why || 'Lanyard cannot see you yet', '💬')
+    await updateProfile({ discord_id: clean })
+    toast(c.game ? `Linked! Lanyard sees you playing ${c.game} (${c.platform})` : c.song ? `Linked! Lanyard sees you listening to ${c.song}` : 'Linked! Start a game and it shows up within a minute', '🎮')
+  }
+  return (
+    <Guide icon="💬" title={music ? 'Spotify through Discord' : 'Xbox, PlayStation & PC (through Discord)'} sub={me.discord_id ? 'Linked' : music ? "No Spotify app needed if your Spotify is connected to Discord" : 'Covers Xbox, PlayStation, Rockstar, Epic, Battle.net, Minecraft…'} on={!!me.discord_id}>
+      <ol className="steps small">
+        {!music && (
+          <li>
+            In Discord go to <b>User Settings → Connections</b> and add <b>Xbox</b> and/or <b>PlayStation Network</b>. Turn on <b>Display on profile</b> and <b>Display … as your status</b>. PC games show automatically while Discord is open.
+          </li>
+        )}
+        {music && (
+          <li>
+            In Discord go to <b>User Settings → Connections</b>, add <b>Spotify</b>, and turn on <b>Display Spotify as your status</b>.
+          </li>
+        )}
+        <li>
+          Join the free Lanyard server so ZeeT can read your status:{' '}
+          <a href="https://discord.gg/lanyard" target="_blank" rel="noreferrer">
+            discord.gg/lanyard
+          </a>
+          . Just stay in it, nothing else to do.
+        </li>
+        <li>
+          Turn on <b>User Settings → Advanced → Developer Mode</b>.
+        </li>
+        <li>
+          Click your profile picture (bottom left) → <b>Copy User ID</b>, and paste it here:
+        </li>
+      </ol>
+      <div className="row">
+        <input className="in grow" inputMode="numeric" placeholder="Discord user ID (numbers)" value={id} onChange={(e) => setId(e.target.value)} />
+        <button className="btn" disabled={busy} onClick={link}>
+          {busy ? 'Checking…' : me.discord_id ? 'Update' : 'Link'}
+        </button>
+      </div>
+      <p className="tiny sub">Your Discord status must not be Invisible. Xbox and PlayStation only report through Discord. They don't share it with apps directly.</p>
+    </Guide>
+  )
+}
+
 /** edit my music + game status */
 export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: () => void }) {
   const me = app.use((s) => s.me)!
@@ -49,6 +128,8 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
   const [track, setTrack] = useState('')
   const [artist, setArtist] = useState('')
   const [steam, setSteam] = useState(me?.steam_id || '')
+  const [steamKey, setSteamKey] = useState('')
+  const [spId, setSpId] = useState('')
   const list = useMemo(() => {
     const s = q.trim().toLowerCase()
     return s ? GAMES.filter((g) => g.toLowerCase().includes(s)).slice(0, 30) : GAMES.slice(0, 40)
@@ -102,26 +183,59 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
             ))}
           </div>
           <div className="sep" />
-          <h3>🚂 Link Steam (automatic)</h3>
-          <p className="tiny sub">Paste your Steam profile link or ID. Your Steam profile and game details must be public. PlayStation and Xbox don't offer a public way to share this, so pick those games above.</p>
-          <div className="row">
-            <input className="in grow" placeholder="steamcommunity.com/id/yourname" value={steam} onChange={(e) => setSteam(e.target.value)} />
-            <button
-              className="btn"
-              onClick={async () => {
-                if (!steam.trim()) {
-                  await updateProfile({ steam_id: null })
-                  return toast('Steam unlinked', '🚂')
+          <h3 style={{ marginBottom: 0 }}>Show it automatically</h3>
+          <p className="tiny sub" style={{ marginTop: 0 }}>Hook up one of these once and your game updates by itself.</p>
+          <DiscordGuide />
+          <Guide icon="🚂" title="Steam" sub={me.steam_id ? 'Linked' : 'PC games on Steam'} on={!!me.steam_id}>
+            <ol className="steps small">
+              <li>
+                Make your Steam profile public: Steam → your name → <b>Edit Profile → Privacy Settings</b>, set <b>My profile</b> and <b>Game details</b> to <b>Public</b>.
+              </li>
+              <li>
+                Get your own free Steam key at{' '}
+                <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">
+                  steamcommunity.com/dev/apikey
+                </a>
+                . For “Domain” type <b>zeetchat.vercel.app</b>, tick the box, and press Register. If Steam says “too many requests”, wait an hour and try again. Your account needs a Steam Guard phone and at least $5 spent on Steam.
+              </li>
+              <li>Paste the key here (it's 32 letters and numbers, only you can see it):</li>
+            </ol>
+            <div className="row">
+              <input className="in grow" placeholder={myKeys().steam_key ? 'Key saved ✓ (paste to replace)' : 'Steam Web API key'} value={steamKey} onChange={(e) => setSteamKey(e.target.value.trim())} autoComplete="off" />
+              <button
+                className="btn"
+                disabled={!/^[A-Fa-f0-9]{32}$/.test(steamKey)}
+                onClick={() =>
+                  saveMyKeys({ steam_key: steamKey })
+                    .then(() => (setSteamKey(''), toast('Steam key saved', '🔑')))
+                    .catch((e) => toast(e.message, '⚠️'))
                 }
-                const id = await resolveSteam(steam)
-                if (!id) return toast('Could not find that Steam profile (or Steam is not set up yet)', '🚂')
-                await updateProfile({ steam_id: id })
-                toast('Steam linked!', '🚂')
-              }}
-            >
-              {me.steam_id ? 'Update' : 'Link'}
-            </button>
-          </div>
+              >
+                Save
+              </button>
+            </div>
+            <ol className="steps small" start={4}>
+              <li>Paste your Steam profile link (or the 17-digit Steam ID) and press Link:</li>
+            </ol>
+            <div className="row">
+              <input className="in grow" placeholder="steamcommunity.com/id/yourname" value={steam} onChange={(e) => setSteam(e.target.value)} />
+              <button
+                className="btn"
+                onClick={async () => {
+                  if (!steam.trim()) {
+                    await updateProfile({ steam_id: null })
+                    return toast('Steam unlinked', '🚂')
+                  }
+                  const id = await resolveSteam(steam)
+                  if (!id) return toast(myKeys().steam_key ? 'Could not find that Steam profile' : 'Could not find that profile. Add your Steam key first, or paste the 17-digit ID', '🚂')
+                  await updateProfile({ steam_id: id })
+                  toast('Steam linked!', '🚂')
+                }}
+              >
+                {me.steam_id ? 'Update' : 'Link'}
+              </button>
+            </div>
+          </Guide>
           <div className="setrow">
             <span className="grow">Show my game to friends</span>
             <Toggle on={me.show_game} onChange={(v) => updateProfile({ show_game: v })} />
@@ -154,10 +268,59 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
                 <button className="btn" style={{ background: '#1db954', color: 'black' }} onClick={connectSpotify} disabled={!spotifyAvailable()}>
                   Connect Spotify
                 </button>
-                {!spotifyAvailable() && <p className="tiny sub">Spotify linking turns on once the ZeeT Spotify app ID is added.</p>}
+                <p className="tiny sub">
+                  {myKeys().spotify_client_id
+                    ? 'Using your own Spotify app.'
+                    : sharedSpotify()
+                      ? "ZeeT's Spotify app only lets in people the creators added (Spotify allows 5). If it says no, set up your own below. It's free and takes 2 minutes."
+                      : 'Set up your own free Spotify app below to turn this on.'}
+                </p>
               </>
             )}
           </div>
+          <Guide icon="🛠️" title="Use your own Spotify app" sub={myKeys().spotify_client_id ? 'Client ID saved' : 'Free, about 2 minutes'} on={!!myKeys().spotify_client_id}>
+            <ol className="steps small">
+              <li>
+                Go to{' '}
+                <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">
+                  developer.spotify.com/dashboard
+                </a>{' '}
+                and log in with your normal Spotify account. Accept the terms if it asks.
+              </li>
+              <li>
+                Press <b>Create app</b>. Name it anything (like “My ZeeT”), any description.
+              </li>
+              <li>
+                In <b>Redirect URIs</b> paste exactly <code>{location.origin}</code> and press Add.
+              </li>
+              <li>
+                Under “Which API/SDKs are you planning to use?” tick <b>Web API</b>, agree, and press <b>Save</b>.
+              </li>
+              <li>
+                Open the app's <b>Settings</b>, copy the <b>Client ID</b> (you don't need the secret) and paste it here:
+              </li>
+            </ol>
+            <div className="row">
+              <input className="in grow" placeholder={myKeys().spotify_client_id ? 'Saved ✓ (paste to replace)' : 'Client ID'} value={spId} onChange={(e) => setSpId(e.target.value.trim())} autoComplete="off" />
+              <button
+                className="btn"
+                disabled={!/^[A-Za-z0-9]{32}$/.test(spId)}
+                onClick={() =>
+                  saveMyKeys({ spotify_client_id: spId })
+                    .then(() => {
+                      setSpId('')
+                      disconnectSpotify()
+                      toast('Saved! Now press Connect Spotify', '🎵')
+                    })
+                    .catch((e) => toast(e.message, '⚠️'))
+                }
+              >
+                Save
+              </button>
+            </div>
+            <p className="tiny sub">Your own app is in “development mode”, which is fine: you're its owner, so it works for you.</p>
+          </Guide>
+          <DiscordGuide music />
           <h3>Or set it by hand</h3>
           <input className="in" placeholder="Song" value={track} onChange={(e) => setTrack(e.target.value)} />
           <input className="in" placeholder="Artist" value={artist} onChange={(e) => setArtist(e.target.value)} />

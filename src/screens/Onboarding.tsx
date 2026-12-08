@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { createProfile } from '../lib/app'
+import { sb } from '../lib/supabase'
 import { Avatar, COLORS, EMOJIS, confetti } from '../ui/kit'
 
 export default function Onboarding() {
@@ -40,8 +41,12 @@ export default function Onboarding() {
             <button className="btn primary block" onClick={() => setStep(1)}>
               Let's go →
             </button>
+            <button className="btn ghost block" onClick={() => setStep(9)}>
+              I already have an account · Log in
+            </button>
           </div>
         )}
+        {step === 9 && <LoginForm onBack={() => setStep(0)} />}
         {step === 1 && (
           <div className="col">
             <h2 style={{ marginTop: 0 }}>What should friends call you?</h2>
@@ -89,5 +94,48 @@ export default function Onboarding() {
         )}
       </motion.div>
     </div>
+  )
+}
+
+/** username + password sign-in for people who set a password on another device */
+export function LoginForm({ onBack }: { onBack?: () => void }) {
+  const [user, setUser] = useState('')
+  const [pass, setPass] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function login(e?: React.FormEvent) {
+    e?.preventDefault()
+    setBusy(true)
+    setErr('')
+    try {
+      const { data: email, error } = await sb.rpc('zt_login_email', { p_username: user.replace(/^@/, '') })
+      if (error) throw error
+      if (!email) throw new Error('No account with that username has a password yet')
+      const r = await sb.auth.signInWithPassword({ email, password: pass })
+      if (r.error) throw new Error('Wrong username or password')
+      location.reload()
+    } catch (e: any) {
+      setErr(e.message || 'Could not log in')
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="col" onSubmit={login}>
+      <h2 style={{ marginTop: 0 }}>Log in</h2>
+      <input className="in" placeholder="Username" autoComplete="username" autoCapitalize="none" value={user} onChange={(e) => setUser(e.target.value)} autoFocus />
+      <input className="in" type="password" placeholder="Password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} />
+      {err && <div style={{ color: 'var(--danger)' }}>{err}</div>}
+      <div className="row">
+        {onBack && (
+          <button type="button" className="btn" onClick={onBack}>
+            Back
+          </button>
+        )}
+        <button className="btn primary grow" disabled={busy || user.trim().length < 3 || pass.length < 6}>
+          {busy ? 'Logging in…' : 'Log in'}
+        </button>
+      </div>
+      <div className="tiny sub">Only works after you set a password in Settings → Account on your other device.</div>
+    </form>
   )
 }

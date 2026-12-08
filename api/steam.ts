@@ -1,10 +1,12 @@
 // Vercel serverless route: /api/steam?id=<steamid64>  or  /api/steam?resolve=<vanity name>
-// Needs the STEAM_API_KEY environment variable (free key: https://steamcommunity.com/dev/apikey).
+// Uses the caller's own key from the x-steam-key header if present, else the STEAM_API_KEY
+// environment variable (free key: https://steamcommunity.com/dev/apikey).
 // The friend's Steam profile + "Game details" must be public for the game to show.
 const json = (body: unknown, status = 200, maxAge = 30) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}, s-maxage=${maxAge}` }
+    // the answer doesn't depend on whose key asked, but a "not configured" error does, so vary on it
+    headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}, s-maxage=${maxAge}`, vary: 'x-steam-key' }
   })
 
 async function steam(path: string, key: string) {
@@ -14,8 +16,10 @@ async function steam(path: string, key: string) {
 }
 
 export async function GET(request: Request) {
-  const key = process.env.STEAM_API_KEY
-  if (!key) return json({ error: 'Steam not configured' }, 503, 300)
+  // a user's own key (sent by the app) is used first, then the shared one
+  const own = request.headers.get('x-steam-key') || ''
+  const key = /^[A-Fa-f0-9]{32}$/.test(own) ? own : process.env.STEAM_API_KEY
+  if (!key) return json({ error: 'Steam not configured' }, 503, 60)
   const url = new URL(request.url)
   try {
     const resolve = url.searchParams.get('resolve')

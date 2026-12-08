@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { app, go, updateProfile, toast, unblockUser } from '../lib/app'
-import { APP_URL, sb, uploadImage, type Profile } from '../lib/supabase'
+import { app, go, updateProfile, toast, unblockUser, refreshMe } from '../lib/app'
+import { APP_URL, APP_ROLES, appRank, sb, uploadImage, type AppRole, type Profile } from '../lib/supabase'
 import { BADGES, CARD_STYLES, SOCIALS, TAG_PLATFORMS, iconUrl } from '../lib/levels'
 import { settings, defaultSettings } from '../lib/settings'
 import { PALETTES, STYLES, BACKGROUNDS, levelFor } from '../lib/theme'
@@ -11,12 +11,13 @@ import { db } from '../lib/db'
 import { VERSION, BUILD, COMMIT, updates, applyUpdate, checkForUpdate } from '../lib/updates'
 import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
 import { listDevices, getCam, levelMeter } from '../call/media'
-import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag } from '../ui/kit'
+import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag, RoleBadge } from '../ui/kit'
 import { NowPlayingEditor } from '../ui/NowPlaying'
 
-type Sec = 'profile' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about'
+type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about'
 const SECS: [Sec, string][] = [
   ['profile', '🙂 Profile'],
+  ['account', '👤 Account'],
   ['look', '🎨 Look & feel'],
   ['av', '🎥 Audio & video'],
   ['alerts', '🔔 Alerts'],
@@ -58,6 +59,7 @@ export default function Settings() {
       </div>
       <motion.div key={sec} className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         {sec === 'profile' && <ProfileSec />}
+        {sec === 'account' && <AccountSec />}
         {sec === 'look' && <LookSec />}
         {sec === 'av' && <AVSec />}
         {sec === 'alerts' && <AlertsSec />}
@@ -666,6 +668,115 @@ function DataSec() {
       </button>
       <button className="btn" onClick={() => { if (confirm('Reset all settings to default?')) settings.set(defaultSettings) }}>
         ↺ Reset settings
+      </button>
+    </div>
+  )
+}
+
+function AccountSec() {
+  const me = app.use((s) => s.me)!
+  const [uname, setUname] = useState(me.handle)
+  const [cur, setCur] = useState('')
+  const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState('')
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState('')
+  const u = uname.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)
+  const rank = appRank(me.app_role)
+
+  async function run(what: string, fn: () => Promise<void>) {
+    setBusy(what)
+    try {
+      await fn()
+    } catch (e: any) {
+      toast(e.message || 'Something went wrong', '⚠️')
+    }
+    setBusy('')
+  }
+  const saveName = () =>
+    run('name', async () => {
+      const { error } = await sb.rpc('zt_change_username', { p_username: u })
+      if (error) throw error
+      await refreshMe()
+      toast('Username changed to @' + u, '✅')
+    })
+  const savePw = () =>
+    run('pw', async () => {
+      if (pw !== pw2) throw new Error("The two passwords don't match")
+      const { error } = await sb.rpc('zt_set_login', { p_username: u, p_password: pw, p_current: me.has_login ? cur : null })
+      if (error) throw error
+      setCur('')
+      setPw('')
+      setPw2('')
+      await refreshMe()
+      toast(me.has_login ? 'Password changed' : 'Password set! You can log in anywhere now', '🔑')
+    })
+  const redeem = () =>
+    run('code', async () => {
+      const { data, error } = await sb.rpc('zt_redeem_code', { p_code: code })
+      if (error) throw error
+      if (!data?.ok) throw new Error(data?.reason || 'That code did not work')
+      setCode('')
+      await refreshMe()
+      confetti()
+      const r = APP_ROLES[data.role as AppRole]
+      toast(`You're now ${r.label} ${r.icon}`, '🎉')
+    })
+  async function logout() {
+    if (!me.has_login && !confirm("You haven't set a password, so you can't log back in to this account. Log out anyway?")) return
+    await sb.auth.signOut()
+    location.reload()
+  }
+
+  return (
+    <div className="col">
+      {me.app_role && (
+        <div className="row" style={{ gap: 10 }}>
+          <RoleBadge role={me.app_role} />
+          <span className="small sub">{APP_ROLES[me.app_role].desc}</span>
+        </div>
+      )}
+      {rank >= 3 && (
+        <button className="btn primary" onClick={() => go('admin')}>
+          🛠️ Open the admin page
+        </button>
+      )}
+      <h3 style={{ margin: '6px 0 0' }}>Username</h3>
+      <div className="row">
+        <input className="in grow" value={uname} onChange={(e) => setUname(e.target.value)} autoCapitalize="none" />
+        <button className="btn" disabled={!!busy || u.length < 3 || u === me.handle} onClick={saveName}>
+          Save
+        </button>
+      </div>
+      <div className="tiny sub">@{u || '...'} · friends add you with this. Your display name is in Profile.</div>
+
+      <h3 style={{ margin: '10px 0 0' }}>{me.has_login ? 'Change password' : 'Set a password'}</h3>
+      {!me.has_login && (
+        <div className="card small" style={{ borderColor: 'var(--warn)' }}>
+          ⚠️ Right now this account only lives on this device. Set a password so you can log in on your phone, another computer, or after clearing your browser.
+        </div>
+      )}
+      <form className="col" onSubmit={(e) => (e.preventDefault(), savePw())}>
+        <input type="text" autoComplete="username" value={u} readOnly hidden />
+        {me.has_login && <input className="in" type="password" placeholder="Current password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />}
+        <input className="in" type="password" placeholder="New password (6+ characters)" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+        <input className="in" type="password" placeholder="Type it again" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+        <button className="btn primary" disabled={!!busy || pw.length < 6 || !pw2 || (me.has_login && !cur)}>
+          {busy === 'pw' ? 'Saving…' : me.has_login ? 'Change password' : 'Set password'}
+        </button>
+      </form>
+      <div className="tiny sub">To log in somewhere else: open ZeeT, tap “I already have an account”, and use @{me.handle} with your password.</div>
+
+      <h3 style={{ margin: '10px 0 0' }}>Have a code?</h3>
+      <div className="row">
+        <input className="in grow" placeholder="ZEET-XXXX-XXXX-XXXX" value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" />
+        <button className="btn" disabled={!!busy || code.replace(/[^a-z0-9]/gi, '').length < 8} onClick={redeem}>
+          Redeem
+        </button>
+      </div>
+
+      <button className="btn danger" style={{ marginTop: 12 }} onClick={logout}>
+        Log out
       </button>
     </div>
   )

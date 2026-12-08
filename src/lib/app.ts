@@ -6,7 +6,7 @@ import { sfx, vibrate } from './sounds'
 import { settings } from './settings'
 import { checkAlerts } from './alerts'
 
-export type Tab = 'home' | 'rooms' | 'chats' | 'board' | 'friends' | 'settings' | 'progress' | 'shop'
+export type Tab = 'home' | 'rooms' | 'chats' | 'board' | 'friends' | 'settings' | 'progress' | 'shop' | 'admin'
 export type FriendRow = { profile: Profile; status: 'pending' | 'accepted'; incoming: boolean }
 export type Online = { uid: string; room?: string | null; roomName?: string | null; mode?: string | null; at: number }
 export type Toast = { id: string; text: string; icon?: string; action?: { label: string; run: () => void } }

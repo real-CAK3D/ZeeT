@@ -6,6 +6,7 @@ import { app } from '../lib/app'
 import { settings } from '../lib/settings'
 import { currentBackground } from '../lib/theme'
 import { frameProps, item, nameProps, type Flair } from '../lib/shop'
+import { APP_ROLES, type AppRole } from '../lib/supabase'
 
 /** open someone's profile card from anywhere */
 export const openProfile = (uid: string) => window.dispatchEvent(new CustomEvent('zeet:profile', { detail: uid }))
@@ -42,16 +43,35 @@ export function Avatar({ emoji, color, size = 44, online, live, url, uid, flair 
 }
 
 /** a display name wearing its owner's name color / name FX */
-export function Name({ p, className, style }: { p: { display_name: string; flair?: Flair | null }; className?: string; style?: React.CSSProperties }) {
+export function Name({ p, className, style }: { p: { display_name: string; flair?: Flair | null; app_role?: AppRole | null }; className?: string; style?: React.CSSProperties }) {
   const n = nameProps(p.flair)
   const wave = p.flair?.name_fx === 'nf_wave'
+  const role = p.app_role && APP_ROLES[p.app_role]
   return (
+    <>
     <span className={n.cls + (className ? ' ' + className : '')} style={{ ...n.style, ...style }} data-text={p.display_name}>
       {wave
         ? [...p.display_name].map((ch, i) => (
             <span key={i} style={{ ['--i' as string]: i }}>{ch === ' ' ? ' ' : ch}</span>
           ))
         : p.display_name}
+    </span>
+    {role && (
+      <span className="rolemark" title={role.label} aria-label={role.label}>
+        {role.icon}
+      </span>
+    )}
+    </>
+  )
+}
+
+/** big role badge for profile cards */
+export function RoleBadge({ role }: { role?: AppRole | null }) {
+  if (!role || !APP_ROLES[role]) return null
+  const r = APP_ROLES[role]
+  return (
+    <span className={'rolebadge role-' + role} style={{ ['--rc' as string]: r.color }} title={r.desc}>
+      {r.icon} {r.label}
     </span>
   )
 }

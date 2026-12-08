@@ -1,14 +1,42 @@
 import { app, updateProfile, toast } from './app'
-import type { Listening } from './supabase'
+import { sb, type Listening } from './supabase'
+
+// ================= my own connection keys (private, synced to my account) =================
+type Keys = { steam_key?: string | null; spotify_client_id?: string | null }
+const KEYS = 'zeet:keys'
+export function myKeys(): Keys {
+  try {
+    return JSON.parse(localStorage.getItem(KEYS) || '{}')
+  } catch {
+    return {}
+  }
+}
+/** pull my saved keys from the server (so they follow me to other devices) */
+export async function loadMyKeys() {
+  const uid = app.get().userId
+  if (!uid) return
+  const { data } = await sb.from('zt_user_secrets').select('steam_key,spotify_client_id').eq('user_id', uid).maybeSingle()
+  if (data) localStorage.setItem(KEYS, JSON.stringify(data))
+}
+export async function saveMyKeys(patch: Keys) {
+  const next = { ...myKeys(), ...patch }
+  const { error } = await sb.from('zt_user_secrets').upsert({ user_id: app.get().userId, ...next, updated_at: new Date().toISOString() })
+  if (error) throw new Error(error.message.includes('check') ? "That doesn't look like the right kind of key" : error.message)
+  localStorage.setItem(KEYS, JSON.stringify(next))
+}
 
 // ================= Spotify (PKCE, runs entirely on the device) =================
-const SPOTIFY_ID = import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined
+const SHARED_SPOTIFY_ID = import.meta.env.VITE_SPOTIFY_CLIENT_ID as string | undefined
 const SCOPES = 'user-read-currently-playing user-read-playback-state'
-const redirect = () => location.origin + '/spotify-callback'
-type Tok = { access: string; refresh: string; exp: number }
+// must match the Redirect URI in the Spotify app exactly: https://zeetchat.vercel.app (no slash)
+const redirect = () => location.origin
+type Tok = { access: string; refresh: string; exp: number; cid?: string }
 const TOK = 'zeet:spotify'
 
-export const spotifyAvailable = () => !!SPOTIFY_ID
+/** my own Spotify app's Client ID wins over the shared ZeeT one */
+export const spotifyClientId = () => myKeys().spotify_client_id || SHARED_SPOTIFY_ID || ''
+export const sharedSpotify = () => !!SHARED_SPOTIFY_ID
+export const spotifyAvailable = () => !!spotifyClientId()
 export const spotifyLinked = () => !!localStorage.getItem(TOK)
 
 const b64url = (buf: ArrayBuffer | Uint8Array) =>
@@ -18,36 +46,43 @@ const b64url = (buf: ArrayBuffer | Uint8Array) =>
     .replace(/=+$/, '')
 
 export async function connectSpotify() {
-  if (!SPOTIFY_ID) return toast('Spotify is not set up yet (needs a Spotify app ID)', '🎵')
+  const cid = spotifyClientId()
+  if (!cid) return toast('Add your Spotify Client ID first', '🎵')
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)))
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
-  localStorage.setItem('zeet:spotify-verifier', verifier)
-  const q = new URLSearchParams({ client_id: SPOTIFY_ID, response_type: 'code', redirect_uri: redirect(), scope: SCOPES, code_challenge_method: 'S256', code_challenge: challenge })
+  localStorage.setItem('zeet:spotify-verifier', JSON.stringify({ verifier, cid }))
+  const q = new URLSearchParams({ client_id: cid, response_type: 'code', redirect_uri: redirect(), scope: SCOPES, state: 'zeet-spotify', code_challenge_method: 'S256', code_challenge: challenge })
   location.href = 'https://accounts.spotify.com/authorize?' + q
 }
 
 /** called on boot: finishes the Spotify sign-in if we came back from it */
 export async function finishSpotifyLogin() {
-  if (location.pathname !== '/spotify-callback') return
-  const code = new URLSearchParams(location.search).get('code')
-  const verifier = localStorage.getItem('zeet:spotify-verifier')
+  const q = new URLSearchParams(location.search)
+  const back = q.get('state') === 'zeet-spotify' || location.pathname === '/spotify-callback'
+  if (!back) return
+  const code = q.get('code')
+  const denied = q.get('error')
+  let saved: { verifier: string; cid: string } | null = null
+  try {
+    saved = JSON.parse(localStorage.getItem('zeet:spotify-verifier') || 'null')
+  } catch {}
   history.replaceState(null, '', '/')
-  if (!code || !verifier || !SPOTIFY_ID) return
+  localStorage.removeItem('zeet:spotify-verifier')
+  if (denied) return toast(denied === 'access_denied' ? 'Spotify connect cancelled' : 'Spotify said no. Is your Spotify email added under User Management in the Spotify app?', '🎵')
+  if (!code || !saved?.verifier) return
   const r = await fetch('https://accounts.spotify.com/api/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: SPOTIFY_ID, grant_type: 'authorization_code', code, redirect_uri: redirect(), code_verifier: verifier })
+    body: new URLSearchParams({ client_id: saved.cid, grant_type: 'authorization_code', code, redirect_uri: redirect(), code_verifier: saved.verifier })
   })
-  localStorage.removeItem('zeet:spotify-verifier')
-  if (!r.ok) return toast('Spotify sign-in failed', '🎵')
-  const j = await r.json()
-  saveTok(j)
+  if (!r.ok) return toast('Spotify sign-in failed. Check the Redirect URI in your Spotify app is exactly ' + redirect(), '🎵')
+  saveTok(await r.json(), saved.cid)
   toast('Spotify connected! Your music shows on your profile.', '🎵')
 }
 
-function saveTok(j: any) {
+function saveTok(j: any, cid?: string) {
   const old = getTok()
-  localStorage.setItem(TOK, JSON.stringify({ access: j.access_token, refresh: j.refresh_token || old?.refresh, exp: Date.now() + (j.expires_in - 60) * 1000 }))
+  localStorage.setItem(TOK, JSON.stringify({ access: j.access_token, refresh: j.refresh_token || old?.refresh, exp: Date.now() + (j.expires_in - 60) * 1000, cid: cid || old?.cid }))
 }
 function getTok(): Tok | null {
   try {
@@ -63,7 +98,7 @@ async function accessToken() {
   const r = await fetch('https://accounts.spotify.com/api/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: SPOTIFY_ID!, grant_type: 'refresh_token', refresh_token: t.refresh })
+    body: new URLSearchParams({ client_id: t.cid || spotifyClientId(), grant_type: 'refresh_token', refresh_token: t.refresh })
   })
   if (!r.ok) {
     localStorage.removeItem(TOK)
@@ -108,22 +143,28 @@ async function pollSpotify() {
   }
 }
 
-// ================= Steam (server route holds the API key) =================
+// ================= Steam (the ZeeT server route, using my own key if I added one) =================
+function steamFetch(q: string) {
+  const k = myKeys().steam_key
+  return fetch('/api/steam?' + q, k ? { headers: { 'x-steam-key': k } } : undefined).catch(() => null)
+}
 export async function resolveSteam(input: string): Promise<string | null> {
   const s = input.trim()
   const m = s.match(/(\d{17})/)
   if (m) return m[1]
   const vanity = s.replace(/\/$/, '').split('/').pop() || ''
-  const r = await fetch('/api/steam?resolve=' + encodeURIComponent(vanity)).catch(() => null)
+  const r = await steamFetch('resolve=' + encodeURIComponent(vanity))
   if (!r?.ok) return null
   return (await r.json()).steamid || null
 }
+let steamGame: string | null = null
 async function pollSteam() {
   const me = app.get().me
   if (!me?.steam_id || !me.show_game) return
-  const r = await fetch('/api/steam?id=' + me.steam_id).catch(() => null)
+  const r = await steamFetch('id=' + me.steam_id)
   if (!r?.ok) return
   const j = await r.json()
+  steamGame = j.game || null
   const cur = me.game
   if (j.game) {
     if (!cur || cur.title !== j.game) updateProfile({ game: { title: j.game, platform: 'Steam', at: Date.now(), source: 'steam' } })
@@ -132,11 +173,70 @@ async function pollSteam() {
   }
 }
 
+// ================= Discord (via Lanyard): Xbox, PlayStation, PC games, Spotify =================
+// Works for anyone in the Lanyard Discord server (discord.gg/lanyard) with their
+// Xbox / PlayStation accounts connected in Discord and "Display on profile" on.
+const DISCORD_PLATFORM: Record<string, string> = { xbox: 'Xbox', ps4: 'PlayStation', ps5: 'PlayStation', desktop: 'PC', samsung: 'Mobile', ios: 'Mobile', android: 'Mobile', embedded: 'PC' }
+export type LanyardCheck = { ok: boolean; why?: string; game?: string; platform?: string; song?: string }
+export async function checkDiscord(id: string): Promise<LanyardCheck> {
+  const r = await fetch('https://api.lanyard.rest/v1/users/' + id).catch(() => null)
+  if (!r) return { ok: false, why: "Couldn't reach Lanyard" }
+  const j = await r.json().catch(() => null)
+  if (!j?.success) return { ok: false, why: j?.error?.message || 'Not monitored yet: join discord.gg/lanyard with this Discord account first' }
+  const d = j.data
+  const act = (d.activities || []).find((a: any) => a.type === 0)
+  return {
+    ok: true,
+    game: act?.name,
+    platform: act ? DISCORD_PLATFORM[act.platform || 'desktop'] || 'PC' : undefined,
+    song: d.listening_to_spotify && d.spotify ? `${d.spotify.song} · ${d.spotify.artist}` : undefined
+  }
+}
+let discordIdle = 0
+async function pollDiscord() {
+  const me = app.get().me
+  if (!me?.discord_id || (!me.show_game && !me.show_listening)) return
+  const r = await fetch('https://api.lanyard.rest/v1/users/' + me.discord_id).catch(() => null)
+  const j = r?.ok ? await r.json().catch(() => null) : null
+  if (!j?.success) return
+  const d = j.data
+  const patch: { game?: any; listening?: any } = {}
+
+  // game: Steam (if it sees one) wins; a hand-set game stays for 20 minutes
+  const act = (d.activities || []).find((a: any) => a.type === 0)
+  const cur = me.game
+  const manualFresh = cur?.source === 'manual' && Date.now() - cur.at < 20 * 60 * 1000
+  if (me.show_game && !steamGame && !manualFresh) {
+    if (act) {
+      const platform = DISCORD_PLATFORM[act.platform || 'desktop'] || 'PC'
+      if (!cur || cur.title !== act.name || cur.platform !== platform) patch.game = { title: act.name, platform, at: Date.now(), source: 'discord' }
+    } else if (cur?.source === 'discord') patch.game = null
+  }
+
+  // music: only when Spotify isn't linked directly
+  if (me.show_listening && !spotifyLinked()) {
+    const sp = d.listening_to_spotify ? d.spotify : null
+    const lc = me.listening
+    if (sp) {
+      discordIdle = 0
+      if (!lc || lc.track !== sp.song || lc.artist !== sp.artist)
+        patch.listening = { track: sp.song, artist: sp.artist, art: sp.album_art_url, url: sp.track_id ? 'https://open.spotify.com/track/' + sp.track_id : undefined, at: Date.now(), source: 'discord' } as Listening
+    } else if (lc?.source === 'discord' && ++discordIdle >= 2) patch.listening = null
+  }
+  if (Object.keys(patch).length) updateProfile(patch)
+}
+
+let started = false
 export function startNowPlaying() {
-  pollSpotify()
-  pollSteam()
+  if (started) return
+  started = true
+  loadMyKeys().finally(() => {
+    pollSpotify()
+    pollSteam().finally(pollDiscord)
+  })
   setInterval(() => !document.hidden && pollSpotify(), 25000)
   setInterval(() => !document.hidden && pollSteam(), 60000)
+  setInterval(() => !document.hidden && pollDiscord(), 30000)
 }
 
 export const PLATFORMS = ['PC', 'Steam', 'PlayStation', 'Xbox', 'Nintendo Switch', 'Mobile', 'Roblox', 'Epic Games', 'Battle.net', 'VR', 'Browser', 'Other']

@@ -11,6 +11,8 @@ import { ProfileCardHost } from './ui/ProfileCard'
 import UpdateBanner from './ui/UpdateBanner'
 import Progress from './screens/Progress'
 import Shop, { entranceBurst } from './screens/Shop'
+import Admin from './screens/Admin'
+import { appRank } from './lib/supabase'
 import { item } from './lib/shop'
 import Onboarding from './screens/Onboarding'
 import Home from './screens/Home'
@@ -180,7 +182,8 @@ export default function App() {
   } else if (!s.me) {
     content = <Onboarding />
   } else {
-    const Page = { home: Home, rooms: Rooms, chats: Chats, board: Board, friends: Friends, settings: Settings, progress: Progress, shop: Shop }[s.tab]
+    const staff = appRank(s.me.app_role) >= 3
+    const Page = { home: Home, rooms: Rooms, chats: Chats, board: Board, friends: Friends, settings: Settings, progress: Progress, shop: Shop, admin: staff ? Admin : Home }[s.tab]
     content = (
       <div className="shell">
         <aside className="side">
@@ -188,7 +191,7 @@ export default function App() {
             <img src="/icon-192.png" alt="" />
             <span className="gradtext">ZeeT</span>
           </div>
-          {[...TABS, { id: 'progress' as Tab, icon: '🏆', label: 'Progress' }, { id: 'shop' as Tab, icon: '🛍️', label: 'Flair shop' },{ id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
+          {[...TABS, { id: 'progress' as Tab, icon: '🏆', label: 'Progress' }, { id: 'shop' as Tab, icon: '🛍️', label: 'Flair shop' }, ...(staff ? [{ id: 'admin' as Tab, icon: '🛠️', label: 'Admin' }] : []), { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
             <button key={t.id} className={'navbtn' + (s.tab === t.id ? ' on' : '')} onClick={() => go(t.id)}>
               <span className="ic">{t.icon}</span>
               {t.label}

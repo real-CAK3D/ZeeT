@@ -52,7 +52,21 @@ export type Profile = {
   flair: import('./shop').Flair
   flair_value: number
   points_earned: number
+  app_role: AppRole | null
+  has_login: boolean
+  discord_id: string | null
 }
+export type AppRole = 'creator' | 'admin' | 'mod' | 'helper' | 'vip' | 'tester'
+/** app-wide staff badges (separate from room roles) */
+export const APP_ROLES: Record<AppRole, { icon: string; label: string; color: string; rank: number; desc: string }> = {
+  creator: { icon: '👑', label: 'Creator', color: '#ffcf33', rank: 5, desc: 'Made ZeeT' },
+  admin: { icon: '🛡️', label: 'Admin', color: '#ff4d6d', rank: 4, desc: 'Runs the app with the creators' },
+  mod: { icon: '🔨', label: 'Moderator', color: '#4dabff', rank: 3, desc: 'Keeps ZeeT friendly' },
+  helper: { icon: '🤝', label: 'Helper', color: '#34d399', rank: 2, desc: 'Helps new people find their way' },
+  vip: { icon: '💎', label: 'VIP', color: '#c084fc', rank: 1, desc: 'Special friend of ZeeT' },
+  tester: { icon: '🧪', label: 'Tester', color: '#a3e635', rank: 1, desc: 'Tries new features first' }
+}
+export const appRank = (r?: string | null) => (r && r in APP_ROLES ? APP_ROLES[r as AppRole].rank : 0)
 export type Group = { id: string; code: string; name: string; emoji: string; owner_id: string; locked: boolean; created_at: string; role?: string }
 
 /** upload an image to the zeet-media bucket under my folder, returns the public URL */
@@ -62,8 +76,8 @@ export async function uploadImage(userId: string, kind: 'avatar' | 'header', blo
   if (error) throw error
   return sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl
 }
-export type Listening = { track: string; artist: string; art?: string; url?: string; at: number; source: 'spotify' | 'manual' }
-export type Game = { title: string; platform: string; at: number; source: 'manual' | 'steam' }
+export type Listening = { track: string; artist: string; art?: string; url?: string; at: number; source: 'spotify' | 'manual' | 'discord' }
+export type Game = { title: string; platform: string; at: number; source: 'manual' | 'steam' | 'discord' }
 
 export type Room = {
   id: string

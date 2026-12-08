@@ -452,3 +452,22 @@ html[data-anim='0'] .avatar, html[data-anim='0'] .avatar::after, html[data-anim=
 @keyframes updpulse { 50% { transform: scale(1.25) rotate(12deg); } }
 
 .tap-to-hear { position: absolute; z-index: 40; top: calc(64px + var(--safe-t)); left: 50%; translate: -50% 0; box-shadow: 0 8px 24px #0009; }
+
+/* ---------- staff role badges ---------- */
+.rolemark { margin-left: 4px; font-size: .85em; vertical-align: 1px; filter: drop-shadow(0 0 4px #ffcf3388); }
+.rolebadge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 900; letter-spacing: .02em; color: #120d24; background: var(--rc); box-shadow: 0 0 14px color-mix(in srgb, var(--rc) 60%, transparent); }
+.rolebadge.role-creator { background: linear-gradient(135deg, #fff3b0, #ffcf33 40%, #ff9f1c); animation: creatorglow 2.4s ease-in-out infinite; }
+@keyframes creatorglow { 50% { box-shadow: 0 0 22px #ffcf33cc, 0 0 4px #fff; } }
+
+/* ---------- admin page ---------- */
+.statgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.stat { padding: 12px; border-radius: var(--r-sm); background: var(--soft); }
+.stat b { display: block; font-size: 1.5em; font-weight: 900; }
+.bars { display: flex; align-items: flex-end; gap: 4px; height: 110px; }
+.bars > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; font-size: 10px; color: var(--sub); }
+.bars i { display: block; width: 100%; border-radius: 6px 6px 2px 2px; background: var(--grad); min-height: 2px; }
+.svc .kv { display: flex; gap: 8px; align-items: center; font-family: ui-monospace, monospace; font-size: 13px; background: var(--soft); border-radius: 10px; padding: 6px 10px; overflow: hidden; }
+.svc .kv span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.renew-soon { color: var(--warn); font-weight: 800; }
+.renew-late { color: var(--danger); font-weight: 800; }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
