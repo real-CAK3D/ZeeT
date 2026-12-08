@@ -57,9 +57,17 @@ export async function applyUpdate() {
 
 export const snooze = () => updates.set({ snoozedUntil: Date.now() + 30 * 60 * 1000 })
 
-// Install quietly when the user has put the app away and isn't in a call.
+// Install quietly when the user comes back after the app sat in the background for a while
+// (not on every quick app switch, which would wipe a half-typed message), and never in a call.
+let hiddenAt = 0
 function maybeAutoApply() {
-  if (updates.get().ready && document.visibilityState === 'hidden' && !app.get().activeRoom) applyUpdate()
+  if (document.visibilityState === 'hidden') {
+    hiddenAt = Date.now()
+    return
+  }
+  const away = hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000
+  hiddenAt = 0
+  if (away && updates.get().ready && !app.get().activeRoom) applyUpdate()
 }
 
 export function startUpdates() {
@@ -75,7 +83,6 @@ export function startUpdates() {
       onNeedRefresh() {
         updates.set({ ready: true })
         if (!updates.get().next) fetchLatest().then((n) => n && updates.set({ next: n }))
-        maybeAutoApply()
       },
       onRegisteredSW(_url, r) {
         reg = r
@@ -86,8 +93,8 @@ export function startUpdates() {
   setTimeout(() => checkForUpdate(), 15000)
   setInterval(() => checkForUpdate(), CHECK_EVERY)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - updates.get().lastCheck > 60000) checkForUpdate()
     maybeAutoApply()
+    if (document.visibilityState === 'visible' && Date.now() - updates.get().lastCheck > 60000) checkForUpdate()
   })
   // Leaving a call is a good moment to offer the waiting update again.
   let wasInCall = false

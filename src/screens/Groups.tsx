@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { app, toast, loadGroups, loadRooms, joinGroup, sendToUserLive } from '../lib/app'
 import { sb, APP_URL, type Group, type Profile, type Room } from '../lib/supabase'
 import { MODE_THEMES } from '../lib/theme'
-import { Avatar, QR, Sheet, Toggle, confetti, Name, TitleTag } from '../ui/kit'
+import { Avatar, QR, Sheet, Toggle, confetti, Name, TitleTag, busyClick } from '../ui/kit'
 
 const GROUP_EMOJIS = ['👥', '🏫', '🏋️', '🎮', '🎓', '🏀', '⚽', '🎸', '🧪', '🍕', '🌙', '🔥', '👑', '🐺', '🦄', '💜']
 
@@ -87,7 +87,7 @@ function CreateGroupSheet({ open, onClose, onMade }: { open: boolean; onClose: (
         <button
           className="btn primary"
           disabled={!name.trim()}
-          onClick={async () => {
+          onClick={busyClick(async () => {
             const { data, error } = await sb.rpc('zt_create_group', { p_name: name.trim(), p_emoji: emoji })
             if (error) return toast(error.message, '⚠️')
             confetti({ count: 60 })
@@ -95,7 +95,7 @@ function CreateGroupSheet({ open, onClose, onMade }: { open: boolean; onClose: (
             setName('')
             onClose()
             onMade((data as Group).id)
-          }}
+          })}
         >
           Create group
         </button>
@@ -113,7 +113,13 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
   const [tab, setTab] = useState<'members' | 'rooms' | 'invite' | 'settings'>('members')
   const [members, setMembers] = useState<GM[]>([])
   const [gRooms, setGRooms] = useState<Room[]>([])
-  const [access, setAccess] = useState<Record<string, Set<string>>>({}) // user -> room ids
+  const [access, setAccessState] = useState<Record<string, Set<string>>>({}) // user -> room ids
+  // the latest value, so two quick toggles build on each other instead of on the same stale set
+  const accessRef = useRef(access)
+  const setAccess = (a: Record<string, Set<string>>) => {
+    accessRef.current = a
+    setAccessState(a)
+  }
   const [editing, setEditing] = useState<string | null>(null)
   const me = rank(g?.role)
   const admin = me >= 3
@@ -143,10 +149,13 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
   const myAttachable = s.rooms.filter((r) => !r.group_id && rank(r.role) >= 3)
 
   const setRoomAccess = async (uid: string, roomIds: string[]) => {
+    const before = accessRef.current[uid] || new Set<string>()
+    setAccess({ ...accessRef.current, [uid]: new Set(roomIds) })
     const { error } = await sb.rpc('zt_group_set_access', { p_group: g.id, p_user: uid, p_rooms: roomIds })
-    if (error) return toast(error.message, '⚠️')
-    const before = access[uid] || new Set<string>()
-    setAccess({ ...access, [uid]: new Set(roomIds) })
+    if (error) {
+      setAccess({ ...accessRef.current, [uid]: before })
+      return toast(error.message, '⚠️')
+    }
     const gained = roomIds.filter((id) => !before.has(id)).length
     sendToUserLive(uid, 'access', { what: g.name, gained })
     if (uid === s.userId) loadRooms()
@@ -228,7 +237,7 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
                               on={on}
                               onChange={(v) => {
                                 if (locked) return toast("That's their own room", '🙂')
-                                const next = new Set(has)
+                                const next = new Set(accessRef.current[m.user_id] || has)
                                 if (v) next.add(r.id)
                                 else next.delete(r.id)
                                 setRoomAccess(m.user_id, [...next])

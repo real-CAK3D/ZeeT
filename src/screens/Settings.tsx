@@ -552,6 +552,7 @@ function PrivacySec() {
   const s = app.use()
   const set = settings.use()
   const [pin, setPin] = useState('')
+  const [first, setFirst] = useState('')
   const [has, setHas] = useState(hasPasscode())
   const [after, setAfter] = useState(lockAfterMinutes())
   const [blocked, setBlocked] = useState<Profile[]>([])
@@ -580,8 +581,31 @@ function PrivacySec() {
         </>
       ) : (
         <div className="row">
-          <input className="in grow code" inputMode="numeric" maxLength={6} placeholder="4–6 digits" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
-          <button className="btn primary" disabled={pin.length < 4} onClick={async () => { await setPasscode(pin); setPin(''); setHas(true); toast('Passcode set', '🔒') }}>Set</button>
+          <input className="in grow code" inputMode="numeric" maxLength={6} placeholder={first ? 'Type it again' : '4–6 digits'} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
+          <button
+            className="btn primary"
+            disabled={pin.length < 4}
+            onClick={async () => {
+              // ask twice so one typo can't lock you out
+              if (!first) {
+                setFirst(pin)
+                setPin('')
+                return
+              }
+              if (pin !== first) {
+                setFirst('')
+                setPin('')
+                return toast("Those didn't match. Start again.", '⚠️')
+              }
+              await setPasscode(pin)
+              setPin('')
+              setFirst('')
+              setHas(true)
+              toast('Passcode set', '🔒')
+            }}
+          >
+            {first ? 'Confirm' : 'Next'}
+          </button>
         </div>
       )}
       <div className="sep" />

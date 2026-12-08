@@ -96,6 +96,20 @@ function Thread({ friendId }: { friendId: string }) {
   const [opts, setOpts] = useState(false)
   const [rec, setRec] = useState<MediaRecorder | null>(null)
   const [recSecs, setRecSecs] = useState(0)
+  const recRef = useRef<MediaRecorder | null>(null)
+  const discard = useRef(false)
+  recRef.current = rec
+  // leaving the thread mid-recording: stop the mic and throw the clip away
+  useEffect(
+    () => () => {
+      const r = recRef.current
+      if (r && r.state !== 'inactive') {
+        discard.current = true
+        r.stop()
+      }
+    },
+    []
+  )
   const bottom = useRef<HTMLDivElement>(null)
   const fileIn = useRef<HTMLInputElement>(null)
   useNow(5000) // refresh countdowns
@@ -115,7 +129,18 @@ function Thread({ friendId }: { friendId: string }) {
     bottom.current?.scrollIntoView({ behavior: 'smooth' })
   }, [msgs.length])
 
-  if (!f) return null
+  if (!f)
+    return (
+      <div className="col">
+        <div className="row">
+          <button className="iconbtn" onClick={() => app.set({ openDM: null })} aria-label="Back">
+            ←
+          </button>
+          <b>Chat unavailable</b>
+        </div>
+        <div className="card empty">You're no longer friends with this person, so this chat is closed.</div>
+      </div>
+    )
   const send = async (t = text) => {
     if (!t.trim()) return
     setText('')
@@ -130,7 +155,7 @@ function Thread({ friendId }: { friendId: string }) {
       mr.onstop = async () => {
         st.getTracks().forEach((t) => t.stop())
         const blob = new Blob(chunks, { type: mr.mimeType })
-        if (blob.size < 500) return
+        if (blob.size < 500 || discard.current) return
         await sendDM(friendId, { text: '', kind: 'voice', data: await blobToDataURL(blob), ttl: ttl || undefined })
       }
       mr.start()
@@ -147,7 +172,7 @@ function Thread({ friendId }: { friendId: string }) {
   }
 
   return (
-    <div className="col" style={{ height: 'calc(100dvh - 140px)', gap: 0 }}>
+    <div className="col" style={{ height: 'calc(100dvh - 116px - var(--safe-t) - var(--safe-b))', gap: 0 }}>
       <div className="row" style={{ paddingBottom: 10, borderBottom: '1px solid var(--line)' }}>
         <button className="iconbtn" onClick={() => app.set({ openDM: null })} aria-label="Back">
           ←

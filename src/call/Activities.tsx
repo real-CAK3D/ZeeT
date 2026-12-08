@@ -18,6 +18,15 @@ const PRESETS: { name: string; icon: string; kind: 'pomodoro' | 'interval' | 'co
   { name: '5 min break', icon: '☕', kind: 'countdown', phases: [{ label: 'Break', secs: 300, color: '#34d399' }], rounds: 1 }
 ]
 
+// Several TimerViews can be on screen at once (top bar + panel): play each cue only once.
+let lastCue = { key: '', at: 0 }
+const cueOnce = (key: string, play: () => void) => {
+  const now = Date.now()
+  if (lastCue.key === key && now - lastCue.at < 1500) return
+  lastCue = { key, at: now }
+  play()
+}
+
 export function TimerView({ ses, big }: { ses: RoomSession; big?: boolean }) {
   const t = ses.shared.use((s) => s.timer)
   const now = useNow(250)
@@ -27,13 +36,15 @@ export function TimerView({ ses, big }: { ses: RoomSession; big?: boolean }) {
     if (!st) return
     const key = st.done ? 'done' : `${st.round}-${st.phaseIdx}`
     if (last.current && last.current !== key) {
-      if (st.done) {
-        sfx('done')
-        confetti({ count: 80 })
-      } else sfx('go')
-      vibrate(300)
+      cueOnce('phase:' + key, () => {
+        if (st.done) {
+          sfx('done')
+          confetti({ count: 80 })
+        } else sfx('go')
+        vibrate(300)
+      })
     }
-    if (!st.done && st.left <= 3.2 && st.left > 0.2 && Math.floor(st.left * 4) % 4 === 0) sfx('tick')
+    if (!st.done && st.left <= 3.2 && st.left > 0.2 && Math.floor(st.left * 4) % 4 === 0) cueOnce(`tick:${key}:${Math.ceil(st.left)}`, () => sfx('tick'))
     last.current = key
   }, [st?.round, st?.phaseIdx, st?.done, Math.ceil(st?.left || 0)])
   if (!t || !st) return null
@@ -328,7 +339,9 @@ export function WatchTogether({ ses }: { ses: RoomSession }) {
   const [ready, setReady] = useState(false)
   useEffect(() => {
     let p: any
+    let gone = false
     loadYT().then(() => {
+      if (gone || !holder.current) return // closed before the YouTube API finished loading
       const YT = (window as any).YT
       p = new YT.Player(holder.current, {
         width: '100%',
@@ -339,7 +352,10 @@ export function WatchTogether({ ses }: { ses: RoomSession }) {
       })
       player.current = p
     })
-    return () => p?.destroy?.()
+    return () => {
+      gone = true
+      p?.destroy?.()
+    }
   }, [])
   // follow shared state
   useEffect(() => {

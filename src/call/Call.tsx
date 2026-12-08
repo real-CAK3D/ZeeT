@@ -32,7 +32,8 @@ function AudioSink({ stream }: { stream: MediaStream | null }) {
     const a = ref.current
     if (!a) return
     if (a.srcObject !== stream) a.srcObject = stream
-    a.play().catch(() => {})
+    // phones block autoplay until the user taps: tell the call screen so it can offer "Tap to hear"
+    a.play().catch(() => window.dispatchEvent(new Event('zeet:audio-blocked')))
     if (speaker && 'setSinkId' in a) (a as any).setSinkId(speaker).catch(() => {})
   }, [stream, stream?.getAudioTracks().length, speaker])
   return <audio ref={ref} autoPlay />
@@ -44,7 +45,7 @@ function Tile({ t, level, onPin, pinned, ses, myRank }: { t: TileInfo; level: nu
   const mirror = t.isMe && !t.isScreen && settings.get().mirrorSelf
   const speaking = !t.isScreen && t.p.mic && level > 0.04
   const showVideo = t.isScreen || (t.p.cam && t.stream && t.stream.getVideoTracks().length > 0)
-  const bday = t.p.bday && t.p.bday === new Date().toISOString().slice(5, 10)
+  const bday = t.p.bday && t.p.bday === new Date().toLocaleDateString('sv').slice(5)
   const ring = 72 + Math.min(40, level * 300)
   return (
     <motion.div layout className={'tile' + (speaking ? ' speaking' : '')} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ type: 'spring', stiffness: 260, damping: 24 }}>
@@ -103,6 +104,14 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
   const [chatText, setChatText] = useState('')
   const [knocks, setKnocks] = useState<{ id: number; user_id: string; name: string; avatar: string }[]>([])
   const [rec, setRec] = useState<MediaRecorder | null>(null)
+  const recRef = useRef<MediaRecorder | null>(null)
+  recRef.current = rec
+  const [audioBlocked, setAudioBlocked] = useState(false)
+  useEffect(() => {
+    const f = () => setAudioBlocked(true)
+    window.addEventListener('zeet:audio-blocked', f)
+    return () => window.removeEventListener('zeet:audio-blocked', f)
+  }, [])
   const [speaker, setSpeaker] = useState<string | null>(null)
   const [hideUI, setHideUI] = useState(false)
   const now = useNow(1000)
@@ -123,9 +132,16 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
       onLeave()
     })
     const bye = () => ses.leave()
+    // page restored from the back/forward cache: the call was already left, so close the dead call screen
+    const back = (e: PageTransitionEvent) => e.persisted && onLeave()
     window.addEventListener('pagehide', bye)
+    window.addEventListener('pageshow', back)
     return () => {
       window.removeEventListener('pagehide', bye)
+      window.removeEventListener('pageshow', back)
+      // stop a running screen recording too (kicked / switched rooms), not only via the Leave button
+      const r = recRef.current
+      if (r && r.state !== 'inactive') r.stop()
       ses.leave()
       setModeTheme(null)
       app.set({ activeRoom: null })
@@ -172,7 +188,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
 
   // birthday confetti for anyone here today
   useEffect(() => {
-    const today = new Date().toISOString().slice(5, 10)
+    const today = new Date().toLocaleDateString('sv').slice(5) // local MM-DD
     const b = [st.me, ...Object.values(st.peers)].find((p) => p?.bday === today)
     if (b && !sessionStorage.getItem('zeet:bday:' + b.uid + room.id)) {
       sessionStorage.setItem('zeet:bday:' + b.uid + room.id, '1')
@@ -221,11 +237,15 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
     const up = (e: KeyboardEvent) => {
       if (e.code === 'Space' && set.pushToTalk) ses.setPTT(false)
     }
+    // switching windows while holding Space never delivers keyup: release the mic
+    const blur = () => set.pushToTalk && ses.setPTT(false)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
     }
   }, [st.me, st.localScreen, set.pushToTalk])
 
@@ -341,6 +361,18 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
 
   return (
     <motion.div className="call" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      {audioBlocked && (
+        <button
+          className="btn primary tap-to-hear"
+          onClick={() => {
+            audioCtx().resume?.()
+            document.querySelectorAll('.call audio').forEach((a) => (a as HTMLAudioElement).play().catch(() => {}))
+            setAudioBlocked(false)
+          }}
+        >
+          🔊 Tap to hear everyone
+        </button>
+      )}
       {/* remote audio */}
       {visiblePeers.map((p) => {
         const m = st.media[p.peerId]

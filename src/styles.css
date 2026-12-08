@@ -262,8 +262,8 @@ body.shake #root { animation: shake .6s; }
 .seg { display: inline-flex; background: var(--soft); border-radius: 999px; padding: 3px; gap: 2px; border: 1px solid var(--line); }
 .seg button { padding: 6px 12px; border-radius: 999px; font-size: .85em; font-weight: 700; color: var(--sub); background: none; white-space: nowrap; }
 .seg button.on { background: var(--grad); color: #fff; }
-.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); margin-right: 6px; animation: pulse 1.4s infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); margin-right: 6px; animation: livepulse 1.4s infinite; }
+@keyframes livepulse { 50% { opacity: .35; } }
 html[data-compact='1'] .card { padding: 10px; }
 html[data-compact='1'] .col { gap: 8px; }
 html[data-compact='1'] h1 { font-size: 1.5em; margin: 0; }
@@ -385,8 +385,8 @@ table.earn td:last-child { text-align: right; }
 @keyframes orbit { from { transform: rotate(0) translateX(260%) rotate(0); } to { transform: rotate(360deg) translateX(260%) rotate(-360deg); } }
 .afx-af_sparkle b { animation-name: orbit, twinkle2; }
 @keyframes twinkle2 { 50% { opacity: .3; } }
-.afx-af_flames b { top: auto; bottom: 0; animation: rise 1.3s ease-in infinite; animation-delay: calc(var(--i) * -.43s); margin-left: calc((var(--i) - 1) * .7em - .5em); }
-@keyframes rise { 0% { transform: translateY(0) scale(.6); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-260%) scale(1.1); opacity: 0; } }
+.afx-af_flames b { top: auto; bottom: 0; animation: flamerise 1.3s ease-in infinite; animation-delay: calc(var(--i) * -.43s); margin-left: calc((var(--i) - 1) * .7em - .5em); }
+@keyframes flamerise { 0% { transform: translateY(0) scale(.6); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-260%) scale(1.1); opacity: 0; } }
 .afx-af_crown b { top: -2%; font-size: 1.6em; animation: crownbob 2.2s ease-in-out infinite; filter: drop-shadow(0 0 6px #fbbf24); }
 @keyframes crownbob { 0%, 100% { transform: translateY(-110%) rotate(-8deg); } 50% { transform: translateY(-135%) rotate(8deg); } }
 
@@ -394,8 +394,8 @@ table.earn td:last-child { text-align: right; }
 .uname.grad, .uname.grad span { background: var(--nc); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .uname.nf-glow { text-shadow: 0 0 8px currentColor, 0 0 18px currentColor; }
 .uname.grad.nf-glow { filter: drop-shadow(0 0 6px #fff8); text-shadow: none; }
-.uname.nf-wave span { display: inline-block; animation: wave 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * .08s); }
-@keyframes wave { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-.25em); } }
+.uname.nf-wave span { display: inline-block; animation: letterwave 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * .08s); }
+@keyframes letterwave { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-.25em); } }
 .uname.nf-shimmer { background: linear-gradient(100deg, currentColor 40%, #fff 50%, currentColor 60%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shimmer 2.2s linear infinite; }
 .uname.grad.nf-shimmer { background: linear-gradient(100deg, transparent 40%, #ffffffcc 50%, transparent 60%), var(--nc); background-size: 250% 100%, 100% 100%; -webkit-background-clip: text; background-clip: text; }
 @keyframes shimmer { from { background-position: 150% 0, 0 0; } to { background-position: -100% 0, 0 0; } }
@@ -450,3 +450,5 @@ html[data-anim='0'] .avatar, html[data-anim='0'] .avatar::after, html[data-anim=
 .updbar-go { background: white !important; color: #1d1640 !important; font-weight: 900; white-space: nowrap; }
 .updbar-x { background: #fff2 !important; color: white !important; width: 32px; height: 32px; flex: none; }
 @keyframes updpulse { 50% { transform: scale(1.25) rotate(12deg); } }
+
+.tap-to-hear { position: absolute; z-index: 40; top: calc(64px + var(--safe-t)); left: 50%; translate: -50% 0; box-shadow: 0 8px 24px #0009; }

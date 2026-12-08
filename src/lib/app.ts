@@ -127,7 +127,8 @@ async function afterProfile() {
   await pullMail()
   purgeExpired()
   setInterval(purgeExpired, 30000)
-  setInterval(() => sb.from('zt_profiles').update({ last_seen: new Date().toISOString() }).eq('id', app.get().userId), 120000)
+  // ghost mode means invisible: don't advertise a fresh last_seen either
+  setInterval(() => !app.get().me?.ghost && sb.from('zt_profiles').update({ last_seen: new Date().toISOString() }).eq('id', app.get().userId), 120000)
 }
 
 // ---------- friends ----------
@@ -372,14 +373,30 @@ export async function sendDM(to: string, m: Pick<LocalMsg, 'text' | 'kind' | 'da
   window.dispatchEvent(new CustomEvent('zeet:msgs'))
 }
 let pulling = false
+let pullAgain = false
+/** Fetch new DMs. A ping that arrives while a pull is running triggers one more pull afterwards. */
 export async function pullMail() {
-  if (pulling) return
+  if (pulling) {
+    pullAgain = true
+    return
+  }
   pulling = true
   try {
+    do {
+      pullAgain = false
+      await pullMailOnce()
+    } while (pullAgain)
+  } finally {
+    pulling = false
+  }
+}
+async function pullMailOnce() {
+  {
     const { data } = await sb.from('zt_mailbox').select('*').order('id').limit(200)
     if (!data?.length) return
+    if (data.length === 200) pullAgain = true
     const blocked = app.get().blocked
-    const unread = { ...app.get().unread }
+    const unread: Record<string, number> = {}
     for (const row of data) {
       const p = row.payload as any
       if (!blocked.includes(row.from_id)) {
@@ -390,14 +407,17 @@ export async function pullMail() {
       }
     }
     await sb.from('zt_mailbox').delete().in('id', data.map((r) => r.id))
-    app.set({ unread })
+    // add to the latest counts (the user may have opened a thread while we were saving)
+    app.set((s) => {
+      const next = { ...s.unread }
+      for (const [k, n] of Object.entries(unread)) if (s.openDM !== k) next[k] = (next[k] || 0) + n
+      return { unread: next }
+    })
     sfx('message')
     window.dispatchEvent(new CustomEvent('zeet:msgs'))
     if (document.hidden && settings.get().notifyDMs && 'Notification' in window && Notification.permission === 'granted') {
       new Notification('ZeeT', { body: 'New message', icon: '/icon-192.png', tag: 'zeet-dm' })
     }
-  } finally {
-    pulling = false
   }
 }
 export async function clearThread(thread: string) {

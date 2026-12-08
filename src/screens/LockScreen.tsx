@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { app } from '../lib/app'
-import { checkPasscode } from '../lib/passcode'
+import { checkPasscode, passcodeLength } from '../lib/passcode'
 import { vibrate } from '../lib/sounds'
 
 export default function LockScreen() {
@@ -9,12 +9,13 @@ export default function LockScreen() {
   const [bad, setBad] = useState(false)
   async function press(k: string) {
     if (k === '⌫') return setCode((c) => c.slice(0, -1))
-    const next = (code + k).slice(0, 6)
+    const len = passcodeLength()
+    const next = (code + k).slice(0, len)
     setCode(next)
     if (next.length >= 4) {
       if (await checkPasscode(next)) {
         app.set({ locked: false })
-      } else if (next.length === 6) {
+      } else if (next.length >= len) {
         setBad(true)
         vibrate(200)
         setTimeout(() => {
@@ -30,7 +31,7 @@ export default function LockScreen() {
         <img src="/icon-192.png" alt="" style={{ width: 80, borderRadius: 20 }} />
         <h2>Enter passcode</h2>
         <motion.div className="pin-dots" animate={bad ? { x: [0, -12, 12, -8, 8, 0] } : {}}>
-          {Array.from({ length: 6 }, (_, i) => (
+          {Array.from({ length: passcodeLength() }, (_, i) => (
             <i key={i} className={i < code.length ? 'f' : ''} />
           ))}
         </motion.div>

@@ -58,7 +58,7 @@ export type Group = { id: string; code: string; name: string; emoji: string; own
 /** upload an image to the zeet-media bucket under my folder, returns the public URL */
 export async function uploadImage(userId: string, kind: 'avatar' | 'header', blob: Blob) {
   const path = `${userId}/${kind}-${Date.now()}.jpg`
-  const { error } = await sb.storage.from('zeet-media').upload(path, blob, { contentType: 'image/jpeg', upsert: true })
+  const { error } = await sb.storage.from('zeet-media').upload(path, blob, { contentType: 'image/jpeg' })
   if (error) throw error
   return sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl
 }

@@ -14,7 +14,15 @@ export function hasPasscode() {
 export async function setPasscode(code: string) {
   const salt = crypto.getRandomValues(new Uint8Array(16))
   const h = await hash(code, salt)
-  localStorage.setItem(KEY, JSON.stringify({ s: btoa(String.fromCharCode(...salt)), h }))
+  localStorage.setItem(KEY, JSON.stringify({ s: btoa(String.fromCharCode(...salt)), h, n: code.length }))
+}
+/** how many digits the passcode has (older saved codes don't know: assume 6) */
+export function passcodeLength() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) || '{}').n || 6
+  } catch {
+    return 6
+  }
 }
 export function clearPasscode() {
   localStorage.removeItem(KEY)

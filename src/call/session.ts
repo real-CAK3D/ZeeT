@@ -1,5 +1,5 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import { sb, privateChannel, type Room, type Profile } from '../lib/supabase'
+import { sb, privateChannel, roleRank, type Room, type Profile } from '../lib/supabase'
 import { createStore } from '../lib/store'
 import { settings } from '../lib/settings'
 import { uid, saveMsg, type LocalMsg } from '../lib/db'
@@ -91,6 +91,7 @@ export class RoomSession {
   private loggedAt = Date.now()
   private recog: any = null
   private gotState = false
+  private left = false
   chatOpen = false
   facing: 'user' | 'environment' = 'user'
 
@@ -114,11 +115,13 @@ export class RoomSession {
     const { data: mem } = await sb.from('zt_room_members').select('role, muted_until').eq('room_id', this.room.id).eq('user_id', this.meProfile.id).maybeSingle()
     const mutedUntil = mem?.muted_until ? Date.parse(mem.muted_until) : null
     this.store.set({ role: mem?.role || 'member', mutedUntil: mutedUntil && mutedUntil > Date.now() ? mutedUntil : null })
+    if (this.left) return
     try {
       this.rawMic = await getMic()
     } catch (e) {
       this.store.set({ error: 'Microphone blocked: you can still listen and chat.' })
     }
+    if (this.left) return this.releaseMedia()
     if (opts.cam) {
       try {
         this.rawCam = await getCam()
@@ -126,8 +129,10 @@ export class RoomSession {
         this.store.set({ error: 'Camera blocked or busy.' })
       }
     }
+    if (this.left) return this.releaseMedia()
     await this.applyAudioPipeline()
     await this.applyVideoPipeline()
+    if (this.left) return this.releaseMedia()
     const micOn = opts.mic && !!this.rawMic && !this.store.get().mutedUntil && !settings.get().pushToTalk
     this.setTrackEnabled('audio', micOn)
 
@@ -155,22 +160,33 @@ export class RoomSession {
     }
     this.store.set({ me })
 
-    this.ch = await privateChannel('zt-room-' + this.room.id, { presence: { key: this.peerId }, broadcast: { self: false, ack: false } })
+    const ch = await privateChannel('zt-room-' + this.room.id, { presence: { key: this.peerId }, broadcast: { self: false, ack: false } })
+    if (this.left) {
+      sb.removeChannel(ch)
+      return this.releaseMedia()
+    }
+    this.ch = ch
     for (const ev of ROOM_EVENTS) this.ch.on('broadcast', { event: ev }, ({ payload }) => this.onEvent(ev, payload))
     this.ch.on('presence', { event: 'sync' }, () => this.onPresence())
-    this.ch.on('presence', { event: 'join' }, ({ newPresences }) => {
-      for (const p of newPresences as unknown as Participant[]) if (p.peerId !== this.peerId && Date.now() - p.joinedAt < 15000) {
+    // A presence update (mic/cam/hand toggle) arrives as leave+join for the same key:
+    // only react to real arrivals and departures.
+    this.ch.on('presence', { event: 'join' }, ({ key, currentPresences, newPresences }) => {
+      if (key === this.peerId || (currentPresences && currentPresences.length)) return
+      for (const p of newPresences as unknown as Participant[]) if (Date.now() - p.joinedAt < 15000) {
           playJoin(p.joinSound)
           if (p.flair?.entrance) window.dispatchEvent(new CustomEvent('zeet:entrance', { detail: { id: p.flair.entrance, name: p.name } }))
         }
     })
-    this.ch.on('presence', { event: 'leave' }, () => sfx('leave'))
+    this.ch.on('presence', { event: 'leave' }, ({ key, currentPresences }) => {
+      if (key !== this.peerId && !(currentPresences && currentPresences.length)) sfx('leave')
+    })
     await new Promise<void>((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('Could not reach the room. Check your connection.')), 12000)
       this.ch.subscribe(async (s) => {
         if (s === 'SUBSCRIBED') {
           clearTimeout(t)
-          await this.ch.track(me)
+          // also runs again after a network reconnect: announce my CURRENT state, not the join-time one
+          await this.ch.track(this.store.get().me || me)
           resolve()
         } else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') {
           clearTimeout(t)
@@ -178,6 +194,16 @@ export class RoomSession {
         }
       })
     })
+    if (this.left) {
+      // Leave was tapped while we were connecting: leave() already ran, so finish the job here
+      try {
+        await this.ch.untrack()
+        await sb.removeChannel(this.ch)
+      } catch {
+        /* ignore */
+      }
+      return this.releaseMedia()
+    }
     this.store.set({ status: 'live' })
     playJoin(this.meProfile.join_sound)
     if (this.meProfile.flair?.entrance) window.dispatchEvent(new CustomEvent('zeet:entrance', { detail: { id: this.meProfile.flair.entrance, name: this.meProfile.display_name } }))
@@ -188,8 +214,22 @@ export class RoomSession {
     this.applyBitrate()
   }
 
+  /** stop every local track/pipe we hold (used when a join is abandoned half-way) */
+  private releaseMedia() {
+    this.videoGen++
+    this.voicePipe?.stop()
+    this.videoPipe?.stop()
+    this.rawMic?.stop()
+    this.rawCam?.stop()
+    this.voicePipe = this.videoPipe = null
+    this.rawMic = this.rawCam = null
+    this.engine.close()
+    this.store.set({ status: 'left' })
+  }
+
   async leave() {
-    if (this.store.get().status === 'left') return
+    if (this.left || this.store.get().status === 'left') return
+    this.left = true
     this.logTime()
     this.setCaptions(false)
     this.timers.forEach((t) => clearInterval(t))
@@ -368,8 +408,11 @@ export class RoomSession {
       case 'caption':
         this.store.set((s) => ({ captions: { ...s.captions, [p.from]: { from: p.from, name: p.name, text: p.text, at: Date.now() } } }))
         break
-      case 'force':
+      case 'force': {
         if (p.target !== this.meProfile.id && p.target !== '*') break
+        // only mods and up (as the sender appears in the room) may force things on others
+        const sender = Object.values(this.store.get().peers).find((x) => x.peerId === p.from)
+        if (!sender || roleRank(sender.role) < 2) break
         if (p.what === 'mute') {
           this.setMic(false)
           window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: `${p.name} muted you`, icon: '🔇' } }))
@@ -384,6 +427,7 @@ export class RoomSession {
           this.updateMe({ role: p.role })
         }
         break
+      }
     }
   }
 
@@ -474,8 +518,21 @@ export class RoomSession {
   async flipCamera() {
     this.facing = this.facing === 'user' ? 'environment' : 'user'
     if (this.store.get().me?.cam) {
+      const prev = this.facing === 'user' ? 'environment' : 'user'
       this.rawCam?.stop()
-      this.rawCam = await getCam(this.facing)
+      try {
+        this.rawCam = await getCam(this.facing)
+      } catch {
+        this.facing = prev
+        try {
+          this.rawCam = await getCam(prev)
+        } catch {
+          this.rawCam = null
+          window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: 'Could not switch camera', icon: '📷' } }))
+          return this.setCam(false)
+        }
+        window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: 'No other camera available', icon: '📷' } }))
+      }
       await this.applyVideoPipeline()
     }
   }
@@ -493,7 +550,9 @@ export class RoomSession {
     this.meters.set('me', levelMeter(new MediaStream([this.rawMic])))
   }
 
+  private videoGen = 0
   async applyVideoPipeline() {
+    const gen = ++this.videoGen
     this.videoPipe?.stop()
     this.videoPipe = null
     if (!this.rawCam) {
@@ -501,13 +560,21 @@ export class RoomSession {
       this.store.set({ localCam: null })
       return
     }
+    const cam = this.rawCam
     const s = settings.get()
+    let pipe: VideoPipe | null = null
     try {
-      this.videoPipe = await backgroundFx(this.rawCam, s.bgEffect, s.bgColor)
+      pipe = await backgroundFx(cam, s.bgEffect, s.bgColor)
     } catch (e) {
       console.warn('background effect failed', e)
       window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: 'Background effect could not load on this device', icon: '🖼️' } }))
     }
+    // a newer call (effect toggled again, camera turned off/flipped, or we left) wins: drop this result
+    if (gen !== this.videoGen || this.rawCam !== cam || this.left) {
+      pipe?.stop()
+      return
+    }
+    this.videoPipe = pipe
     const t = this.videoPipe?.track || this.rawCam
     this.engine.setVideo(t)
     this.store.set({ localCam: new MediaStream([t]) })
@@ -592,7 +659,7 @@ export class RoomSession {
 
   // ---------- moderation ----------
   force(target: string, what: 'mute' | 'cam-off' | 'kick' | 'lower-hand' | 'role', extra: Record<string, unknown> = {}) {
-    this.send('force', { target, what, name: this.meProfile.display_name, ...extra })
+    this.send('force', { target, what, from: this.peerId, name: this.meProfile.display_name, ...extra })
   }
 
   // ---------- live captions (Web Speech API) ----------
@@ -608,6 +675,7 @@ export class RoomSession {
       return true
     }
     if (!SR) return false
+    if (this.recog) return true // already listening: never run two recognizers
     const r = new SR()
     r.continuous = true
     r.interimResults = true

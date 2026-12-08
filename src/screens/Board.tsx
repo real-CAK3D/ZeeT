@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { app, toast, report } from '../lib/app'
 import { sb, roleRank, type Profile } from '../lib/supabase'
-import { Avatar, PollView, Sheet, confetti, timeAgo, Name, TitleTag } from '../ui/kit'
+import { Avatar, PollView, Sheet, confetti, timeAgo, Name, TitleTag, busyClick } from '../ui/kit'
 
 type Post = { id: number; author_id: string; room_id: string | null; body: string; poll: { options: string[]; closes_at?: string } | null; pinned: boolean; created_at: string; zt_profiles: Profile }
 const REACTS = ['❤️', '😂', '🔥', '👀', '💯', '😮']
@@ -159,7 +159,7 @@ export default function Board() {
           <button
             className="btn primary"
             disabled={!body.trim() || (pollOn && opts.filter((o) => o.trim()).length < 2)}
-            onClick={async () => {
+            onClick={busyClick(async () => {
               const poll = pollOn ? { options: opts.map((o) => o.trim()).filter(Boolean) } : null
               const { error } = await sb.from('zt_board_posts').insert({ author_id: s.userId, room_id: scope === 'public' ? null : scope, body: body.trim(), poll })
               if (error) return toast(error.message, '⚠️')
@@ -169,7 +169,7 @@ export default function Board() {
               setCompose(false)
               confetti({ count: 40 })
               load()
-            }}
+            })}
           >
             Post
           </button>

@@ -34,20 +34,27 @@ export async function joinByCode(code: string): Promise<Room | null> {
   return null
 }
 
+const knockWaits = new Set<string>()
 function waitForKnock(roomId: string, code: string) {
+  if (knockWaits.has(roomId)) return // already waiting at this door
+  knockWaits.add(roomId)
   const start = Date.now()
+  const done = () => {
+    clearInterval(t)
+    knockWaits.delete(roomId)
+  }
   const t = setInterval(async () => {
-    const { data } = await sb.from('zt_knocks').select('status').eq('room_id', roomId).eq('user_id', app.get().userId).maybeSingle()
+    const { data } = await sb.from('zt_knocks').select('status').eq('room_id', roomId).eq('user_id', app.get().userId).order('id', { ascending: false }).limit(1).maybeSingle()
     if (data?.status === 'approved') {
-      clearInterval(t)
+      done()
       toast('You were let in!', '🎉')
       const r = await joinByCode(code)
       if (r) openRoom(r)
     } else if (data?.status === 'denied') {
-      clearInterval(t)
+      done()
       toast('Your request to join was declined', '🙅')
     } else if (Date.now() - start > 5 * 60000) {
-      clearInterval(t)
+      done()
       toast('Nobody answered the door. Try again later.', '🚪')
     }
   }, 3000)
@@ -67,7 +74,10 @@ export async function handleScan(text: string) {
       return
     }
     if (m?.[1] === 'f') return addFriend(m[2])
-    if (u.hostname.includes('zeet')) return (location.href = text)
+    // only follow links to ZeeT itself, never to look-alike sites
+    if (['zeetchat.vercel.app', 'zeet-app.vercel.app', location.hostname].includes(u.hostname)) return (location.href = text)
+    toast('That QR code is not a ZeeT link', '⚠️')
+    return
   } catch {
     if (/^[A-Z0-9]{6}$/i.test(text)) {
       const r = await joinByCode(text)
@@ -573,7 +583,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                 setEvTitle('')
                 setEvAt('')
                 load()
-                toast('Added! Everyone gets a reminder 10 min before.', '📅')
+                toast('Added! Anyone with ZeeT open gets a reminder 10 min before.', '📅')
               }}
             >
               Add to calendar

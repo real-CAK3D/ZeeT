@@ -250,6 +250,9 @@ export function QR({ text, size = 220 }: { text: string; size?: number }) {
 export function Scanner({ onResult }: { onResult: (text: string) => void }) {
   const vid = useRef<HTMLVideoElement>(null)
   const [err, setErr] = useState('')
+  // callers pass a new inline function every render: keep it in a ref so the camera isn't restarted
+  const cb = useRef(onResult)
+  cb.current = onResult
   useEffect(() => {
     let stream: MediaStream | null = null
     let stop = false
@@ -260,7 +263,12 @@ export function Scanner({ onResult }: { onResult: (text: string) => void }) {
     ;(async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } })
-        const v = vid.current!
+        if (stop || !vid.current) {
+          // closed while the camera was starting: turn it straight back off
+          stream.getTracks().forEach((t) => t.stop())
+          return
+        }
+        const v = vid.current
         v.srcObject = stream
         await v.play()
         const loop = async () => {
@@ -283,7 +291,7 @@ export function Scanner({ onResult }: { onResult: (text: string) => void }) {
               if (r) found = r.data
             }
             if (found) {
-              onResult(found)
+              cb.current(found)
               return
             }
           }
@@ -298,7 +306,7 @@ export function Scanner({ onResult }: { onResult: (text: string) => void }) {
       stop = true
       stream?.getTracks().forEach((t) => t.stop())
     }
-  }, [onResult])
+  }, [])
   return (
     <div className="scanner">
       {err ? <div className="empty">{err}</div> : <video ref={vid} playsInline muted />}
@@ -426,6 +434,22 @@ export function PollView({
       </div>
     </div>
   )
+}
+
+/** onClick wrapper: ignores taps while the first one is still saving (stops double posts on double-tap). */
+export function busyClick(fn: () => Promise<unknown> | unknown) {
+  return async (e: { currentTarget: HTMLButtonElement }) => {
+    const b = e.currentTarget
+    if (b.dataset.busy) return
+    b.dataset.busy = '1'
+    b.disabled = true
+    try {
+      await fn()
+    } finally {
+      delete b.dataset.busy
+      b.disabled = false
+    }
+  }
 }
 
 export function useNow(ms = 1000) {

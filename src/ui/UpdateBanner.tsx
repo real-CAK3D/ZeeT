@@ -17,7 +17,7 @@ export default function UpdateBanner() {
             <b>New ZeeT update ready</b>
             <div className="tiny">
               {u.next ? `v${u.next.version} · build ${u.next.build}` : 'Fresh fixes and features'}
-              {inCall ? ' · installs when you leave the call' : ''}
+              {inCall ? ' · update after your call' : ''}
             </div>
           </div>
           {!inCall && (

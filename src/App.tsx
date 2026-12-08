@@ -52,7 +52,9 @@ export default function App() {
     }
     const landing = settings.get().landingTab
     if (landing && landing !== 'home') app.set({ tab: landing as Tab })
+    // a failed or cancelled Spotify sign-in must never stop the app from starting
     finishSpotifyLogin()
+      .catch(() => toast('Spotify sign-in did not finish. Try again from Settings.', '🎵'))
       .then(boot)
       .then(() => {
         if (app.get().me) startNowPlaying()

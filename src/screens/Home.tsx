@@ -5,7 +5,8 @@ import { sb, type Room } from '../lib/supabase'
 import { levelFor, xpForLevel, MODE_THEMES } from '../lib/theme'
 import { streakMult } from '../lib/levels'
 import { fmtPts } from '../lib/shop'
-import { Avatar, Sheet, Scanner, useNow, Name, TitleTag } from '../ui/kit'
+import { settings } from '../lib/settings'
+import { Avatar, Sheet, Scanner, useNow, Name, TitleTag, busyClick } from '../ui/kit'
 import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
 
@@ -42,7 +43,7 @@ export default function Home() {
   const friends = s.friends.filter((f) => f.status === 'accepted')
   const onlineFriends = friends.filter((f) => s.online[f.profile.id])
   const liveRooms = s.rooms.filter((r) => !r.hidden).map((r) => ({ r, n: Object.values(s.online).filter((o) => o.room === r.id).length })).filter((x) => x.n > 0)
-  const isBday = me.birthday && me.birthday.slice(5) === new Date().toISOString().slice(5, 10)
+  const isBday = me.birthday && me.birthday.slice(5) === new Date().toLocaleDateString('sv').slice(5)
 
   useEffect(() => {
     myStreak(me.id).then(setStreak)
@@ -57,6 +58,7 @@ export default function Home() {
 
   // 10-minute reminders while the app is open
   useEffect(() => {
+    if (!settings.get().notifyEvents) return
     for (const e of events) {
       const mins = (Date.parse(e.starts_at) - now) / 60000
       const key = 'zeet:rem:' + e.id
@@ -230,14 +232,14 @@ export default function Home() {
           <button
             className="btn primary"
             disabled={code.length < 6}
-            onClick={async () => {
+            onClick={busyClick(async () => {
               const r = await joinByCode(code)
               if (r) {
                 setJoin(false)
                 setCode('')
                 openRoom(r)
               }
-            }}
+            })}
           >
             Join
           </button>

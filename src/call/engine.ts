@@ -75,7 +75,22 @@ class Peer {
       const s = this.pc.connectionState
       this.ev.onState(this.id, s)
       if (s === 'failed') this.pc.restartIce()
+      // keep retrying while the link is down (one restart offer can get lost when the network switches)
+      if ((s === 'failed' || s === 'disconnected') && !this.retry) {
+        this.retry = window.setInterval(() => {
+          const now = this.pc.connectionState
+          if (now === 'connected' || now === 'closed') {
+            clearInterval(this.retry)
+            this.retry = 0
+          } else if (now === 'failed' || now === 'disconnected') this.pc.restartIce()
+        }, 6000)
+      }
     }
+  }
+  retry = 0
+  close() {
+    clearInterval(this.retry)
+    this.pc.close()
   }
   async onSignal({ description, candidate }: Signal) {
     try {
@@ -129,12 +144,15 @@ export class P2PEngine implements CallEngine {
   disconnect(peerId: string) {
     const p = this.map.get(peerId)
     if (p) {
-      p.pc.close()
+      p.close()
       this.map.delete(peerId)
     }
   }
   handleSignal(from: string, sig: Signal) {
-    this.ensure(from).onSignal(sig)
+    // Only a fresh offer may create a peer: stray answers/candidates from someone who already
+    // left (or is in another breakout group) must not resurrect a connection.
+    const p = sig.description?.type === 'offer' ? this.ensure(from) : this.map.get(from)
+    p?.onSignal(sig)
   }
   private swap(kind: 'audio' | 'video', track: MediaStreamTrack | null) {
     const old = kind === 'audio' ? this.audio : this.video
@@ -204,7 +222,7 @@ export class P2PEngine implements CallEngine {
     return out
   }
   close() {
-    for (const p of this.map.values()) p.pc.close()
+    for (const p of this.map.values()) p.close()
     this.map.clear()
   }
 }
