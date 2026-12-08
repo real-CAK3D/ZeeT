@@ -8,6 +8,7 @@ import { settings } from './lib/settings'
 import { levelFor } from './lib/theme'
 import { Background, Splash, Toasts, confetti } from './ui/kit'
 import { ProfileCardHost } from './ui/ProfileCard'
+import UpdateBanner from './ui/UpdateBanner'
 import Progress from './screens/Progress'
 import Shop, { entranceBurst } from './screens/Shop'
 import { item } from './lib/shop'
@@ -236,6 +237,7 @@ export default function App() {
       <AnimatePresence>{splash && <Splash onDone={doneSplash} />}</AnimatePresence>
       {s.locked && !splash && <LockScreen />}
       <ProfileCardHost />
+      <UpdateBanner />
       <Toasts />
     </>
   )

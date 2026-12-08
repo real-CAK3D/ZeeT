@@ -8,6 +8,7 @@ import { PALETTES, STYLES, BACKGROUNDS, levelFor } from '../lib/theme'
 import { JOIN_SOUNDS, sfx } from '../lib/sounds'
 import { alerts, toggleAlert } from '../lib/alerts'
 import { db } from '../lib/db'
+import { VERSION, BUILD, COMMIT, updates, applyUpdate, checkForUpdate } from '../lib/updates'
 import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
 import { listDevices, getCam, levelMeter } from '../call/media'
 import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag } from '../ui/kit'
@@ -683,6 +684,19 @@ function KeysSec() {
   )
 }
 
+function UpdateRow() {
+  const u = updates.use()
+  return u.ready ? (
+    <button className="btn primary" onClick={applyUpdate}>
+      ✨ Install update{u.next ? ` v${u.next.version} (build ${u.next.build})` : ''}
+    </button>
+  ) : (
+    <button className="btn" disabled={u.checking} onClick={() => checkForUpdate(true)}>
+      {u.checking ? 'Checking…' : '🔄 Check for updates'}
+    </button>
+  )
+}
+
 function AboutSec() {
   const s = app.use()
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
@@ -694,9 +708,11 @@ function AboutSec() {
         <img src="/icon-192.png" alt="" style={{ width: 64, borderRadius: 16 }} />
         <div>
           <b style={{ fontSize: '1.2em' }}>ZeeT</b>
-          <div className="small sub">Version 0.3.0 · made for friends</div>
+          <div className="small sub">Version {VERSION} · build {BUILD} · made for friends</div>
+          <div className="tiny sub">Commit {COMMIT}</div>
         </div>
       </div>
+      <UpdateRow />
       {standalone ? (
         <div className="small">✅ You're using the installed app.</div>
       ) : s.installPrompt ? (
