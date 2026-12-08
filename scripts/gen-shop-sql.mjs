@@ -12,7 +12,7 @@ const sql = `-- ===== ZeeT flair shop: spend points on looks =====
 
 create table if not exists public.zt_shop_items (
   id text primary key,
-  slot text not null check (slot in ('frame','avatar_fx','name_color','name_fx','title','card_fx','entrance','bubble')),
+  slot text not null check (slot in ('frame','avatar_fx','name_color','name_fx','title','card_fx','entrance','bubble','header_fx')),
   name text not null,
   price int not null check (price > 0),
   tier text not null,

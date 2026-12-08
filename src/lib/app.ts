@@ -3,6 +3,7 @@ import { sb, privateChannel, roleRank, type Profile, type Room, type Group } fro
 import { createStore } from './store'
 import { loadRoles, loadConfig } from './roles'
 import { loadBadges, startHeartbeat } from './badges'
+import { loadShopLive } from './shop'
 import { db, saveMsg, uid, purgeExpired, type LocalMsg } from './db'
 import { sfx, vibrate } from './sounds'
 import { settings } from './settings'
@@ -59,6 +60,7 @@ export async function boot() {
   // roles + app settings are tiny and needed for badges, the admin tab and the welcome screen
   await Promise.all([loadRoles(), loadConfig()]).catch(() => {})
   loadBadges().catch(() => {})
+  loadShopLive().catch(() => {})
   const { data: me } = await sb.from('zt_profiles').select('*').eq('id', userId).maybeSingle()
   app.set({ me: me as Profile | null, ready: true })
   if (me) await afterProfile()

@@ -42,6 +42,7 @@ export default function App() {
   const [err, setErr] = useState('')
   const s = app.use()
   const cfg = config.use()
+  const showHelp = settings.use((x) => x.showHelp)
   const accepted = s.me?.terms_version === LEGAL_VERSION
   roles.use((r) => r.list)
   const [prejoin, setPrejoin] = useState<Room | null>(null)
@@ -254,7 +255,7 @@ export default function App() {
       <AnimatePresence>{splash && <Splash onDone={doneSplash} />}</AnimatePresence>
       {s.locked && !splash && <LockScreen />}
       <ProfileCardHost />
-      {s.me && accepted && !s.locked && !splash && <HelpButton inCall={!!inCall} />}
+      {s.me && accepted && !s.locked && !splash && showHelp !== false && <HelpButton inCall={!!inCall} />}
       <HelpBubble />
       {s.me && accepted && !s.locked && !splash && !inCall && cfg.features.tour && <Tour />}
       <UpdateBanner />

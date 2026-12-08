@@ -84,5 +84,16 @@
   { "id": "bu_rose", "slot": "bubble", "name": "Rose bubble", "price": 8000, "tier": "common", "v": "#e11d48" },
   { "id": "bu_sunset", "slot": "bubble", "name": "Sunset bubble", "price": 30000, "tier": "rare", "v": "linear-gradient(135deg,#f97316,#ec4899)" },
   { "id": "bu_galaxy", "slot": "bubble", "name": "Galaxy bubble", "price": 90000, "tier": "epic", "v": "linear-gradient(135deg,#1e1b4b,#7c3aed,#db2777)" },
-  { "id": "bu_gold", "slot": "bubble", "name": "Gold bubble", "price": 120000, "tier": "legendary", "v": "linear-gradient(135deg,#b45309,#fbbf24,#f59e0b)" }
+  { "id": "bu_gold", "slot": "bubble", "name": "Gold bubble", "price": 120000, "tier": "legendary", "v": "linear-gradient(135deg,#b45309,#fbbf24,#f59e0b)" },
+
+  { "id": "hd_waves", "slot": "header_fx", "name": "Gradient waves", "price": 250000, "tier": "legendary", "v": "linear-gradient(180deg,#0b1026,#3b2a8f,#ff7ab6)" },
+  { "id": "hd_topo", "slot": "header_fx", "name": "Topography", "price": 300000, "tier": "legendary", "v": "repeating-radial-gradient(circle at 30% 70%,#0f172a 0 6px,#22d3ee 7px 8px)" },
+  { "id": "hd_scanner", "slot": "header_fx", "name": "Scanner", "price": 350000, "tier": "legendary", "v": "linear-gradient(90deg,#020617,#0ea5e9 48%,#e0f2fe 50%,#0ea5e9 52%,#020617)" },
+  { "id": "hd_sliced", "slot": "header_fx", "name": "Sliced waves", "price": 400000, "tier": "legendary", "v": "repeating-linear-gradient(90deg,#1e1b4b 0 6px,#a855f7 6px 9px,#ec4899 9px 12px)" },
+  { "id": "hd_plasma", "slot": "header_fx", "name": "Plasma wave", "price": 500000, "tier": "legendary", "v": "radial-gradient(ellipse at 50% 60%,#f0abfc,#7c3aed 40%,#0b0420 75%)" },
+  { "id": "hd_threads", "slot": "header_fx", "name": "Web threads", "price": 600000, "tier": "legendary", "v": "radial-gradient(circle at 50% 50%,#fff 0 2%,#38bdf8 6%,#1e3a8a 30%,#030712 70%)" },
+  { "id": "hd_ghost", "slot": "header_fx", "name": "Ghost fibers", "price": 750000, "tier": "mythic", "v": "linear-gradient(120deg,#020617,#164e63 40%,#a5f3fc 55%,#020617)" },
+  { "id": "hd_molten", "slot": "header_fx", "name": "Molten metal", "price": 1000000, "tier": "mythic", "v": "radial-gradient(circle at 40% 60%,#fff7cc,#f59e0b 25%,#b91c1c 55%,#1c0606 85%)" },
+  { "id": "hd_ferro", "slot": "header_fx", "name": "Ferrofluid", "price": 1250000, "tier": "mythic", "v": "radial-gradient(circle at 50% 80%,#a78bfa,#312e81 35%,#000 75%)" },
+  { "id": "hd_aero", "slot": "header_fx", "name": "Aero shards", "price": 1500000, "tier": "mythic", "v": "conic-gradient(from 200deg,#e0f2fe,#94a3b8,#f8fafc,#64748b,#e0f2fe)" }
 ]

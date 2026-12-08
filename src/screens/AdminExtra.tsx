@@ -6,6 +6,7 @@ import { badgeCat, loadBadges, rarity, howToEarn, type Badge, type BadgeRule } f
 import { BadgeImg } from '../ui/Badges'
 import { TicketThread, STATUS, TIER_NAME, type Ticket } from '../ui/Support'
 import { Sheet, Toggle, timeAgo } from '../ui/kit'
+import { SHOP, SLOTS, TIERS, fmtPts, loadShopLive, shopLive } from '../lib/shop'
 
 // ---------------- tickets ----------------
 export function Tickets() {
@@ -531,6 +532,56 @@ export function AuditLog() {
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+// ---------------- shop items: on/off + price ----------------
+export function ShopAdmin() {
+  const off = shopLive.use((x) => x.off)
+  const [busy, setBusy] = useState('')
+  const [, bump] = useState(0)
+  const set = async (id: string, patch: { p_active?: boolean; p_price?: number }) => {
+    setBusy(id)
+    const { error } = await sb.rpc('zt_set_shop_item', { p_id: id, ...patch })
+    setBusy('')
+    if (error) return toast(error.message, '⚠️')
+    await loadShopLive()
+    bump((n) => n + 1)
+  }
+  const onCount = SHOP.filter((i) => !off.has(i.id)).length
+  return (
+    <div className="stack">
+      <div className="card small">
+        <b>{onCount}</b> of {SHOP.length} items are for sale. Turning one off hides it from the shop; anyone who already bought it keeps it.
+        Price changes apply straight away. Every change is written to the audit log.
+      </div>
+      {SLOTS.map((sl) => (
+        <div key={sl.id} className="card">
+          <div className="label">{sl.icon} {sl.name}</div>
+          {SHOP.filter((i) => i.slot === sl.id).sort((a, b) => a.price - b.price).map((it) => (
+            <div key={it.id} className={'row shoprow' + (off.has(it.id) ? ' off' : '')} style={{ gap: 10 }}>
+              <span className="shopdot" style={{ background: it.v || 'var(--soft)' }}>{!it.v && (it.glyphs?.[0] || '')}</span>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <b className="small">{it.name}</b>
+                <div className="tiny" style={{ color: TIERS[it.tier].color }}>{TIERS[it.tier].name}{it.req_streak ? ` · needs ${it.req_streak}-day streak` : ''}</div>
+              </div>
+              <button
+                className="btn sm"
+                disabled={busy === it.id}
+                onClick={() => {
+                  const v = prompt(`New price for ${it.name} (points)`, String(it.price))
+                  const n = Math.round(Number(String(v || '').replace(/[^0-9]/g, '')))
+                  if (v != null && n > 0 && n !== it.price) set(it.id, { p_price: n })
+                }}
+              >
+                🪙 {fmtPts(it.price)}
+              </button>
+              <Toggle on={!off.has(it.id)} onChange={(v) => set(it.id, { p_active: v })} />
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }

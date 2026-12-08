@@ -586,3 +586,28 @@ html.helpmode [data-help]:not([data-help-ui]) { outline: 2px dashed color-mix(in
 
 /* sheets opened on top of the profile card */
 .backdrop.top { z-index: 90; }
+
+/* ===== v0.8: holo flip profile card + animated headers ===== */
+.pcard-outer { width: 100%; max-width: 420px; position: relative; }
+.holo-flip { position: relative; width: 100%; border-radius: var(--hc-radius); touch-action: pan-y; }
+.holo-flip__shadow { display: none; }
+.holo-flip__rotor { position: relative; display: grid; transform-style: preserve-3d; will-change: transform; }
+.holo-flip__face { grid-area: 1 / 1; position: relative; border-radius: var(--hc-radius); overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.holo-flip__face--back { transform: rotateY(180deg); position: absolute; inset: 0; }
+.holo-flip .pcard { width: 100%; max-width: none; }
+.holo-flip__face--front .pcard { min-height: min(540px, 80vh); max-height: 90vh; }
+.holo-flip__face--back .pcard { height: 100%; max-height: none; }
+.holo-flip__foil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; mix-blend-mode: screen; opacity: .4; border-radius: inherit; }
+.holo-strong .holo-flip__foil { opacity: .8; }
+.pc-fliprow { display: flex; justify-content: center; padding: 4px 16px 18px; }
+.pc-flip { background: linear-gradient(110deg, color-mix(in srgb, var(--pc) 30%, var(--soft)), var(--soft)) !important; }
+.pc-backhead { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px; position: sticky; top: 0; z-index: 3 !important; background: var(--bg2); border-bottom: 1px solid var(--line); }
+.pc-back .pc-tabs { margin-top: 10px; }
+.hdfx, .hdfx-still { position: absolute; inset: 0; overflow: hidden; }
+.hdfx > :not(.hdfx-still) { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
+.shop-hdfx { position: relative; height: 96px; margin: -16px -16px 12px; overflow: hidden; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.hd-swatch { width: 100%; border-radius: 12px; }
+html[data-anim='0'] .holo-flip__foil { opacity: .3; }
+.shoprow { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.shoprow.off { opacity: .5; }
+.shopdot { width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; font-size: 16px; }

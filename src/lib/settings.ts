@@ -42,6 +42,7 @@ export type Settings = {
   roomSort: 'pinned' | 'name' | 'mode'
   roomsGroupedByMode: boolean
   showLevelsOnTiles: boolean
+  showHelp: boolean
 }
 
 export const defaultSettings: Settings = {
@@ -80,7 +81,8 @@ export const defaultSettings: Settings = {
   xpToasts: true,
   roomSort: 'pinned',
   roomsGroupedByMode: false,
-  showLevelsOnTiles: true
+  showLevelsOnTiles: true,
+  showHelp: true
 }
 
 const persisted = saved<Settings>('settings', defaultSettings)

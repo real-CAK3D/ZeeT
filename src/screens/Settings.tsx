@@ -416,6 +416,9 @@ function LookSec() {
         <Toggle on={s.xpToasts} onChange={(v) => settings.set({ xpToasts: v })} />
       </Row>
       <Row title="Levels on video tiles"><Toggle on={s.showLevelsOnTiles} onChange={(v) => settings.set({ showLevelsOnTiles: v })} /></Row>
+      <Row title="Help button" desc="The ❓ in the corner that explains what things do">
+        <Toggle on={s.showHelp !== false} onChange={(v) => settings.set({ showHelp: v })} />
+      </Row>
       <button className="btn" onClick={() => confetti()}>🎉 Test confetti</button>
     </div>
   )

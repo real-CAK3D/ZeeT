@@ -1,6 +1,8 @@
 import raw from './shop.json'
+import { createStore } from './store'
+import { sb } from './supabase'
 
-export type Slot = 'frame' | 'avatar_fx' | 'name_color' | 'name_fx' | 'title' | 'card_fx' | 'entrance' | 'bubble'
+export type Slot = 'frame' | 'avatar_fx' | 'name_color' | 'name_fx' | 'title' | 'card_fx' | 'entrance' | 'bubble' | 'header_fx'
 export type Tier = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
 export type ShopItem = { id: string; slot: Slot; name: string; price: number; tier: Tier; req_streak?: number; v?: string; anim?: string; glyphs?: string[] }
 export type Flair = Partial<Record<Slot, string>>
@@ -8,6 +10,20 @@ export type Flair = Partial<Record<Slot, string>>
 export const SHOP = raw as ShopItem[]
 const byId = new Map(SHOP.map((i) => [i.id, i]))
 export const item = (id?: string | null) => (id ? byId.get(id) : undefined)
+
+/** live switches from the database: items staff turned off, and current prices */
+export const shopLive = createStore({ off: new Set<string>(), loaded: false })
+export async function loadShopLive() {
+  const { data } = await sb.from('zt_shop_items').select('id,price,active')
+  if (!data) return
+  const off = new Set<string>()
+  for (const r of data as { id: string; price: number; active: boolean }[]) {
+    const it = byId.get(r.id)
+    if (it) it.price = r.price
+    if (!r.active) off.add(r.id)
+  }
+  shopLive.set({ off, loaded: true })
+}
 
 export const SLOTS: { id: Slot; icon: string; name: string; desc: string }[] = [
   { id: 'frame', icon: '⭕', name: 'Frames', desc: 'A border around your picture' },
@@ -17,7 +33,8 @@ export const SLOTS: { id: Slot; icon: string; name: string; desc: string }[] = [
   { id: 'title', icon: '🏷️', name: 'Titles', desc: 'A tag under your name' },
   { id: 'card_fx', icon: '🪪', name: 'Card FX', desc: 'Animated profile card background' },
   { id: 'entrance', icon: '🚪', name: 'Entrances', desc: 'Everyone sees it when you join a room' },
-  { id: 'bubble', icon: '💬', name: 'Chat bubbles', desc: 'Color your messages in rooms' }
+  { id: 'bubble', icon: '💬', name: 'Chat bubbles', desc: 'Color your messages in rooms' },
+  { id: 'header_fx', icon: '🌌', name: 'Headers', desc: 'A live animation across the top of your profile card' }
 ]
 
 export const TIERS: Record<Tier, { name: string; color: string }> = {

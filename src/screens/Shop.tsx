@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { sb } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
-import { SHOP, SLOTS, TIERS, fmtPts, shortPts, item, type Flair, type ShopItem, type Slot } from '../lib/shop'
+import { shopLive, SHOP, SLOTS, TIERS, fmtPts, shortPts, item, type Flair, type ShopItem, type Slot } from '../lib/shop'
 import { Avatar, Name, TitleTag, confetti } from '../ui/kit'
 import { CardFx } from '../ui/ProfileCard'
 import { sfx } from '../lib/sounds'
 import { BadgeMarket } from '../ui/Badges'
 import { fmtPts as fmtP } from '../lib/shop'
+import { HeaderFx } from '../fx/HeaderFx'
 
 export async function loadOwned(uid: string) {
   const { data } = await sb.from('zt_owned').select('item_id').eq('user_id', uid)
@@ -62,8 +63,9 @@ function FlairShop() {
 
   const flair: Flair = me.flair || {}
   const preview: Flair = sel ? { ...flair, [sel.slot]: sel.id } : flair
-  const items = SHOP.filter((i) => i.slot === slot).sort((a, b) => a.price - b.price)
-  const next = useMemo(() => SHOP.filter((i) => !owned.has(i.id) && i.price > me.points).sort((a, b) => a.price - b.price)[0], [owned, me.points])
+  const off = shopLive.use((x) => x.off)
+  const items = SHOP.filter((i) => i.slot === slot && (!off.has(i.id) || owned.has(i.id))).sort((a, b) => a.price - b.price)
+  const next = useMemo(() => SHOP.filter((i) => !off.has(i.id) && !owned.has(i.id) && i.price > me.points).sort((a, b) => a.price - b.price)[0], [owned, me.points, off])
   const ownedCount = owned.size
 
   const buy = async (it: ShopItem) => {
@@ -96,6 +98,11 @@ function FlairShop() {
 
       <motion.div className="card" style={{ position: 'relative', overflow: 'hidden' }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <CardFx flair={preview} />
+        {preview.header_fx && (
+          <div className="shop-hdfx">
+            <HeaderFx key={preview.header_fx} id={preview.header_fx} />
+          </div>
+        )}
         <div className="shop-hero" style={{ position: 'relative', zIndex: 1 }}>
           <div style={{ padding: 18 }}>
             <Avatar emoji={me.avatar} color={me.color} size={96} url={me.avatar_url} flair={preview} />
@@ -187,6 +194,8 @@ function FlairShop() {
               )
             ) : sel.req_streak && me.best_streak < sel.req_streak ? (
               <button className="btn" disabled>Needs {sel.req_streak}-day streak</button>
+            ) : off.has(sel.id) ? (
+              <button className="btn" disabled>Not for sale</button>
             ) : me.points >= sel.price ? (
               <button className="btn primary" disabled={busy} onClick={() => buy(sel)}>Buy · 🪙 {fmtPts(sel.price)}</button>
             ) : (
@@ -225,6 +234,8 @@ function Swatch({ it, me, flair }: { it: ShopItem; me: NonNullable<ReturnType<ty
         <CardFx flair={{ card_fx: it.id }} />
       </div>
     )
+  if (it.slot === 'header_fx')
+    return <div className="shop-swatch hd-swatch" style={{ background: it.v }} />
   if (it.slot === 'bubble')
     return (
       <div className="shop-swatch">

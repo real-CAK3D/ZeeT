@@ -4,11 +4,11 @@ import { app, go, toast, refreshMe } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
 import { roles, can, loadRoles, topPosition, PERMS, EFFECTS, config, saveConfig, permsOf, type RoleDef, type AppConfig } from '../lib/roles'
 import { Avatar, Name, RoleBadge, RoleArt, RoleBadges, Toggle, openProfile, timeAgo } from '../ui/kit'
-import { Tickets, BadgesAdmin, Transcripts, AuditLog, ROLE_ART_EXTRA } from './AdminExtra'
+import { Tickets, BadgesAdmin, Transcripts, AuditLog, ShopAdmin, ROLE_ART_EXTRA } from './AdminExtra'
 
 const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`).concat(ROLE_ART_EXTRA)
 
-type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'app' | 'services'
+type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'shop' | 'app' | 'services'
 
 // Supabase / Vercel free-tier limits, for the usage bars
 const DB_LIMIT = 500 * 1024 * 1024
@@ -28,6 +28,7 @@ export default function Admin() {
     ['badges', '🏅 Badges', 'manage_badges'],
     ['transcripts', '📜 Transcripts', 'view_transcripts'],
     ['audit', '🕵️ Audit log', 'view_audit'],
+    ['shop', '🛍️ Shop items', 'manage_app'],
     ['app', '🎛️ App settings', 'manage_app'],
     ['services', '🔑 Services & keys', 'manage_services']
   ]
@@ -58,6 +59,7 @@ export default function Admin() {
         {sec === 'badges' && <BadgesAdmin />}
         {sec === 'transcripts' && <Transcripts />}
         {sec === 'audit' && <AuditLog />}
+        {sec === 'shop' && <ShopAdmin />}
         {sec === 'app' && <AppSettings />}
         {sec === 'services' && <Services />}
       </motion.div>

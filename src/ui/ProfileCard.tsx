@@ -10,6 +10,9 @@ import { ReportSheet } from './Support'
 import { item, shortPts, type Flair } from '../lib/shop'
 import { NowPlayingLine } from './NowPlaying'
 import { sfx } from '../lib/sounds'
+import { settings } from '../lib/settings'
+import { HeaderFx } from '../fx/HeaderFx'
+import HoloFlip from '../fx/HoloFlip'
 
 type Extra = { friends: number; mutual: number; rooms_shared: number; is_friend: boolean }
 type GiftRow = { id: number; from_id: string; gift: string; note: string; created_at: string }
@@ -50,6 +53,8 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const [giftOpen, setGiftOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [tab, setTab] = useState<'about' | 'badges' | 'gifts'>('about')
+  const [flipped, setFlipped] = useState(false)
+  const anim = settings.use((x) => x.animations)
 
   const load = () => {
     sb.from('zt_profiles').select('*').eq('id', uid).maybeSingle().then(({ data }) => data && setP(data as Profile))
@@ -102,20 +107,18 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const ring = 2 * Math.PI * 52
   const style = p.card_style || 'default'
 
-  return (
-    <motion.div className="backdrop pcard-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div
-        className={'pcard style-' + style}
-        style={{ ['--pc' as string]: p.color }}
-        initial={{ y: 60, scale: 0.85, rotateX: 18, opacity: 0 }}
-        animate={{ y: 0, scale: 1, rotateX: 0, opacity: 1 }}
-        exit={{ y: 40, scale: 0.9, opacity: 0 }}
-        transition={{ type: 'spring', damping: 20, stiffness: 260 }}
-        onClick={(e) => e.stopPropagation()}
-      >
+  const fancyHolo = style === 'holo' || p.flair?.card_fx === 'cf_holo'
+  const flipBtn = (label: string) => (
+    <button className="btn sm pc-flip" data-help="flip-card" onClick={() => { sfx('tick'); setFlipped((v) => !v) }}>
+      ↻ {label}
+    </button>
+  )
+
+  const front = (
+      <div className={'pcard style-' + style} style={{ ['--pc' as string]: p.color }}>
         <CardFx flair={p.flair} />
-        <div className="pc-header" style={p.header_url ? { backgroundImage: `url(${p.header_url})` } : undefined}>
-          {!p.header_url && <div className="pc-header-art" />}
+        <div className="pc-header" style={p.header_url && !p.flair?.header_fx ? { backgroundImage: `url(${p.header_url})` } : undefined}>
+          {p.flair?.header_fx ? <HeaderFx id={p.flair.header_fx} /> : !p.header_url && <div className="pc-header-art" />}
           <button className="iconbtn pc-close" onClick={onClose} aria-label="Close">✕</button>
           {p.active_streak > 1 && (
             <motion.div className="pc-streak" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.35, type: 'spring' }}>
@@ -246,6 +249,21 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
               )}
             </>
           )}
+        </div>
+        <div className="pc-fliprow">{flipBtn('Flip for stats, badges & gifts')}</div>
+      </div>
+  )
+
+  const back = (
+      <div className={'pcard pc-back style-' + style} style={{ ['--pc' as string]: p.color }}>
+        <div className="pc-backhead">
+          <Avatar emoji={p.avatar} color={p.color} size={40} url={p.avatar_url} flair={p.flair} />
+          <div className="grow" style={{ minWidth: 0 }}>
+            <b className="ellipsis" style={{ display: 'block' }}><Name p={p} /></b>
+            <span className="tiny sub">@{p.handle} · Lv {lvl}</span>
+          </div>
+          {flipBtn('Front')}
+          <button className="iconbtn" onClick={onClose} aria-label="Close">✕</button>
         </div>
 
         <div className="seg pc-tabs">
@@ -386,6 +404,34 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
             </motion.div>
           </AnimatePresence>
         </div>
+      </div>
+  )
+
+  return (
+    <motion.div className="backdrop pcard-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+      <motion.div
+        className="pcard-outer"
+        initial={{ y: 60, scale: 0.85, rotateX: 18, opacity: 0 }}
+        animate={{ y: 0, scale: 1, rotateX: 0, opacity: 1 }}
+        exit={{ y: 40, scale: 0.9, opacity: 0 }}
+        transition={{ type: 'spring', damping: 20, stiffness: 260 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <HoloFlip
+          front={front}
+          back={back}
+          flipped={flipped}
+          preset={fancyHolo ? 'cosmos' : 'rainbow'}
+          intensity={fancyHolo ? 0.9 : 0.3}
+          glare={fancyHolo ? 0.5 : 0.2}
+          edgeSparkle={fancyHolo ? 0.8 : 0.25}
+          tiltMax={5}
+          hoverScale={1}
+          radius={28}
+          shadow={false}
+          idle={anim && !flipped}
+          className={fancyHolo ? 'holo-strong' : ''}
+        />
       </motion.div>
       {!isMe && <GiftSheet open={giftOpen} onClose={() => setGiftOpen(false)} to={p} onSent={load} />}
       {!isMe && reportOpen && <ReportSheet target={p} onClose={() => setReportOpen(false)} />}

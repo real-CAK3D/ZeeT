@@ -14,6 +14,7 @@ export const HELP: Record<string, HelpEntry> = {
   'shop-mode': { title: 'Flair or badges', text: 'Switch between the flair shop and the badge market, where limited numbered badges are bought and sold for points.' },
   'vote-badges': { title: 'Vote badges', text: 'Vote a fun badge (Goated, Certified Yapper…) onto this person. When enough people vote for the same one, they get it.' },
   report: { title: 'Report', text: 'Tell the ZeeT staff about harassment, racism, threats or anything else against the rules. They never see who reported them. Follow it in Settings → Support.' },
+  'flip-card': { title: 'Flip the card', text: 'Turns the profile card over. The back has their stats, gamertags, socials, badges and gifts.' },
   'nav-admin': { title: 'Admin', text: 'For staff: app stats, roles, reports and app settings. Only people with a staff role see this.' },
   'nav-settings': { title: 'Settings', text: 'Your profile, account and password, look and feel, camera and mic, alerts and privacy.' },
 
