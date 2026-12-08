@@ -598,7 +598,7 @@ html.helpmode [data-help]:not([data-help-ui]) { outline: 2px dashed color-mix(in
 .holo-flip__face--front .pcard { min-height: min(540px, 80vh); max-height: 90vh; }
 .holo-flip__face--back .pcard { height: 100%; max-height: none; }
 .holo-flip__foil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; mix-blend-mode: screen; opacity: .4; border-radius: inherit; }
-.holo-strong .holo-flip__foil { opacity: .8; }
+.holo-strong .holo-flip__foil { opacity: .5; }
 .pc-fliprow { display: flex; justify-content: center; padding: 4px 16px 18px; }
 .pc-flip { background: linear-gradient(110deg, color-mix(in srgb, var(--pc) 30%, var(--soft)), var(--soft)) !important; }
 .pc-backhead { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px; position: sticky; top: 0; z-index: 3 !important; background: var(--bg2); border-bottom: 1px solid var(--line); }
@@ -611,3 +611,21 @@ html[data-anim='0'] .holo-flip__foil { opacity: .3; }
 .shoprow { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .shoprow.off { opacity: .5; }
 .shopdot { width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; font-size: 16px; }
+/* header animations fill the top of the card (React Bits demos run ~500px tall) and fade down */
+.pcard > .pc-hdbg { position: absolute !important; z-index: 0 !important; top: 0; left: 0; right: 0; height: 460px; background: #060010; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); border-radius: 28px 28px 0 0; overflow: hidden; }
+.pc-header.has-fx { background: none; height: 170px; pointer-events: none; }
+.pc-header.has-fx > * { pointer-events: auto; }
+.hdfx.live { background: #060010; }
+.shop-hdfx { height: 180px; }
+.shop-holo { width: 220px; margin: 0 auto 12px; position: relative; z-index: 1; }
+.mini-holo { aspect-ratio: 63 / 88; border-radius: 18px; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--pc) 45%, #1d1336), #0b0618); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 14px; border: 1px solid var(--line); }
+.pnet { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* React Bits Dock as the phone tab bar */
+.nav:has(.dockbar) { left: 0; right: 0; bottom: 0; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; display: block; pointer-events: none; }
+.dockbar { position: relative; width: 100%; pointer-events: none; margin-bottom: var(--safe-b); }
+.dockbar .dock { pointer-events: auto; }
+.dockemoji { line-height: 1; display: grid; place-items: center; width: 100%; height: 100%; }
+.moregrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.morecell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; border-radius: 18px; background: var(--soft); border: 1px solid var(--line); color: var(--text); position: relative; font-weight: 800; }
+.morecell .ic { font-size: 28px; }
+.morecell.on { border-color: var(--accent); }

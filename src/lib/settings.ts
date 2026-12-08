@@ -43,12 +43,13 @@ export type Settings = {
   roomsGroupedByMode: boolean
   showLevelsOnTiles: boolean
   showHelp: boolean
+  clickSparks: boolean
 }
 
 export const defaultSettings: Settings = {
   palette: 'royal',
   style: 'rounded',
-  background: 'blobs',
+  background: 'network',
   modeThemes: true,
   animations: true,
   textScale: 1,
@@ -82,7 +83,8 @@ export const defaultSettings: Settings = {
   roomSort: 'pinned',
   roomsGroupedByMode: false,
   showLevelsOnTiles: true,
-  showHelp: true
+  showHelp: true,
+  clickSparks: true
 }
 
 const persisted = saved<Settings>('settings', defaultSettings)

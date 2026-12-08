@@ -12,7 +12,7 @@ import { NowPlayingLine } from './NowPlaying'
 import { sfx } from '../lib/sounds'
 import { settings } from '../lib/settings'
 import { HeaderFx } from '../fx/HeaderFx'
-import HoloFlip from '../fx/HoloFlip'
+import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
 
 type Extra = { friends: number; mutual: number; rooms_shared: number; is_friend: boolean }
 type GiftRow = { id: number; from_id: string; gift: string; note: string; created_at: string }
@@ -107,7 +107,9 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const ring = 2 * Math.PI * 52
   const style = p.card_style || 'default'
 
-  const fancyHolo = style === 'holo' || p.flair?.card_fx === 'cf_holo'
+  // a bought holo style runs at React Bits' demo strength; otherwise a soft default shine
+  const holoKey = p.flair?.holo_fx?.replace('ho_', '') as HoloPreset | undefined
+  const fancyHolo = !!holoKey || style === 'holo' || p.flair?.card_fx === 'cf_holo'
   const flipBtn = (label: string) => (
     <button className="btn sm pc-flip" data-help="flip-card" onClick={() => { sfx('tick'); setFlipped((v) => !v) }}>
       ↻ {label}
@@ -117,8 +119,13 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const front = (
       <div className={'pcard style-' + style} style={{ ['--pc' as string]: p.color }}>
         <CardFx flair={p.flair} />
-        <div className="pc-header" style={p.header_url && !p.flair?.header_fx ? { backgroundImage: `url(${p.header_url})` } : undefined}>
-          {p.flair?.header_fx ? <HeaderFx id={p.flair.header_fx} /> : !p.header_url && <div className="pc-header-art" />}
+        {p.flair?.header_fx && (
+          <div className="pc-hdbg">
+            <HeaderFx id={p.flair.header_fx} />
+          </div>
+        )}
+        <div className={'pc-header' + (p.flair?.header_fx ? ' has-fx' : '')} style={p.header_url && !p.flair?.header_fx ? { backgroundImage: `url(${p.header_url})` } : undefined}>
+          {!p.flair?.header_fx && !p.header_url && <div className="pc-header-art" />}
           <button className="iconbtn pc-close" onClick={onClose} aria-label="Close">✕</button>
           {p.active_streak > 1 && (
             <motion.div className="pc-streak" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.35, type: 'spring' }}>
@@ -421,11 +428,13 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
           front={front}
           back={back}
           flipped={flipped}
-          preset={fancyHolo ? 'cosmos' : 'rainbow'}
-          intensity={fancyHolo ? 0.9 : 0.3}
+          preset={holoKey || (fancyHolo ? 'rainbow' : 'bursts')}
+          intensity={fancyHolo ? 0.85 : 0.3}
           glare={fancyHolo ? 0.5 : 0.2}
           edgeSparkle={fancyHolo ? 0.8 : 0.25}
-          tiltMax={5}
+          frame={4}
+          foilColor="#e2e6ec"
+          tiltMax={fancyHolo ? 10 : 5}
           hoverScale={1}
           radius={28}
           shadow={false}

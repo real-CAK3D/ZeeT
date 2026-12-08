@@ -28,12 +28,22 @@ try {
   await page.getByRole('button', { name: 'Start hanging out' }).click()
   await page.getByText("Who's around").waitFor({ timeout: 15000 })
   const me = await page.evaluate(() => JSON.parse(localStorage.getItem('zeet-auth')).user.id)
+  await page.waitForTimeout(1500)
+  ok('dock tab bar shown', (await page.locator('.dockbar .dock').count()) === 1)
+  ok('particle background', (await page.locator('canvas.pnet').count()) === 1)
+  await page.screenshot({ path: `${OUT}/H-0-home-dock.png` })
+  await page.locator('.dock-more').click()
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: `${OUT}/H-0b-more.png` })
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(300)
   console.log('GRANT_ME=' + me)
   for (let i = 0; i < 90 && !existsSync('G:/ZeeT-work/go.txt'); i++) await page.waitForTimeout(2000)
 
   const bought = await page.evaluate(async () => {
     const s = await import('/src/lib/supabase.ts')
     const r = await s.sb.rpc('zt_buy_item', { p_item: 'hd_plasma' })
+    await s.sb.rpc('zt_buy_item', { p_item: 'ho_cosmos' })
     const m = await import('/src/lib/app.ts')
     await m.refreshMe()
     return r.data?.ok ? 'ok' : r.data?.reason || r.error?.message
@@ -43,7 +53,7 @@ try {
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent('zeet:profile', { detail: id })), me)
   await page.locator('.holo-flip').waitFor({ timeout: 8000 })
   await page.waitForTimeout(3500)
-  ok('header animation drawn', (await page.locator('.pc-header .hdfx canvas').count()) > 0)
+  ok('header animation drawn', (await page.locator('.pc-hdbg .hdfx canvas').count()) > 0)
   ok('holo foil canvas present', (await page.locator('.holo-flip__foil').count()) === 1)
   const box = await page.locator('.holo-flip').boundingBox()
   await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.25)
@@ -69,6 +79,11 @@ try {
   await page.waitForTimeout(3000)
   ok('shop live header preview', (await page.locator('.shop-hdfx canvas').count()) > 0)
   await page.screenshot({ path: `${OUT}/H-4-shop-headers.png` })
+  await page.getByRole('button', { name: /Holo cards/ }).click()
+  await page.locator('.shopcell', { hasText: 'Holo gold' }).click()
+  await page.waitForTimeout(1500)
+  ok('shop holo preview', (await page.locator('.shop-holo canvas').count()) === 1)
+  await page.screenshot({ path: `${OUT}/H-5-shop-holo.png` })
 
   // settings: help button on/off
   ok('help button shown by default', await page.locator('.helpfab').isVisible())

@@ -14,6 +14,8 @@ import Shop, { entranceBurst } from './screens/Shop'
 import Admin from './screens/Admin'
 import { roles, config, isStaff } from './lib/roles'
 import { HelpButton, HelpBubble, Announcement } from './ui/Help'
+import { DockNav } from './ui/DockNav'
+import { Sparks } from './fx/Sparks'
 import Tour from './ui/Tour'
 import { RulesGate } from './ui/Legal'
 import { LEGAL_VERSION } from './lib/legal'
@@ -221,14 +223,17 @@ export default function App() {
           </AnimatePresence>
         </main>
         <nav className="nav">
-          {tabs.map((t) => (
-            <button key={t.id} className={s.tab === t.id ? 'on' : ''} onClick={() => go(t.id)} data-help={'nav-' + t.id}>
-              <span className="ic">{t.icon}</span>
-              {t.label}
-              {t.id === 'chats' && unread > 0 && <span className="badge">{unread}</span>}
-              {t.id === 'friends' && incoming > 0 && <span className="badge">{incoming}</span>}
-            </button>
-          ))}
+          <DockNav
+            tab={s.tab}
+            main={tabs.filter((t) => t.id !== 'board').map((t) => ({ ...t, badge: t.id === 'chats' ? unread : t.id === 'friends' ? incoming : 0 }))}
+            more={[
+              ...(tabs.some((t) => t.id === 'board') ? [{ id: 'board' as Tab, icon: '📌', label: 'Board' }] : []),
+              { id: 'progress' as Tab, icon: '🏆', label: 'Progress' },
+              ...(f.shop ? [{ id: 'shop' as Tab, icon: '🛍️', label: 'Flair shop' }] : []),
+              ...(staff ? [{ id: 'admin' as Tab, icon: '🛠️', label: 'Admin' }] : []),
+              { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }
+            ]}
+          />
         </nav>
       </div>
     )
@@ -260,6 +265,7 @@ export default function App() {
       {s.me && accepted && !s.locked && !splash && !inCall && cfg.features.tour && <Tour />}
       <UpdateBanner />
       <Toasts />
+      <Sparks />
     </>
   )
 }

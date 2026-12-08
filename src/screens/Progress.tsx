@@ -4,7 +4,7 @@ import { sb, type Profile } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, MODE_MULT, QUESTS, STREAK_STEPS, TIER_COLOR, streakMult, titleFor } from '../lib/levels'
-import { Avatar, confetti, Name, TitleTag } from '../ui/kit'
+import { Avatar, confetti, Name, TitleTag, PointsCounter } from '../ui/kit'
 import { GiftSheet } from '../ui/ProfileCard'
 
 type Daily = { day: string; mins_workout: number; mins_study: number; mins_any: number; chat_xp: number; gifts: number; claimed: string[]; checked_in: boolean }
@@ -65,7 +65,7 @@ export default function Progress() {
           </div>
         </div>
         <div className="prog-stats">
-          <div><b className="points">🪙 {me.points.toLocaleString()}</b><i>points</i></div>
+          <div><b className="points">🪙 <PointsCounter value={me.points} /></b><i>points</i></div>
           <div><b>🔥 {me.active_streak}</b><i>day streak</i></div>
           <div><b>⚡ {sm}×</b><i>multiplier</i></div>
           <div><b>🏅 {BADGES.filter((b) => b.has(me)).length}</b><i>badges</i></div>

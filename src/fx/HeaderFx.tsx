@@ -1,21 +1,23 @@
 import { Component, Suspense, lazy, type ComponentType, type ReactNode } from 'react'
 import { item } from '../lib/shop'
 import { settings } from '../lib/settings'
+// the exact settings React Bits' own demo page uses for each one
+import DEMO from './demoProps.json'
 
 // Animated headers adapted from React Bits (https://reactbits.dev, MIT + Commons Clause, © David Haz).
 // Each one is its own chunk, so nobody downloads an animation they never see.
-type Fx = { load: () => Promise<{ default: ComponentType<any> }>; props?: Record<string, unknown> }
+type Fx = { load: () => Promise<{ default: ComponentType<any> }> }
 const FX: Record<string, Fx> = {
-  hd_waves: { load: () => import('./bits/GradientWaves'), props: { mouseInteraction: false } },
-  hd_topo: { load: () => import('./bits/Topography'), props: { mouseInteraction: false } },
-  hd_scanner: { load: () => import('./bits/Scanner'), props: { mouseInteraction: false } },
-  hd_sliced: { load: () => import('./bits/SlicedWaves'), props: { mouseInteraction: false } },
-  hd_plasma: { load: () => import('./bits/PlasmaWave'), props: { mouseInteraction: false } },
-  hd_threads: { load: () => import('./bits/WebThreads'), props: { mouseInteraction: false } },
-  hd_ghost: { load: () => import('./bits/GhostFibers'), props: {} },
-  hd_molten: { load: () => import('./bits/MoltenMetal'), props: { mouseInteraction: false } },
-  hd_ferro: { load: () => import('./bits/Ferrofluid'), props: { mouseInteraction: false } },
-  hd_aero: { load: () => import('./bits/AeroShards'), props: { mouseInteraction: false } }
+  hd_waves: { load: () => import('./bits/GradientWaves') },
+  hd_topo: { load: () => import('./bits/Topography') },
+  hd_scanner: { load: () => import('./bits/Scanner') },
+  hd_sliced: { load: () => import('./bits/SlicedWaves') },
+  hd_plasma: { load: () => import('./bits/PlasmaWave') },
+  hd_threads: { load: () => import('./bits/WebThreads') },
+  hd_ghost: { load: () => import('./bits/GhostFibers') },
+  hd_molten: { load: () => import('./bits/MoltenMetal') },
+  hd_ferro: { load: () => import('./bits/Ferrofluid') },
+  hd_aero: { load: () => import('./bits/AeroShards') }
 }
 const cache = new Map<string, ComponentType<any>>()
 const lazyFor = (id: string) => {
@@ -44,11 +46,10 @@ export function HeaderFx({ id }: { id?: string | null }) {
   if (still()) return <div className="hdfx" aria-hidden>{flat}</div>
   const C = lazyFor(it.id)
   return (
-    <div className="hdfx" aria-hidden>
-      {flat}
-      <Catch fallback={null}>
-        <Suspense fallback={null}>
-          <C {...FX[it.id].props} />
+    <div className="hdfx live" aria-hidden>
+      <Catch fallback={flat}>
+        <Suspense fallback={flat}>
+          <C {...(DEMO as Record<string, Record<string, unknown>>)[it.id]} />
         </Suspense>
       </Catch>
     </div>

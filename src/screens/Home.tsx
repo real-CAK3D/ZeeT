@@ -7,7 +7,7 @@ import { streakMult } from '../lib/levels'
 import { fmtPts } from '../lib/shop'
 import { settings } from '../lib/settings'
 import { config } from '../lib/roles'
-import { Avatar, Sheet, Scanner, useNow, Name, TitleTag, busyClick } from '../ui/kit'
+import { Avatar, Sheet, Scanner, useNow, Name, TitleTag, busyClick, PointsCounter } from '../ui/kit'
 import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
 
@@ -100,7 +100,7 @@ export default function Home() {
               </span>
               <span>🔥 {Math.max(streak, me.active_streak)} day streak</span>
               {me.active_streak >= 3 && <span>⚡ {streakMult(me.active_streak)}×</span>}
-              <span className="points">🪙 {fmtPts(me.points)}</span>
+              <span className="points">🪙 <PointsCounter value={me.points} /></span>
             </div>
             <div className="xpbar" style={{ marginTop: 8 }}>
               <motion.div initial={{ width: 0 }} animate={{ width: pct + '%' }} transition={{ type: 'spring', stiffness: 60 }} />

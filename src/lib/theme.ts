@@ -27,6 +27,7 @@ export const STYLES = [
 ]
 
 export const BACKGROUNDS = [
+  { id: 'network', name: 'Particle network' },
   { id: 'blobs', name: 'Lava blobs' },
   { id: 'stars', name: 'Starfield' },
   { id: 'waves', name: 'Waves' },

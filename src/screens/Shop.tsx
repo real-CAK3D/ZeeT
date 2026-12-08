@@ -3,12 +3,13 @@ import { AnimatePresence, motion } from 'motion/react'
 import { sb } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
 import { shopLive, SHOP, SLOTS, TIERS, fmtPts, shortPts, item, type Flair, type ShopItem, type Slot } from '../lib/shop'
-import { Avatar, Name, TitleTag, confetti } from '../ui/kit'
+import { Avatar, Name, TitleTag, confetti, PointsCounter } from '../ui/kit'
 import { CardFx } from '../ui/ProfileCard'
 import { sfx } from '../lib/sounds'
 import { BadgeMarket } from '../ui/Badges'
 import { fmtPts as fmtP } from '../lib/shop'
 import { HeaderFx } from '../fx/HeaderFx'
+import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
 
 export async function loadOwned(uid: string) {
   const { data } = await sb.from('zt_owned').select('item_id').eq('user_id', uid)
@@ -40,7 +41,7 @@ export default function Shop() {
         <>
           <div className="row between">
             <h1 style={{ margin: 0 }}>Badge market</h1>
-            <b className="points" style={{ fontSize: '1.3em' }}>🪙 {fmtP(me.points)}</b>
+            <b className="points" style={{ fontSize: '1.3em' }}>🪙 <PointsCounter value={me.points} /></b>
           </div>
           <BadgeMarket />
         </>
@@ -93,11 +94,34 @@ function FlairShop() {
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
         <h1 style={{ margin: 0 }}>Flair shop</h1>
-        <b className="points" style={{ fontSize: '1.3em' }}>🪙 {fmtPts(me.points)}</b>
+        <b className="points" style={{ fontSize: '1.3em' }}>🪙 <PointsCounter value={me.points} /></b>
       </div>
 
       <motion.div className="card" style={{ position: 'relative', overflow: 'hidden' }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <CardFx flair={preview} />
+        {preview.holo_fx && sel?.slot === 'holo_fx' && (
+          <div className="shop-holo">
+            <HoloFlip
+              key={preview.holo_fx}
+              preset={preview.holo_fx.replace('ho_', '') as HoloPreset}
+              intensity={0.85}
+              glare={0.5}
+              edgeSparkle={0.8}
+              tiltMax={14}
+              radius={18}
+              shadow={false}
+              className="holo-strong"
+              front={
+                <div className="mini-holo" style={{ ['--pc' as string]: me.color }}>
+                  <Avatar emoji={me.avatar} color={me.color} size={64} url={me.avatar_url} flair={preview} />
+                  <b><Name p={{ display_name: me.display_name, flair: preview }} /></b>
+                  <span className="tiny sub">Tilt or drag me</span>
+                </div>
+              }
+              back={null}
+            />
+          </div>
+        )}
         {preview.header_fx && (
           <div className="shop-hdfx">
             <HeaderFx key={preview.header_fx} id={preview.header_fx} />
@@ -234,7 +258,7 @@ function Swatch({ it, me, flair }: { it: ShopItem; me: NonNullable<ReturnType<ty
         <CardFx flair={{ card_fx: it.id }} />
       </div>
     )
-  if (it.slot === 'header_fx')
+  if (it.slot === 'header_fx' || it.slot === 'holo_fx')
     return <div className="shop-swatch hd-swatch" style={{ background: it.v }} />
   if (it.slot === 'bubble')
     return (

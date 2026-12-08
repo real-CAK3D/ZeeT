@@ -95,5 +95,14 @@
   { "id": "hd_ghost", "slot": "header_fx", "name": "Ghost fibers", "price": 750000, "tier": "mythic", "v": "linear-gradient(120deg,#020617,#164e63 40%,#a5f3fc 55%,#020617)" },
   { "id": "hd_molten", "slot": "header_fx", "name": "Molten metal", "price": 1000000, "tier": "mythic", "v": "radial-gradient(circle at 40% 60%,#fff7cc,#f59e0b 25%,#b91c1c 55%,#1c0606 85%)" },
   { "id": "hd_ferro", "slot": "header_fx", "name": "Ferrofluid", "price": 1250000, "tier": "mythic", "v": "radial-gradient(circle at 50% 80%,#a78bfa,#312e81 35%,#000 75%)" },
-  { "id": "hd_aero", "slot": "header_fx", "name": "Aero shards", "price": 1500000, "tier": "mythic", "v": "conic-gradient(from 200deg,#e0f2fe,#94a3b8,#f8fafc,#64748b,#e0f2fe)" }
+  { "id": "hd_aero", "slot": "header_fx", "name": "Aero shards", "price": 1500000, "tier": "mythic", "v": "conic-gradient(from 200deg,#e0f2fe,#94a3b8,#f8fafc,#64748b,#e0f2fe)" },
+
+  { "id": "ho_bursts", "slot": "holo_fx", "name": "Holo bursts", "price": 60000, "tier": "rare", "v": "linear-gradient(120deg,#c7d2fe,#f0abfc,#a5f3fc,#fde68a)" },
+  { "id": "ho_stars", "slot": "holo_fx", "name": "Holo stars", "price": 80000, "tier": "rare", "v": "radial-gradient(circle at 30% 30%,#fff 0 3%,transparent 4%),radial-gradient(circle at 70% 60%,#fff 0 3%,transparent 4%),linear-gradient(135deg,#6366f1,#ec4899)" },
+  { "id": "ho_glitter", "slot": "holo_fx", "name": "Holo glitter", "price": 100000, "tier": "epic", "v": "radial-gradient(circle,#fff 0 1px,transparent 2px) 0 0/8px 8px,linear-gradient(135deg,#f9a8d4,#93c5fd,#fde68a)" },
+  { "id": "ho_shards", "slot": "holo_fx", "name": "Holo shards", "price": 150000, "tier": "epic", "v": "conic-gradient(from 30deg,#a5f3fc,#f0abfc,#fde68a,#86efac,#a5f3fc)" },
+  { "id": "ho_swirl", "slot": "holo_fx", "name": "Holo swirl", "price": 200000, "tier": "epic", "v": "repeating-conic-gradient(from 0deg,#f0abfc 0 15deg,#a5f3fc 15deg 30deg,#fde68a 30deg 45deg)" },
+  { "id": "ho_rainbow", "slot": "holo_fx", "name": "Holo rainbow", "price": 300000, "tier": "legendary", "v": "linear-gradient(115deg,#ff0080,#ff8c00,#ffe600,#00ff88,#00cfff,#7a00ff)" },
+  { "id": "ho_cosmos", "slot": "holo_fx", "name": "Holo cosmos", "price": 450000, "tier": "legendary", "v": "radial-gradient(circle at 30% 30%,#f0abfc,#7c3aed 35%,#0b0420 75%)" },
+  { "id": "ho_gold", "slot": "holo_fx", "name": "Holo gold", "price": 750000, "tier": "mythic", "v": "linear-gradient(135deg,#78350f,#fbbf24,#fff7cc,#f59e0b,#78350f)" }
 ]

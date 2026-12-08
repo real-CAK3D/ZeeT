@@ -6,6 +6,8 @@ import jsQR from 'jsqr'
 import { app } from '../lib/app'
 import { settings } from '../lib/settings'
 import { currentBackground } from '../lib/theme'
+import { ParticleNetwork } from '../fx/ParticleNetwork'
+import Counter from '../fx/bits/Counter'
 import { frameProps, item, nameProps, type Flair } from '../lib/shop'
 import { roles, roleByKey, badgesOf, config, type RoleDef } from '../lib/roles'
 
@@ -240,6 +242,7 @@ export function Background({ tick }: { tick?: unknown }) {
   const bubbles = useMemo(() => Array.from({ length: 16 }, (_, i) => ({ left: Math.random() * 100, size: 14 + Math.random() * 50, dur: 12 + Math.random() * 18, delay: -Math.random() * 20, i })), [])
   if (kind === 'none') return null
   if (kind === 'stars') return <Stars />
+  if (kind === 'network') return <ParticleNetwork />
   return (
     <div className={'bgfx ' + kind}>
       {kind === 'blobs' && (
@@ -531,3 +534,8 @@ export function timeAgo(ts: number | string) {
 
 export const EMOJIS = ['😎', '🦊', '🐼', '🐸', '🦄', '🐙', '👾', '🤖', '🐯', '🐨', '🦖', '🐧', '🍕', '🌮', '🔥', '⚡', '🌈', '🍀', '🎧', '🏀', '🎮', '📚', '💪', '🌙', '⭐', '🍩', '🐶', '🐱', '🦋', '🐝', '👑', '💜']
 export const COLORS = ['#8b5cf6', '#ec4899', '#d946ef', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#6366f1', '#ef4444', '#a3e635', '#64748b']
+
+/** a points balance that rolls its digits when it changes (React Bits Counter) */
+export function PointsCounter({ value }: { value: number }) {
+  return <Counter value={value} fontSize="1em" fontWeight="inherit" textColor="inherit" duration={0.7} bounce={0.2} stagger={0.04} motionBlur tabular />
+}
