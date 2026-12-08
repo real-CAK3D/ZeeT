@@ -6,13 +6,39 @@ import { app } from '../lib/app'
 import { settings } from '../lib/settings'
 import { currentBackground } from '../lib/theme'
 
-export function Avatar({ emoji, color, size = 44, online, live }: { emoji: string; color: string; size?: number; online?: boolean; live?: boolean }) {
+/** open someone's profile card from anywhere */
+export const openProfile = (uid: string) => window.dispatchEvent(new CustomEvent('zeet:profile', { detail: uid }))
+
+export function Avatar({ emoji, color, size = 44, online, live, url, uid }: { emoji: string; color: string; size?: number; online?: boolean; live?: boolean; url?: string | null; uid?: string }) {
+  const click = uid
+    ? (e: React.MouseEvent) => {
+        e.stopPropagation()
+        openProfile(uid)
+      }
+    : undefined
   return (
-    <div className="avatar" style={{ width: size, height: size, fontSize: size * 0.52, background: `radial-gradient(circle at 30% 25%, ${color}ee, ${color}88)` }}>
-      {emoji}
+    <div
+      className={'avatar' + (uid ? ' clickable' : '')}
+      onClick={click}
+      role={uid ? 'button' : undefined}
+      aria-label={uid ? 'View profile' : undefined}
+      style={{ width: size, height: size, fontSize: size * 0.52, background: `radial-gradient(circle at 30% 25%, ${color}ee, ${color}88)` }}
+    >
+      {url ? <img src={url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : emoji}
       {(online || live) && <i className={'dot' + (live ? ' live' : '')} />}
     </div>
   )
+}
+
+/** shrink an image file to a JPEG blob (max side px) */
+export async function compressImage(file: File, max = 512, quality = 0.85): Promise<Blob> {
+  const bmp = await createImageBitmap(file)
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height))
+  const c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * s)
+  c.height = Math.round(bmp.height * s)
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not read image'))), 'image/jpeg', quality))
 }
 
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {

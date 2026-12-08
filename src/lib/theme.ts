@@ -84,6 +84,7 @@ export function applyTheme() {
   document.documentElement.dataset.light = p.light ? '1' : '0'
   document.documentElement.dataset.anim = s.animations ? '1' : '0'
   document.documentElement.dataset.contrast = s.highContrast ? '1' : '0'
+  document.documentElement.dataset.compact = s.compact ? '1' : '0'
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', p.bg)
 }
 

@@ -52,7 +52,7 @@ function Tile({ t, level, onPin, pinned, ses, myRank }: { t: TileInfo; level: nu
       ) : (
         <div className="face" style={{ background: `radial-gradient(circle at 50% 40%, ${t.p.color}55, transparent 70%)` }}>
           <div className="ring" style={{ width: ring, height: ring, fontSize: 40, background: t.p.color, boxShadow: speaking ? `0 0 0 6px ${t.p.color}55, 0 0 30px ${t.p.color}` : 'none' }}>
-            {t.p.avatar}
+            {t.p.photo ? <img src={t.p.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : t.p.avatar}
           </div>
         </div>
       )}
@@ -65,6 +65,7 @@ function Tile({ t, level, onPin, pinned, ses, myRank }: { t: TileInfo; level: nu
           {t.isScreen ? `🖥️ ${t.p.name}'s screen` : t.isMe ? `${t.p.name} (you)` : t.p.name}
         </span>
         {t.p.role !== 'member' && !t.isScreen && <span>{t.p.role === 'owner' ? '👑' : t.p.role === 'admin' ? '⭐' : '🛡️'}</span>}
+        {!t.isScreen && t.p.lvl && settings.get().showLevelsOnTiles && <span className="lvl tiny">L{t.p.lvl}</span>}
         {t.p.recording && <span title="Recording">⏺️</span>}
       </div>
       <div className="tbtns">
@@ -683,7 +684,7 @@ function PeoplePanel({ ses, hands, myRank }: { ses: RoomSession; hands: Particip
         return (
           <div key={p.peerId} className="card" style={{ padding: 10 }}>
             <div className="row">
-              <Avatar emoji={p.avatar} color={p.color} size={36} />
+              <Avatar emoji={p.avatar} color={p.color} size={36} url={isMe ? ses.meProfile.avatar_url : f?.avatar_url} uid={p.uid} />
               <div className="grow" style={{ minWidth: 0 }}>
                 <b>{p.name}{isMe && ' (you)'}</b>
                 <div className="tiny sub">

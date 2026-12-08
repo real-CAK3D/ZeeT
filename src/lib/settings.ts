@@ -35,6 +35,13 @@ export type Settings = {
   // accessibility
   captions: boolean
   highContrast: boolean
+  // layout + extras
+  landingTab: string
+  compact: boolean
+  xpToasts: boolean
+  roomSort: 'pinned' | 'name' | 'mode'
+  roomsGroupedByMode: boolean
+  showLevelsOnTiles: boolean
 }
 
 export const defaultSettings: Settings = {
@@ -67,7 +74,13 @@ export const defaultSettings: Settings = {
   disappearingDefault: 0,
   readReceipts: true,
   captions: false,
-  highContrast: false
+  highContrast: false,
+  landingTab: 'home',
+  compact: false,
+  xpToasts: true,
+  roomSort: 'pinned',
+  roomsGroupedByMode: false,
+  showLevelsOnTiles: true
 }
 
 const persisted = saved<Settings>('settings', defaultSettings)

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { app, boot, go, toast, type Tab } from './lib/app'
+import { app, boot, go, toast, joinGroup, type Tab } from './lib/app'
 import { sb, type Room } from './lib/supabase'
 import { hasPasscode, lockAfterMinutes } from './lib/passcode'
 import { finishSpotifyLogin, startNowPlaying } from './lib/nowplaying'
-import { Background, Splash, Toasts } from './ui/kit'
+import { settings } from './lib/settings'
+import { levelFor } from './lib/theme'
+import { Background, Splash, Toasts, confetti } from './ui/kit'
+import { ProfileCardHost } from './ui/ProfileCard'
+import Progress from './screens/Progress'
 import Onboarding from './screens/Onboarding'
 import Home from './screens/Home'
 import Rooms, { joinByCode, RoomDetail } from './screens/Rooms'
@@ -36,12 +40,15 @@ export default function App() {
   useEffect(() => {
     if (hasPasscode()) app.set({ locked: true })
     const path = location.pathname
-    const m = path.match(/^\/(j|f)\/([A-Za-z0-9_]+)/)
+    const m = path.match(/^\/(j|f|g)\/([A-Za-z0-9_]+)/)
     if (m) {
       if (m[1] === 'j') app.set({ pendingJoin: m[2].toUpperCase() })
+      else if (m[1] === 'g') app.set({ pendingGroup: m[2].toUpperCase() })
       else app.set({ pendingFriend: m[2] })
       history.replaceState(null, '', '/')
     }
+    const landing = settings.get().landingTab
+    if (landing && landing !== 'home') app.set({ tab: landing as Tab })
     finishSpotifyLogin()
       .then(boot)
       .then(() => {
@@ -82,7 +89,40 @@ export default function App() {
       app.set({ pendingFriend: null })
       import('./lib/app').then((m) => m.addFriend(code))
     }
-  }, [s.me, s.locked, s.pendingJoin, s.pendingFriend])
+    if (s.pendingGroup) {
+      const code = s.pendingGroup
+      app.set({ pendingGroup: null })
+      joinGroup(code).then((gid) => gid && app.set({ tab: 'rooms' }))
+    }
+  }, [s.me, s.locked, s.pendingJoin, s.pendingFriend, s.pendingGroup])
+
+  // level-up + milestone celebrations
+  const lvl = s.me ? levelFor(s.me.xp) : 0
+  const [lastLvl, setLastLvl] = useState(0)
+  useEffect(() => {
+    if (!lvl) return
+    if (lastLvl && lvl > lastLvl) {
+      confetti({ count: 180 })
+      toast(`Level up! You're level ${lvl}`, '🆙')
+    }
+    setLastLvl(lvl)
+  }, [lvl])
+  useEffect(() => {
+    const ms = (e: Event) => {
+      confetti({ count: 220, emoji: '🔥' })
+      toast(`${(e as CustomEvent).detail} day streak milestone! Bonus points added`, '🏅')
+    }
+    const xp = (e: Event) => {
+      const d = (e as CustomEvent).detail
+      if (settings.get().xpToasts && d?.xp) toast(`+${d.xp} XP${d.mult > 1 ? ` (${d.mult}×)` : ''}`, '⚡')
+    }
+    window.addEventListener('zeet:milestone', ms)
+    window.addEventListener('zeet:xp', xp)
+    return () => {
+      window.removeEventListener('zeet:milestone', ms)
+      window.removeEventListener('zeet:xp', xp)
+    }
+  }, [])
 
   // open a room (from anywhere): window event 'zeet:open-room'
   const [roomDetail, setRoomDetail] = useState<string | null>(null)
@@ -126,7 +166,7 @@ export default function App() {
   } else if (!s.me) {
     content = <Onboarding />
   } else {
-    const Page = { home: Home, rooms: Rooms, chats: Chats, board: Board, friends: Friends, settings: Settings }[s.tab]
+    const Page = { home: Home, rooms: Rooms, chats: Chats, board: Board, friends: Friends, settings: Settings, progress: Progress }[s.tab]
     content = (
       <div className="shell">
         <aside className="side">
@@ -134,7 +174,7 @@ export default function App() {
             <img src="/icon-192.png" alt="" />
             <span className="gradtext">ZeeT</span>
           </div>
-          {[...TABS, { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
+          {[...TABS, { id: 'progress' as Tab, icon: '🏆', label: 'Progress' }, { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
             <button key={t.id} className={'navbtn' + (s.tab === t.id ? ' on' : '')} onClick={() => go(t.id)}>
               <span className="ic">{t.icon}</span>
               {t.label}
@@ -184,6 +224,7 @@ export default function App() {
       {inCall && s.me && <Call room={inCall.room} me={s.me} mic={inCall.mic} cam={inCall.cam} onLeave={() => setInCall(null)} />}
       <AnimatePresence>{splash && <Splash onDone={doneSplash} />}</AnimatePresence>
       {s.locked && !splash && <LockScreen />}
+      <ProfileCardHost />
       <Toasts />
     </>
   )

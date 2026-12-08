@@ -29,6 +29,35 @@ export type Profile = {
   steam_id: string | null
   show_listening: boolean
   show_game: boolean
+  avatar_url: string | null
+  header_url: string | null
+  about: string
+  pronouns: string
+  gamertags: Record<string, string>
+  socials: { id: string; handle: string }[]
+  tags_public: boolean
+  card_style: string
+  points: number
+  active_streak: number
+  best_streak: number
+  last_active_day: string | null
+  mins_workout: number
+  mins_study: number
+  mins_gaming: number
+  mins_chill: number
+  msgs_sent: number
+  gifts_sent: number
+  gifts_received: number
+  showcase: string[]
+}
+export type Group = { id: string; code: string; name: string; emoji: string; owner_id: string; locked: boolean; created_at: string; role?: string }
+
+/** upload an image to the zeet-media bucket under my folder, returns the public URL */
+export async function uploadImage(userId: string, kind: 'avatar' | 'header', blob: Blob) {
+  const path = `${userId}/${kind}-${Date.now()}.jpg`
+  const { error } = await sb.storage.from('zeet-media').upload(path, blob, { contentType: 'image/jpeg', upsert: true })
+  if (error) throw error
+  return sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl
 }
 export type Listening = { track: string; artist: string; art?: string; url?: string; at: number; source: 'spotify' | 'manual' }
 export type Game = { title: string; platform: string; at: number; source: 'manual' | 'steam' }
@@ -49,6 +78,8 @@ export type Room = {
   invite_uses: number
   rules: string
   created_at: string
+  group_id: string | null
+  group_default: boolean
 }
 
 export type Role = 'owner' | 'admin' | 'mod' | 'member'

@@ -1,0 +1,422 @@
+import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { sb, type Profile } from '../lib/supabase'
+import { app, toast, sendToUserLive, refreshMe } from '../lib/app'
+import { levelFor, xpForLevel } from '../lib/theme'
+import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, streakMult, titleFor } from '../lib/levels'
+import { Avatar, Sheet, confetti } from './kit'
+import { NowPlayingLine } from './NowPlaying'
+import { sfx } from '../lib/sounds'
+
+type Extra = { friends: number; mutual: number; rooms_shared: number; is_friend: boolean }
+type GiftRow = { id: number; from_id: string; gift: string; note: string; created_at: string }
+
+const hrs = (m: number) => (m >= 60 ? `${Math.round(m / 6) / 10}h` : `${m}m`)
+
+/** hosts the pop-up; listens for window 'zeet:profile' (detail = user id) */
+export function ProfileCardHost() {
+  const [uid, setUid] = useState<string | null>(null)
+  useEffect(() => {
+    const open = (e: Event) => setUid((e as CustomEvent).detail)
+    window.addEventListener('zeet:profile', open)
+    return () => window.removeEventListener('zeet:profile', open)
+  }, [])
+  return <AnimatePresence>{uid && <ProfileCard key={uid} uid={uid} onClose={() => setUid(null)} />}</AnimatePresence>
+}
+
+function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
+  const s = app.use()
+  const isMe = uid === s.userId
+  const cached = isMe ? s.me : s.friends.find((f) => f.profile.id === uid)?.profile
+  const [p, setP] = useState<Profile | null>(cached || null)
+  const [extra, setExtra] = useState<Extra | null>(null)
+  const [gifts, setGifts] = useState<GiftRow[]>([])
+  const [giftOpen, setGiftOpen] = useState(false)
+  const [tab, setTab] = useState<'about' | 'badges' | 'gifts'>('about')
+
+  const load = () => {
+    sb.from('zt_profiles').select('*').eq('id', uid).maybeSingle().then(({ data }) => data && setP(data as Profile))
+    sb.rpc('zt_profile_extra', { p_user: uid }).then(({ data }) => data && setExtra(data))
+    sb.from('zt_gifts').select('id,from_id,gift,note,created_at').eq('to_id', uid).order('created_at', { ascending: false }).limit(60).then(({ data }) => setGifts((data as GiftRow[]) || []))
+  }
+  useEffect(() => {
+    load()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const g = () => load()
+    window.addEventListener('keydown', k)
+    window.addEventListener('zeet:gift', g)
+    return () => {
+      window.removeEventListener('keydown', k)
+      window.removeEventListener('zeet:gift', g)
+    }
+  }, [uid])
+  useEffect(() => {
+    if (isMe && s.me) setP(s.me)
+  }, [isMe, s.me])
+
+  const friendRow = s.friends.find((f) => f.profile.id === uid)
+  const isFriend = friendRow?.status === 'accepted'
+  const online = s.online[uid]
+  const nameOf = (id: string) => (id === s.userId ? 'You' : s.friends.find((f) => f.profile.id === id)?.profile.display_name || 'Someone')
+
+  const giftCounts = useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const g of gifts) c[g.gift] = (c[g.gift] || 0) + 1
+    return Object.entries(c).sort((a, b) => (GIFTS.find((x) => x.id === b[0])?.cost || 0) - (GIFTS.find((x) => x.id === a[0])?.cost || 0))
+  }, [gifts])
+
+  if (!p)
+    return (
+      <motion.div className="backdrop pcard-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+        <div className="pcard loading">Loading…</div>
+      </motion.div>
+    )
+
+  const lvl = levelFor(p.xp)
+  const lo = xpForLevel(lvl)
+  const hi = xpForLevel(lvl + 1)
+  const pct = Math.min(1, (p.xp - lo) / Math.max(1, hi - lo))
+  const earned = BADGES.filter((b) => b.has(p))
+  const showcased = (p.showcase || []).map((id) => BADGES.find((b) => b.id === id)).filter((b): b is (typeof BADGES)[number] => !!b && b.has(p))
+  const topBadges = showcased.length ? showcased : earned.slice(-3).reverse()
+  const tagsVisible = isMe || isFriend || p.tags_public
+  const tags = Object.entries(p.gamertags || {}).filter(([, v]) => v)
+  const socials = (p.socials || []).filter((x) => x.handle)
+  const ring = 2 * Math.PI * 52
+  const style = p.card_style || 'default'
+
+  return (
+    <motion.div className="backdrop pcard-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+      <motion.div
+        className={'pcard style-' + style}
+        style={{ ['--pc' as string]: p.color }}
+        initial={{ y: 60, scale: 0.85, rotateX: 18, opacity: 0 }}
+        animate={{ y: 0, scale: 1, rotateX: 0, opacity: 1 }}
+        exit={{ y: 40, scale: 0.9, opacity: 0 }}
+        transition={{ type: 'spring', damping: 20, stiffness: 260 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="pc-header" style={p.header_url ? { backgroundImage: `url(${p.header_url})` } : undefined}>
+          {!p.header_url && <div className="pc-header-art" />}
+          <button className="iconbtn pc-close" onClick={onClose} aria-label="Close">✕</button>
+          {p.active_streak > 1 && (
+            <motion.div className="pc-streak" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.35, type: 'spring' }}>
+              🔥 {p.active_streak}
+            </motion.div>
+          )}
+        </div>
+
+        <div className="pc-id">
+          <motion.div className="pc-ava" initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.1, type: 'spring', stiffness: 220 }}>
+            <svg viewBox="0 0 120 120" className="pc-ring">
+              <circle cx="60" cy="60" r="52" className="track" />
+              <motion.circle
+                cx="60"
+                cy="60"
+                r="52"
+                className="fill"
+                strokeDasharray={ring}
+                initial={{ strokeDashoffset: ring }}
+                animate={{ strokeDashoffset: ring * (1 - pct) }}
+                transition={{ delay: 0.3, duration: 1.1, ease: 'easeOut' }}
+              />
+            </svg>
+            <Avatar emoji={p.avatar} color={p.color} size={92} url={p.avatar_url} online={!!online && !online.room} live={!!online?.room} />
+            <motion.span className="pc-lvl" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.5, type: 'spring' }}>
+              {lvl}
+            </motion.span>
+          </motion.div>
+          <div className="pc-names">
+            <h2>{p.display_name}</h2>
+            <div className="sub">
+              @{p.handle}
+              {p.pronouns && <> · {p.pronouns}</>}
+            </div>
+            <div className="pc-title">
+              {titleFor(lvl)} · {p.xp.toLocaleString()} XP
+              {p.active_streak >= 3 && <span className="chip tiny">{streakMult(p.active_streak)}× streak</span>}
+            </div>
+          </div>
+        </div>
+
+        {online?.room && online.roomName && (
+          <div className="pc-live">
+            <span className="live-dot" /> In <b>{online.roomName}</b>
+          </div>
+        )}
+        {p.status_text && <div className="pc-status">“{p.status_text}”</div>}
+        <div style={{ padding: '0 16px' }}>
+          <NowPlayingLine p={p} />
+        </div>
+
+        {topBadges.length > 0 && (
+          <div className="pc-badges">
+            {topBadges.map((b, i) => (
+              <motion.div key={b.id} className="pc-badge" style={{ borderColor: TIER_COLOR[b.tier] }} title={b.name + ' — ' + b.desc} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4 + i * 0.08 }}>
+                {b.icon}
+              </motion.div>
+            ))}
+          </div>
+        )}
+
+        <div className="pc-actions">
+          {isMe ? (
+            <button
+              className="btn sm"
+              onClick={() => {
+                onClose()
+                app.set({ tab: 'settings' })
+                setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:edit-profile')), 50)
+              }}
+            >
+              ✏️ Edit profile
+            </button>
+          ) : (
+            <>
+              {isFriend && (
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    onClose()
+                    app.set((st) => ({ tab: 'chats', openDM: uid, unread: { ...st.unread, [uid]: 0 } }))
+                  }}
+                >
+                  💬 Message
+                </button>
+              )}
+              <button className="btn sm primary" onClick={() => setGiftOpen(true)}>🎁 Gift</button>
+              {isFriend && (
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    sendToUserLive(uid, 'nudge', {})
+                    toast('Nudged!', '👉')
+                  }}
+                >
+                  👉 Nudge
+                </button>
+              )}
+              {!friendRow && (
+                <button
+                  className="btn sm"
+                  onClick={async () => {
+                    const { addFriend } = await import('../lib/app')
+                    addFriend(p.friend_code)
+                  }}
+                >
+                  ➕ Add friend
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="seg pc-tabs">
+          {(['about', 'badges', 'gifts'] as const).map((t) => (
+            <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+              {t === 'about' ? 'About' : t === 'badges' ? `Badges ${earned.length}` : `Gifts ${gifts.length}`}
+            </button>
+          ))}
+        </div>
+
+        <div className="pc-body">
+          <AnimatePresence mode="wait">
+            <motion.div key={tab} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.18 }}>
+              {tab === 'about' && (
+                <div className="stack">
+                  {p.about && <p className="pc-about">{p.about}</p>}
+                  <div className="pc-stats">
+                    <Stat icon="💪" v={hrs(p.mins_workout)} l="Workout" />
+                    <Stat icon="📚" v={hrs(p.mins_study)} l="Study" />
+                    <Stat icon="🎮" v={hrs(p.mins_gaming)} l="Gaming" />
+                    <Stat icon="🛋️" v={hrs(p.mins_chill)} l="Chill" />
+                    <Stat icon="💬" v={p.msgs_sent.toLocaleString()} l="Messages" />
+                    <Stat icon="🔥" v={String(p.best_streak)} l="Best streak" />
+                    <Stat icon="🤝" v={String(extra?.friends ?? '–')} l="Friends" />
+                    {!isMe && <Stat icon="👯" v={String(extra?.mutual ?? '–')} l="Mutual" />}
+                    {!isMe && <Stat icon="🏠" v={String(extra?.rooms_shared ?? '–')} l="Shared rooms" />}
+                    <Stat icon="🎁" v={String(p.gifts_received)} l="Gifts got" />
+                  </div>
+                  {tags.length > 0 &&
+                    (tagsVisible ? (
+                      <div>
+                        <div className="label">Gamertags</div>
+                        <div className="pc-tags">
+                          {tags.map(([id, v]) => {
+                            const pl = TAG_PLATFORMS.find((x) => x.id === id)
+                            if (!pl) return null
+                            return (
+                              <div key={id} className="pc-tag" style={{ background: pl.color }}>
+                                {pl.slug ? <img src={iconUrl(pl.slug)} alt="" width={18} height={18} onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} /> : <span style={{ fontSize: 18 }}>{pl.emoji}</span>}
+                                <div className="grow" style={{ minWidth: 0 }}>
+                                  <div className="tiny" style={{ opacity: 0.8 }}>{pl.name}</div>
+                                  <b className="ellipsis">{v}</b>
+                                </div>
+                                <button
+                                  className="iconbtn sm"
+                                  aria-label={'Copy ' + pl.name}
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(v)
+                                    toast(`Copied ${pl.name} tag`, '📋')
+                                  }}
+                                >
+                                  📋
+                                </button>
+                                {pl.link && (
+                                  <a className="iconbtn sm" href={pl.link(v)} target="_blank" rel="noreferrer" aria-label={'Open ' + pl.name}>
+                                    ↗
+                                  </a>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="tiny sub">🔒 Gamertags are visible to friends</div>
+                    ))}
+                  {socials.length > 0 && (
+                    <div>
+                      <div className="label">Socials</div>
+                      <div className="pc-socials">
+                        {socials.map((x, i) => {
+                          const so = SOCIALS.find((y) => y.id === x.id)
+                          if (!so) return null
+                          const h = x.handle.replace(/^@/, '')
+                          return (
+                            <motion.a key={i} href={so.url(h)} target="_blank" rel="noreferrer noopener" className="pc-social" style={{ background: so.color }} title={so.name + ': ' + x.handle} whileHover={{ y: -3, scale: 1.08 }}>
+                              {so.slug ? <img src={iconUrl(so.slug)} alt={so.name} width={20} height={20} /> : '🌐'}
+                            </motion.a>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  {p.birthday && <div className="tiny sub">🎂 Birthday {new Date(p.birthday + 'T12:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</div>}
+                </div>
+              )}
+              {tab === 'badges' && (
+                <div className="pc-badgegrid">
+                  {BADGES.map((b) => {
+                    const has = b.has(p)
+                    const pr = b.progress?.(p)
+                    return (
+                      <div key={b.id} className={'pc-bcell' + (has ? ' has' : '')} style={has ? { borderColor: TIER_COLOR[b.tier] } : undefined}>
+                        <div className="pc-bicon">{has ? b.icon : '🔒'}</div>
+                        <b className="tiny">{b.name}</b>
+                        <div className="tiny sub">{b.desc}</div>
+                        {!has && pr && (
+                          <div className="xpbar thin">
+                            <i style={{ width: Math.min(100, (pr[0] / pr[1]) * 100) + '%' }} />
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+              {tab === 'gifts' && (
+                <div className="stack">
+                  {giftCounts.length === 0 && <div className="sub center" style={{ padding: 20 }}>No gifts yet{!isMe && ' — be the first!'}</div>}
+                  {giftCounts.length > 0 && (
+                    <div className="pc-giftwall">
+                      {giftCounts.map(([g, n], i) => (
+                        <motion.div key={g} className="pc-gift" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: i * 0.04, type: 'spring' }}>
+                          <span>{giftEmoji(g)}</span>
+                          {n > 1 && <i>×{n}</i>}
+                        </motion.div>
+                      ))}
+                    </div>
+                  )}
+                  {gifts.slice(0, 12).map((g) => (
+                    <div key={g.id} className="row tiny" style={{ gap: 8 }}>
+                      <span style={{ fontSize: 18 }}>{giftEmoji(g.gift)}</span>
+                      <span className="grow">
+                        <b>{nameOf(g.from_id)}</b>
+                        {g.note && <span className="sub"> · “{g.note}”</span>}
+                      </span>
+                      <span className="sub">{new Date(g.created_at).toLocaleDateString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </motion.div>
+      {!isMe && <GiftSheet open={giftOpen} onClose={() => setGiftOpen(false)} to={p} onSent={load} />}
+    </motion.div>
+  )
+}
+
+function Stat({ icon, v, l }: { icon: string; v: string; l: string }) {
+  return (
+    <div className="pc-stat">
+      <span>{icon}</span>
+      <b>{v}</b>
+      <i>{l}</i>
+    </div>
+  )
+}
+
+export function GiftSheet({ open, onClose, to, onSent }: { open: boolean; onClose: () => void; to: Profile; onSent?: () => void }) {
+  const me = app.use((s) => s.me)
+  const [pick, setPick] = useState<string | null>(null)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [fly, setFly] = useState<string | null>(null)
+  const bal = me?.points ?? 0
+  const g = GIFTS.find((x) => x.id === pick)
+
+  const send = async () => {
+    if (!g) return
+    setBusy(true)
+    const { data, error } = await sb.rpc('zt_send_gift', { p_to: to.id, p_gift: g.id, p_note: note.trim().slice(0, 80) })
+    setBusy(false)
+    if (error) return toast(error.message, '⚠️')
+    if (!data.ok) return toast(data.reason, '🤔')
+    setFly(g.emoji)
+    sfx('done')
+    confetti({ count: 90 })
+    sendToUserLive(to.id, 'gift', { gift: g.id, emoji: g.emoji, giftName: g.name, note: note.trim().slice(0, 80) })
+    refreshMe()
+    onSent?.()
+    setTimeout(() => {
+      setFly(null)
+      setPick(null)
+      setNote('')
+      onClose()
+      toast(`Sent ${g.emoji} to ${to.display_name}`, '🎁')
+    }, 1100)
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title={`Send ${to.display_name} a gift`}>
+      <div className="row between" style={{ marginBottom: 10 }}>
+        <span className="sub">Your balance</span>
+        <b className="points">🪙 {bal.toLocaleString()}</b>
+      </div>
+      <div className="giftgrid">
+        {GIFTS.map((x) => (
+          <motion.button key={x.id} className={'giftcell' + (pick === x.id ? ' on' : '') + (x.cost > bal ? ' poor' : '')} onClick={() => setPick(x.id)} whileTap={{ scale: 0.9 }} disabled={x.cost > bal}>
+            <span className="ge">{x.emoji}</span>
+            <span className="tiny">{x.name}</span>
+            <b className="tiny">🪙 {x.cost}</b>
+          </motion.button>
+        ))}
+      </div>
+      <input className="in" placeholder="Add a note (optional)" value={note} maxLength={80} onChange={(e) => setNote(e.target.value)} style={{ marginTop: 12 }} />
+      <button className="btn primary block" style={{ marginTop: 10 }} disabled={!g || busy} onClick={send}>
+        {g ? `Send ${g.emoji} for 🪙 ${g.cost}` : 'Pick a gift'}
+      </button>
+      <div className="tiny sub center" style={{ marginTop: 8 }}>Earn points by hanging out, working out, studying, quests and streaks.</div>
+      <AnimatePresence>
+        {fly && (
+          <motion.div className="giftfly" initial={{ y: 0, scale: 0.6, opacity: 1, rotate: 0 }} animate={{ y: -420, scale: 3, opacity: 0, rotate: 25 }} transition={{ duration: 1.1, ease: 'easeOut' }}>
+            {fly}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </Sheet>
+  )
+}

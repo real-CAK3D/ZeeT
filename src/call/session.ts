@@ -7,6 +7,7 @@ import { playJoin, sfx, SOUNDBOARD, vibrate } from '../lib/sounds'
 import { P2PEngine, type CallEngine, type Signal } from './engine'
 import { getMic, getCam, voiceFx, backgroundFx, levelMeter, type VoicePipe, type VideoPipe } from './media'
 import { reduce, emptyShared, type Action, type Shared } from './shared'
+import { chatXp, refreshMe } from '../lib/app'
 
 export type Participant = {
   peerId: string
@@ -20,6 +21,8 @@ export type Participant = {
   screenId: string | null
   playing: string
   bday: string | null
+  lvl?: number
+  photo?: string | null
   joinSound: string
   group: string
   joinedAt: number
@@ -139,6 +142,8 @@ export class RoomSession {
       screenId: null,
       playing: this.meProfile.playing,
       bday: this.meProfile.birthday ? this.meProfile.birthday.slice(5) : null,
+      lvl: Math.floor(Math.sqrt(Math.max(0, this.meProfile.xp) / 10)) + 1,
+      photo: this.meProfile.avatar_url,
       joinSound: this.meProfile.join_sound,
       group: '',
       joinedAt: Date.now(),
@@ -201,7 +206,12 @@ export class RoomSession {
   private logTime() {
     const secs = Math.round((Date.now() - this.loggedAt) / 1000)
     this.loggedAt = Date.now()
-    if (secs > 20) sb.rpc('zt_log_time', { p_room: this.room.id, p_seconds: secs }).then(() => {})
+    if (secs <= 20) return
+    const others = Object.keys(this.store.get().peers).length
+    sb.rpc('zt_log_time', { p_room: this.room.id, p_seconds: secs, p_with: others }).then(({ data }) => {
+      refreshMe()
+      if (data?.xp) window.dispatchEvent(new CustomEvent('zeet:xp', { detail: data }))
+    })
   }
 
   private startLoops() {
@@ -559,6 +569,7 @@ export class RoomSession {
     await saveMsg(m)
     this.store.set((s) => ({ chat: [...s.chat, m].slice(-300) }))
     this.send('chat', m as unknown as Record<string, unknown>)
+    chatXp()
   }
   react(emoji: string) {
     this.addReaction(emoji, this.meProfile.id, this.meProfile.display_name)

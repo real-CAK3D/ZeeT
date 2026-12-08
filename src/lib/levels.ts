@@ -1,0 +1,108 @@
+import type { Profile } from './supabase'
+
+export const MODE_MULT: Record<string, number> = { workout: 2, study: 1.5, chill: 1, gaming: 1 }
+export const streakMult = (s: number) => (s >= 30 ? 2 : s >= 14 ? 1.75 : s >= 7 ? 1.5 : s >= 3 ? 1.2 : 1)
+export const STREAK_STEPS = [
+  { days: 3, mult: 1.2 },
+  { days: 7, mult: 1.5 },
+  { days: 14, mult: 1.75 },
+  { days: 30, mult: 2 }
+]
+
+export const QUESTS = [
+  { id: 'checkin', icon: '👋', name: 'Show up', desc: 'Open ZeeT today', reward: 5, goal: 1, key: 'checked_in' },
+  { id: 'workout15', icon: '💪', name: 'Get moving', desc: '15 min in a Workout room', reward: 60, goal: 15, key: 'mins_workout' },
+  { id: 'study30', icon: '📚', name: 'Lock in', desc: '30 min in a Study room', reward: 50, goal: 30, key: 'mins_study' },
+  { id: 'hangout20', icon: '🛋️', name: 'Hang out', desc: '20 min in any room', reward: 25, goal: 20, key: 'mins_any' },
+  { id: 'chat10', icon: '💬', name: 'Chatty', desc: 'Send 10 messages', reward: 15, goal: 10, key: 'chat_xp' },
+  { id: 'gift1', icon: '🎁', name: 'Generous', desc: 'Send a gift', reward: 10, goal: 1, key: 'gifts' }
+] as const
+
+export const GIFTS: { id: string; emoji: string; name: string; cost: number }[] = [
+  { id: 'rose', emoji: '🌹', name: 'Rose', cost: 10 },
+  { id: 'heart', emoji: '💜', name: 'Heart', cost: 20 },
+  { id: 'coffee', emoji: '☕', name: 'Coffee', cost: 25 },
+  { id: 'star', emoji: '⭐', name: 'Gold star', cost: 40 },
+  { id: 'pizza', emoji: '🍕', name: 'Pizza', cost: 50 },
+  { id: 'teddy', emoji: '🧸', name: 'Teddy', cost: 60 },
+  { id: 'fire', emoji: '🔥', name: 'On fire', cost: 75 },
+  { id: 'cake', emoji: '🎂', name: 'Cake', cost: 80 },
+  { id: 'trophy', emoji: '🏆', name: 'Trophy', cost: 100 },
+  { id: 'rocket', emoji: '🚀', name: 'Rocket', cost: 150 },
+  { id: 'crown', emoji: '👑', name: 'Crown', cost: 250 },
+  { id: 'diamond', emoji: '💎', name: 'Diamond', cost: 500 },
+  { id: 'unicorn', emoji: '🦄', name: 'Unicorn', cost: 1000 }
+]
+export const giftEmoji = (id: string) => GIFTS.find((g) => g.id === id)?.emoji || '🎁'
+
+export type Badge = { id: string; icon: string; name: string; desc: string; tier: 'bronze' | 'silver' | 'gold' | 'legend'; has: (p: Profile) => boolean; progress?: (p: Profile) => [number, number] }
+const T = (tier: Badge['tier']) => tier
+export const BADGES: Badge[] = [
+  { id: 'first', icon: '🐣', name: 'Hatched', desc: 'Joined ZeeT', tier: T('bronze'), has: () => true },
+  { id: 'gym1', icon: '🏃', name: 'Warm up', desc: '60 min of workouts', tier: T('bronze'), has: (p) => p.mins_workout >= 60, progress: (p) => [p.mins_workout, 60] },
+  { id: 'gym2', icon: '🏋️', name: 'Gym rat', desc: '10 hours of workouts', tier: T('silver'), has: (p) => p.mins_workout >= 600, progress: (p) => [p.mins_workout, 600] },
+  { id: 'gym3', icon: '🦾', name: 'Iron', desc: '50 hours of workouts', tier: T('gold'), has: (p) => p.mins_workout >= 3000, progress: (p) => [p.mins_workout, 3000] },
+  { id: 'study1', icon: '📖', name: 'Bookworm', desc: '2 hours studying', tier: T('bronze'), has: (p) => p.mins_study >= 120, progress: (p) => [p.mins_study, 120] },
+  { id: 'study2', icon: '🎓', name: 'Scholar', desc: '20 hours studying', tier: T('silver'), has: (p) => p.mins_study >= 1200, progress: (p) => [p.mins_study, 1200] },
+  { id: 'study3', icon: '🧠', name: 'Big brain', desc: '100 hours studying', tier: T('gold'), has: (p) => p.mins_study >= 6000, progress: (p) => [p.mins_study, 6000] },
+  { id: 'game1', icon: '🎮', name: 'Player 2', desc: '5 hours gaming together', tier: T('bronze'), has: (p) => p.mins_gaming >= 300, progress: (p) => [p.mins_gaming, 300] },
+  { id: 'game2', icon: '🕹️', name: 'Squad up', desc: '50 hours gaming together', tier: T('silver'), has: (p) => p.mins_gaming >= 3000, progress: (p) => [p.mins_gaming, 3000] },
+  { id: 'chill1', icon: '🛋️', name: 'Couch potato', desc: '10 hours chilling', tier: T('bronze'), has: (p) => p.mins_chill >= 600, progress: (p) => [p.mins_chill, 600] },
+  { id: 'streak7', icon: '🔥', name: 'On a roll', desc: '7 day streak', tier: T('silver'), has: (p) => p.best_streak >= 7, progress: (p) => [p.best_streak, 7] },
+  { id: 'streak30', icon: '☄️', name: 'Unstoppable', desc: '30 day streak', tier: T('gold'), has: (p) => p.best_streak >= 30, progress: (p) => [p.best_streak, 30] },
+  { id: 'streak100', icon: '🌋', name: 'Legend', desc: '100 day streak', tier: T('legend'), has: (p) => p.best_streak >= 100, progress: (p) => [p.best_streak, 100] },
+  { id: 'chat1', icon: '💬', name: 'Talker', desc: '100 messages', tier: T('bronze'), has: (p) => p.msgs_sent >= 100, progress: (p) => [p.msgs_sent, 100] },
+  { id: 'chat2', icon: '📣', name: 'Loudmouth', desc: '1,000 messages', tier: T('silver'), has: (p) => p.msgs_sent >= 1000, progress: (p) => [p.msgs_sent, 1000] },
+  { id: 'gift1', icon: '🎁', name: 'Sweetheart', desc: 'Sent 5 gifts', tier: T('bronze'), has: (p) => p.gifts_sent >= 5, progress: (p) => [p.gifts_sent, 5] },
+  { id: 'gift2', icon: '💝', name: 'Santa', desc: 'Sent 50 gifts', tier: T('gold'), has: (p) => p.gifts_sent >= 50, progress: (p) => [p.gifts_sent, 50] },
+  { id: 'loved', icon: '🥰', name: 'Beloved', desc: 'Got 25 gifts', tier: T('silver'), has: (p) => p.gifts_received >= 25, progress: (p) => [p.gifts_received, 25] },
+  { id: 'lvl10', icon: '🌟', name: 'Rising star', desc: 'Reach level 10', tier: T('silver'), has: (p) => p.xp >= 810, progress: (p) => [p.xp, 810] },
+  { id: 'lvl25', icon: '👑', name: 'Royalty', desc: 'Reach level 25', tier: T('legend'), has: (p) => p.xp >= 5760, progress: (p) => [p.xp, 5760] }
+]
+export const TIER_COLOR = { bronze: '#cd7f32', silver: '#c0c7d1', gold: '#fbbf24', legend: '#e879f9' }
+
+export const TITLES = ['Newbie', 'Regular', 'Homie', 'Squad member', 'Day one', 'MVP', 'Legend', 'Icon', 'Mythic', 'ZeeT Royalty']
+export const titleFor = (lvl: number) => TITLES[Math.min(TITLES.length - 1, Math.floor((lvl - 1) / 3))]
+
+// platforms for gamertags; slug = simpleicons.org icon name
+export const TAG_PLATFORMS: { id: string; name: string; slug: string; emoji?: string; color: string; placeholder: string; link?: (t: string) => string }[] = [
+  { id: 'psn', name: 'PlayStation', slug: 'playstation', color: '#0070d1', placeholder: 'PSN ID', link: (t) => `https://psnprofiles.com/${encodeURIComponent(t)}` },
+  { id: 'xbox', name: 'Xbox', slug: '', emoji: '❎', color: '#107c10', placeholder: 'Gamertag', link: (t) => `https://www.xbox.com/play/user/${encodeURIComponent(t)}` },
+  { id: 'steam', name: 'Steam', slug: 'steam', color: '#1b2838', placeholder: 'Steam name or link' },
+  { id: 'switch', name: 'Nintendo Switch', slug: '', emoji: '🕹️', color: '#e60012', placeholder: 'SW-1234-5678-9012' },
+  { id: 'epic', name: 'Epic Games', slug: 'epicgames', color: '#313131', placeholder: 'Epic name' },
+  { id: 'riot', name: 'Riot ID', slug: 'riotgames', color: '#d32936', placeholder: 'Name#TAG' },
+  { id: 'battlenet', name: 'Battle.net', slug: 'battledotnet', color: '#148eff', placeholder: 'Name#1234' },
+  { id: 'activision', name: 'Activision', slug: 'activision', color: '#222', placeholder: 'Name#1234567' },
+  { id: 'ea', name: 'EA', slug: 'ea', color: '#ff4747', placeholder: 'EA ID' },
+  { id: 'ubisoft', name: 'Ubisoft', slug: 'ubisoft', color: '#0070ff', placeholder: 'Ubisoft name' },
+  { id: 'roblox', name: 'Roblox', slug: 'roblox', color: '#444', placeholder: 'Username', link: (t) => `https://www.roblox.com/search/users?keyword=${encodeURIComponent(t)}` },
+  { id: 'minecraft', name: 'Minecraft', slug: '', emoji: '⛏️', color: '#62b47a', placeholder: 'Java/Bedrock name' },
+  { id: 'discord', name: 'Discord', slug: 'discord', color: '#5865f2', placeholder: 'username' },
+  { id: 'twitch', name: 'Twitch', slug: 'twitch', color: '#9146ff', placeholder: 'channel', link: (t) => `https://twitch.tv/${encodeURIComponent(t)}` },
+  { id: 'chesscom', name: 'Chess.com', slug: 'chessdotcom', color: '#81b64c', placeholder: 'username', link: (t) => `https://www.chess.com/member/${encodeURIComponent(t)}` }
+]
+
+export const SOCIALS: { id: string; name: string; slug: string; color: string; url: (h: string) => string }[] = [
+  { id: 'instagram', name: 'Instagram', slug: 'instagram', color: '#e1306c', url: (h) => `https://instagram.com/${h}` },
+  { id: 'tiktok', name: 'TikTok', slug: 'tiktok', color: '#111', url: (h) => `https://tiktok.com/@${h}` },
+  { id: 'youtube', name: 'YouTube', slug: 'youtube', color: '#ff0000', url: (h) => `https://youtube.com/@${h}` },
+  { id: 'x', name: 'X', slug: 'x', color: '#111', url: (h) => `https://x.com/${h}` },
+  { id: 'snapchat', name: 'Snapchat', slug: 'snapchat', color: '#fffc00', url: (h) => `https://snapchat.com/add/${h}` },
+  { id: 'spotify', name: 'Spotify', slug: 'spotify', color: '#1db954', url: (h) => (h.startsWith('http') ? h : `https://open.spotify.com/user/${h}`) },
+  { id: 'soundcloud', name: 'SoundCloud', slug: 'soundcloud', color: '#ff5500', url: (h) => `https://soundcloud.com/${h}` },
+  { id: 'github', name: 'GitHub', slug: 'github', color: '#333', url: (h) => `https://github.com/${h}` },
+  { id: 'threads', name: 'Threads', slug: 'threads', color: '#111', url: (h) => `https://threads.net/@${h}` },
+  { id: 'bluesky', name: 'Bluesky', slug: 'bluesky', color: '#0085ff', url: (h) => `https://bsky.app/profile/${h}` },
+  { id: 'pinterest', name: 'Pinterest', slug: 'pinterest', color: '#e60023', url: (h) => `https://pinterest.com/${h}` },
+  { id: 'website', name: 'Website', slug: '', color: '#6366f1', url: (h) => (h.startsWith('http') ? h : `https://${h}`) }
+]
+export const iconUrl = (slug: string) => (slug ? `https://cdn.simpleicons.org/${slug}/white` : '')
+
+export const CARD_STYLES = [
+  { id: 'default', name: 'Classic' },
+  { id: 'holo', name: 'Holographic', level: 5 },
+  { id: 'neon', name: 'Neon glow', level: 3 },
+  { id: 'gold', name: 'Gold trim', level: 10 },
+  { id: 'galaxy', name: 'Galaxy', level: 15 }
+]

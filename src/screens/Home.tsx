@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import { app, go, toast, sendToUserLive } from '../lib/app'
 import { sb, type Room } from '../lib/supabase'
 import { levelFor, xpForLevel, MODE_THEMES } from '../lib/theme'
+import { streakMult } from '../lib/levels'
 import { Avatar, Sheet, Scanner, useNow } from '../ui/kit'
 import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
@@ -39,7 +40,7 @@ export default function Home() {
   const hi = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Hey' : 'Good evening'
   const friends = s.friends.filter((f) => f.status === 'accepted')
   const onlineFriends = friends.filter((f) => s.online[f.profile.id])
-  const liveRooms = s.rooms.map((r) => ({ r, n: Object.values(s.online).filter((o) => o.room === r.id).length })).filter((x) => x.n > 0)
+  const liveRooms = s.rooms.filter((r) => !r.hidden).map((r) => ({ r, n: Object.values(s.online).filter((o) => o.room === r.id).length })).filter((x) => x.n > 0)
   const isBday = me.birthday && me.birthday.slice(5) === new Date().toISOString().slice(5, 10)
 
   useEffect(() => {
@@ -82,7 +83,7 @@ export default function Home() {
 
       <motion.div className="hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
         <div className="row" style={{ position: 'relative', zIndex: 1 }}>
-          <Avatar emoji={me.avatar} color={me.color} size={58} />
+          <Avatar emoji={me.avatar} color={me.color} size={58} url={me.avatar_url} uid={me.id} />
           <div className="grow">
             <div style={{ fontSize: '1.35em', fontWeight: 900 }}>
               {isBday ? `Happy birthday, ${me.display_name}! 🎂` : `${hi}, ${me.display_name}`}
@@ -91,18 +92,23 @@ export default function Home() {
               <span className="lvl" style={{ background: '#fff3' }}>
                 LVL {lvl}
               </span>
-              <span>🔥 {streak} day streak</span>
+              <span>🔥 {Math.max(streak, me.active_streak)} day streak</span>
+              {me.active_streak >= 3 && <span>⚡ {streakMult(me.active_streak)}×</span>}
+              <span className="points">🪙 {me.points}</span>
             </div>
             <div className="xpbar" style={{ marginTop: 8 }}>
               <motion.div initial={{ width: 0 }} animate={{ width: pct + '%' }} transition={{ type: 'spring', stiffness: 60 }} />
             </div>
             <div className="tiny" style={{ opacity: 0.8, marginTop: 4 }}>
-              {me.xp} XP · {xpForLevel(lvl + 1) - me.xp} to level {lvl + 1} (1 XP per minute hanging out)
+              {me.xp} XP · {xpForLevel(lvl + 1) - me.xp} to level {lvl + 1} · workouts earn 2×, study 1.5×
             </div>
           </div>
         </div>
         <button className="btn sm" style={{ marginTop: 12, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => setNp(true)}>
           {me.game ? `🎮 ${me.game.title}` : me.listening ? `🎵 ${me.listening.track}` : '🎧 Set what you’re playing'}
+        </button>
+        <button className="btn sm" style={{ marginTop: 12, marginLeft: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => go('progress')}>
+          🏆 Quests & rewards
         </button>
       </motion.div>
 
@@ -160,7 +166,7 @@ export default function Home() {
               const o = s.online[f.profile.id]
               return (
                 <div key={f.profile.id} className="card row" style={{ padding: 12, opacity: o ? 1 : 0.6 }}>
-                  <Avatar emoji={f.profile.avatar} color={f.profile.color} size={42} online={!!o && !o.room} live={!!o?.room} />
+                  <Avatar emoji={f.profile.avatar} color={f.profile.color} size={42} online={!!o && !o.room} live={!!o?.room} url={f.profile.avatar_url} uid={f.profile.id} />
                   <div className="grow" style={{ minWidth: 0 }}>
                     <b>{f.profile.display_name}</b>
                     <div className="tiny sub">{o?.room ? `In ${o.roomName}` : o ? 'Online' : 'Offline'}</div>

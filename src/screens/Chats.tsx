@@ -69,7 +69,7 @@ export default function Chats() {
             transition={{ delay: i * 0.03 }}
             onClick={() => app.set((st) => ({ openDM: f.profile.id, unread: { ...st.unread, [f.profile.id]: 0 } }))}
           >
-            <Avatar emoji={f.profile.avatar} color={f.profile.color} size={46} online={!!s.online[f.profile.id]} />
+            <Avatar emoji={f.profile.avatar} color={f.profile.color} size={46} online={!!s.online[f.profile.id]} url={f.profile.avatar_url} />
             <div className="grow" style={{ minWidth: 0 }}>
               <div className="row between">
                 <b>{f.profile.display_name}</b>
@@ -152,7 +152,7 @@ function Thread({ friendId }: { friendId: string }) {
         <button className="iconbtn" onClick={() => app.set({ openDM: null })} aria-label="Back">
           ←
         </button>
-        <Avatar emoji={f.avatar} color={f.color} size={40} online={!!s.online[f.id]} />
+        <Avatar emoji={f.avatar} color={f.color} size={40} online={!!s.online[f.id]} url={f.avatar_url} uid={f.id} />
         <div className="grow" style={{ minWidth: 0 }}>
           <b>{f.display_name}</b>
           <NowPlayingLine p={f} compact />

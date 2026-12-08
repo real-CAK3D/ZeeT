@@ -52,7 +52,7 @@ export default function Friends() {
           <h2>📬 Requests</h2>
           {incoming.map((f) => (
             <motion.div key={f.profile.id} className="card row" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} style={{ marginBottom: 8 }}>
-              <Avatar emoji={f.profile.avatar} color={f.profile.color} size={40} />
+              <Avatar emoji={f.profile.avatar} color={f.profile.color} size={40} url={f.profile.avatar_url} uid={f.profile.id} />
               <div className="grow">
                 <b>{f.profile.display_name}</b>
                 <div className="tiny sub">@{f.profile.handle}</div>
@@ -76,7 +76,7 @@ export default function Friends() {
             const o = s.online[f.profile.id]
             return (
               <motion.div key={f.profile.id} className="card row" style={{ padding: 12 }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-                <Avatar emoji={f.profile.avatar} color={f.profile.color} size={46} online={!!o && !o.room} live={!!o?.room} />
+                <Avatar emoji={f.profile.avatar} color={f.profile.color} size={46} online={!!o && !o.room} live={!!o?.room} url={f.profile.avatar_url} uid={f.profile.id} />
                 <div className="grow" style={{ minWidth: 0 }}>
                   <div className="row" style={{ gap: 6 }}>
                     <b>{f.profile.display_name}</b>
@@ -112,7 +112,7 @@ export default function Friends() {
           <h2>⏳ Sent</h2>
           {outgoing.map((f) => (
             <div key={f.profile.id} className="row small" style={{ marginBottom: 6 }}>
-              <Avatar emoji={f.profile.avatar} color={f.profile.color} size={28} />
+              <Avatar emoji={f.profile.avatar} color={f.profile.color} size={28} url={f.profile.avatar_url} />
               <span className="grow">{f.profile.display_name}</span>
               <button className="btn sm" onClick={() => removeFriend(f.profile.id)}>
                 Cancel

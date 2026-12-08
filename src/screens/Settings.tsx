@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { app, go, updateProfile, toast, unblockUser } from '../lib/app'
-import { APP_URL, sb, type Profile } from '../lib/supabase'
+import { APP_URL, sb, uploadImage, type Profile } from '../lib/supabase'
+import { BADGES, CARD_STYLES, SOCIALS, TAG_PLATFORMS, iconUrl } from '../lib/levels'
 import { settings, defaultSettings } from '../lib/settings'
 import { PALETTES, STYLES, BACKGROUNDS, levelFor } from '../lib/theme'
 import { JOIN_SOUNDS, sfx } from '../lib/sounds'
@@ -9,7 +10,7 @@ import { alerts, toggleAlert } from '../lib/alerts'
 import { db } from '../lib/db'
 import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
 import { listDevices, getCam, levelMeter } from '../call/media'
-import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti } from '../ui/kit'
+import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile } from '../ui/kit'
 import { NowPlayingEditor } from '../ui/NowPlaying'
 
 type Sec = 'profile' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about'
@@ -78,17 +79,20 @@ function ProfileSec() {
   return (
     <div className="col">
       <div className="row">
-        <Avatar emoji={me.avatar} color={me.color} size={72} />
+        <Avatar emoji={me.avatar} color={me.color} size={72} url={me.avatar_url} uid={me.id} />
         <div>
           <div style={{ fontWeight: 900, fontSize: '1.2em' }}>{me.display_name}</div>
           <div className="sub small">@{me.handle} · <span className="lvl">LVL {lvl}</span> · {me.xp} XP</div>
         </div>
       </div>
-      <label className="small sub">Name</label>
+      <button className="btn" onClick={() => openProfile(me.id)}>👀 Preview my profile card</button>
+      <ImagesEditor />
+      <label className="small sub">Display name (shown with @{me.handle})</label>
       <div className="row">
         <input className="in grow" value={name} maxLength={32} onChange={(e) => setName(e.target.value)} />
         <button className="btn" onClick={() => updateProfile({ display_name: name.trim() || me.display_name })}>Save</button>
       </div>
+      <AboutEditor />
       <label className="small sub">Status</label>
       <div className="row">
         <input className="in grow" placeholder="e.g. cramming for finals 😵" value={status} maxLength={80} onChange={(e) => setStatus(e.target.value)} />
@@ -118,7 +122,209 @@ function ProfileSec() {
       <Row title="Birthday" desc="Friends get a confetti banner on your day">
         <input className="in" type="date" style={{ width: 'auto' }} value={me.birthday || ''} onChange={(e) => updateProfile({ birthday: e.target.value || null })} />
       </Row>
+      <TagsEditor />
+      <SocialsEditor />
+      <CardEditor />
       <NowPlayingEditor open={np} onClose={() => setNp(false)} />
+    </div>
+  )
+}
+
+function ImagesEditor() {
+  const me = app.use((s) => s.me)!
+  const [busy, setBusy] = useState<'' | 'avatar' | 'header'>('')
+  const up = async (kind: 'avatar' | 'header', f?: File | null) => {
+    if (!f) return
+    if (!f.type.startsWith('image/')) return toast('Pick an image', '🖼️')
+    setBusy(kind)
+    try {
+      const blob = await compressImage(f, kind === 'avatar' ? 400 : 1200, 0.82)
+      const url = await uploadImage(me.id, kind, blob)
+      await updateProfile(kind === 'avatar' ? { avatar_url: url } : { header_url: url })
+      toast(kind === 'avatar' ? 'New profile picture!' : 'New header!', '📸')
+    } catch (e) {
+      toast('Upload failed: ' + (e as Error).message, '⚠️')
+    }
+    setBusy('')
+  }
+  return (
+    <div className="imged">
+      <label className="imged-header" style={me.header_url ? { backgroundImage: `url(${me.header_url})` } : { background: `linear-gradient(135deg, ${me.color}, var(--accent2))` }}>
+        <input type="file" accept="image/*" hidden onChange={(e) => up('header', e.target.files?.[0])} />
+        <span className="chip">{busy === 'header' ? 'Uploading…' : '🖼️ Change header'}</span>
+      </label>
+      <div className="row" style={{ marginTop: -34, paddingLeft: 14, alignItems: 'flex-end' }}>
+        <label style={{ cursor: 'pointer', position: 'relative' }}>
+          <input type="file" accept="image/*" hidden onChange={(e) => up('avatar', e.target.files?.[0])} />
+          <Avatar emoji={me.avatar} color={me.color} size={76} url={me.avatar_url} />
+          <span className="imged-cam">{busy === 'avatar' ? '⏳' : '📷'}</span>
+        </label>
+        <div className="row wrap" style={{ gap: 6 }}>
+          {me.avatar_url && <button className="chip" onClick={() => updateProfile({ avatar_url: null })}>Use emoji instead</button>}
+          {me.header_url && <button className="chip" onClick={() => updateProfile({ header_url: null })}>Remove header</button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function AboutEditor() {
+  const me = app.use((s) => s.me)!
+  const [about, setAbout] = useState(me.about || '')
+  const [pron, setPron] = useState(me.pronouns || '')
+  return (
+    <>
+      <label className="small sub">About me</label>
+      <textarea className="in" rows={3} maxLength={300} placeholder="What are you into? What are you working on?" value={about} onChange={(e) => setAbout(e.target.value)} />
+      <div className="row">
+        <input className="in grow" placeholder="Pronouns (optional)" maxLength={20} value={pron} onChange={(e) => setPron(e.target.value)} />
+        <button className="btn" onClick={() => updateProfile({ about: about.trim(), pronouns: pron.trim() }).then(() => toast('Saved', '✅'))}>Save</button>
+      </div>
+      <div className="tiny sub right">{about.length}/300</div>
+    </>
+  )
+}
+
+function TagsEditor() {
+  const me = app.use((s) => s.me)!
+  const [tags, setTags] = useState<Record<string, string>>(me.gamertags || {})
+  const [adding, setAdding] = useState(false)
+  const used = TAG_PLATFORMS.filter((p) => p.id in tags)
+  const unused = TAG_PLATFORMS.filter((p) => !(p.id in tags))
+  const save = (t: Record<string, string>) => {
+    const clean = Object.fromEntries(Object.entries(t).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim().slice(0, 40)]))
+    updateProfile({ gamertags: clean })
+  }
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <h3 style={{ margin: '10px 0 0' }}>🎮 Gamertags</h3>
+      {used.map((p) => (
+        <div key={p.id} className="row" style={{ gap: 8 }}>
+          <span className="tagicon" style={{ background: p.color }}>
+            {p.slug ? <img src={iconUrl(p.slug)} alt="" width={16} height={16} /> : p.emoji}
+          </span>
+          <input className="in grow" placeholder={p.placeholder} value={tags[p.id] || ''} maxLength={40} onChange={(e) => setTags({ ...tags, [p.id]: e.target.value })} onBlur={() => save(tags)} aria-label={p.name} />
+          <button
+            className="iconbtn sm"
+            aria-label={'Remove ' + p.name}
+            onClick={() => {
+              const t = { ...tags }
+              delete t[p.id]
+              setTags(t)
+              save(t)
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      {adding ? (
+        <div className="row wrap" style={{ gap: 6 }}>
+          {unused.map((p) => (
+            <button
+              key={p.id}
+              className="chip"
+              onClick={() => {
+                setTags({ ...tags, [p.id]: '' })
+                setAdding(false)
+              }}
+            >
+              {p.slug ? <img src={iconUrl(p.slug)} alt="" width={14} height={14} style={{ background: p.color, borderRadius: 4, padding: 1, verticalAlign: -2 }} /> : p.emoji} {p.name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        unused.length > 0 && <button className="btn sm" onClick={() => setAdding(true)}>➕ Add a platform</button>
+      )}
+      <Row title="Show gamertags to everyone" desc="Off = only friends can see them">
+        <Toggle on={me.tags_public} onChange={(v) => updateProfile({ tags_public: v })} />
+      </Row>
+    </div>
+  )
+}
+
+function SocialsEditor() {
+  const me = app.use((s) => s.me)!
+  const [list, setList] = useState<{ id: string; handle: string }[]>(me.socials || [])
+  const save = (l: typeof list) => updateProfile({ socials: l.filter((x) => x.handle.trim()).map((x) => ({ id: x.id, handle: x.handle.trim().slice(0, 120) })).slice(0, 10) })
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <h3 style={{ margin: '10px 0 0' }}>🔗 Socials & websites</h3>
+      {list.map((x, i) => {
+        const so = SOCIALS.find((y) => y.id === x.id)!
+        return (
+          <div key={i} className="row" style={{ gap: 8 }}>
+            <span className="tagicon" style={{ background: so.color }}>{so.slug ? <img src={iconUrl(so.slug)} alt="" width={16} height={16} /> : '🌐'}</span>
+            <input
+              className="in grow"
+              placeholder={so.id === 'website' ? 'yoursite.com' : '@handle'}
+              value={x.handle}
+              maxLength={120}
+              aria-label={so.name}
+              onChange={(e) => setList(list.map((y, j) => (j === i ? { ...y, handle: e.target.value } : y)))}
+              onBlur={() => save(list)}
+            />
+            <button
+              className="iconbtn sm"
+              aria-label={'Remove ' + so.name}
+              onClick={() => {
+                const l = list.filter((_, j) => j !== i)
+                setList(l)
+                save(l)
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        )
+      })}
+      {list.length < 10 && (
+        <div className="row wrap" style={{ gap: 6 }}>
+          {SOCIALS.map((so) => (
+            <button key={so.id} className="chip" onClick={() => setList([...list, { id: so.id, handle: '' }])} title={'Add ' + so.name}>
+              {so.slug ? <img src={iconUrl(so.slug)} alt="" width={14} height={14} style={{ background: so.color, borderRadius: 4, padding: 1, verticalAlign: -2 }} /> : '🌐'} {so.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CardEditor() {
+  const me = app.use((s) => s.me)!
+  const lvl = levelFor(me.xp)
+  const earned = BADGES.filter((b) => b.has(me))
+  const show = me.showcase || []
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <h3 style={{ margin: '10px 0 0' }}>🪪 Profile card</h3>
+      <div className="row wrap" style={{ gap: 6 }}>
+        {CARD_STYLES.map((c) => {
+          const locked = (c.level || 0) > lvl
+          return (
+            <button key={c.id} className={'chip' + (me.card_style === c.id ? ' on' : '')} disabled={locked} onClick={() => updateProfile({ card_style: c.id })}>
+              {c.name} {locked && `🔒 ${c.level}`}
+            </button>
+          )
+        })}
+      </div>
+      <div className="small sub">Showcase up to 3 badges on your card</div>
+      <div className="row wrap" style={{ gap: 6 }}>
+        {earned.map((b) => {
+          const on = show.includes(b.id)
+          return (
+            <button
+              key={b.id}
+              className={'chip' + (on ? ' on' : '')}
+              title={b.desc}
+              onClick={() => updateProfile({ showcase: on ? show.filter((x) => x !== b.id) : [...show, b.id].slice(-3) })}
+            >
+              {b.icon} {b.name}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -173,6 +379,30 @@ function LookSec() {
       <Row title="Sounds" desc="Join sounds, message pings, soundboard">
         <Toggle on={s.sounds} onChange={(v) => settings.set({ sounds: v })} />
       </Row>
+      <Row title="Compact mode" desc="Tighter spacing so more fits on screen">
+        <Toggle on={s.compact} onChange={(v) => settings.set({ compact: v })} />
+      </Row>
+      <Row title="Open ZeeT on">
+        <select className="in" style={{ width: 'auto' }} value={s.landingTab} onChange={(e) => settings.set({ landingTab: e.target.value })}>
+          <option value="home">Home</option>
+          <option value="rooms">Rooms</option>
+          <option value="chats">Chats</option>
+          <option value="board">Board</option>
+          <option value="friends">Friends</option>
+          <option value="progress">Progress</option>
+        </select>
+      </Row>
+      <Row title="Sort my rooms">
+        <select className="in" style={{ width: 'auto' }} value={s.roomSort} onChange={(e) => settings.set({ roomSort: e.target.value as never })}>
+          <option value="pinned">Pinned first, then A–Z</option>
+          <option value="name">A–Z</option>
+          <option value="mode">By mode</option>
+        </select>
+      </Row>
+      <Row title="XP pop-ups" desc="Show how much XP you earned after a session">
+        <Toggle on={s.xpToasts} onChange={(v) => settings.set({ xpToasts: v })} />
+      </Row>
+      <Row title="Levels on video tiles"><Toggle on={s.showLevelsOnTiles} onChange={(v) => settings.set({ showLevelsOnTiles: v })} /></Row>
       <button className="btn" onClick={() => confetti()}>🎉 Test confetti</button>
     </div>
   )
@@ -464,7 +694,7 @@ function AboutSec() {
         <img src="/icon-192.png" alt="" style={{ width: 64, borderRadius: 16 }} />
         <div>
           <b style={{ fontSize: '1.2em' }}>ZeeT</b>
-          <div className="small sub">Version 0.1.0 · made for friends</div>
+          <div className="small sub">Version 0.2.0 · made for friends</div>
         </div>
       </div>
       {standalone ? (

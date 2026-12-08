@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { app, loadRooms, toast, addFriend, lobbyBroadcast } from '../lib/app'
+import { app, loadRooms, toast, addFriend, lobbyBroadcast, setRoomFlag, leaveRoom, joinGroup, sendToUserLive, type MyRoom } from '../lib/app'
+import { settings } from '../lib/settings'
+import { GroupsList, GroupDetail } from './Groups'
 import { sb, APP_URL, roleRank, type Room, type Profile } from '../lib/supabase'
 import { MODE_THEMES } from '../lib/theme'
 import { alerts, toggleAlert } from '../lib/alerts'
@@ -54,10 +56,14 @@ function waitForKnock(roomId: string, code: string) {
 export async function handleScan(text: string) {
   try {
     const u = new URL(text)
-    const m = u.pathname.match(/^\/(j|f)\/([A-Za-z0-9_]+)/)
+    const m = u.pathname.match(/^\/(j|f|g)\/([A-Za-z0-9_]+)/)
     if (m?.[1] === 'j') {
       const r = await joinByCode(m[2])
       if (r) openRoom(r)
+      return
+    }
+    if (m?.[1] === 'g') {
+      if (await joinGroup(m[2])) app.set({ tab: 'rooms' })
       return
     }
     if (m?.[1] === 'f') return addFriend(m[2])
@@ -66,6 +72,10 @@ export async function handleScan(text: string) {
     if (/^[A-Z0-9]{6}$/i.test(text)) {
       const r = await joinByCode(text)
       if (r) openRoom(r)
+      return
+    }
+    if (/^[A-Z0-9]{7}$/i.test(text)) {
+      await joinGroup(text)
       return
     }
   }
@@ -140,31 +150,57 @@ export function CreateRoomSheet({ open, onClose }: { open: boolean; onClose: () 
   )
 }
 
+const MODE_ORDER = ['workout', 'study', 'gaming', 'chill']
+
 export default function Rooms() {
   const s = app.use()
+  const set = settings.use()
   const watched = alerts.use((a) => a.rooms)
   const [create, setCreate] = useState(false)
+  const [view, setView] = useState<'rooms' | 'groups'>('rooms')
+  const [group, setGroup] = useState<string | null>(null)
+  const [showHidden, setShowHidden] = useState(false)
   const setDetail = (id: string) => window.dispatchEvent(new CustomEvent('zeet:room-detail', { detail: id }))
   useEffect(() => {
     loadRooms()
   }, [])
   const count = (id: string) => Object.values(s.online).filter((o) => o.room === id).length
+  const groupName = (id: string | null) => (id ? s.groups.find((g) => g.id === id) : null)
+  const visible = s.rooms
+    .filter((r) => !r.hidden)
+    .sort((a, b) =>
+      set.roomSort === 'name'
+        ? a.name.localeCompare(b.name)
+        : set.roomSort === 'mode'
+          ? MODE_ORDER.indexOf(a.mode) - MODE_ORDER.indexOf(b.mode) || a.name.localeCompare(b.name)
+          : Number(b.pinned) - Number(a.pinned) || count(b.id) - count(a.id) || a.name.localeCompare(b.name)
+    )
+  const hidden = s.rooms.filter((r) => r.hidden)
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
-        <h1>Rooms</h1>
-        <button className="btn primary" onClick={() => setCreate(true)}>
-          ✨ New
-        </button>
+        <h1>{view === 'rooms' ? 'Rooms' : 'Groups'}</h1>
+        {view === 'rooms' && (
+          <button className="btn primary" onClick={() => setCreate(true)}>
+            ✨ New
+          </button>
+        )}
       </div>
-      {s.rooms.length === 0 && (
+      <div className="seg" style={{ alignSelf: 'flex-start' }}>
+        <button className={view === 'rooms' ? 'on' : ''} onClick={() => setView('rooms')}>🚪 My rooms {visible.length}</button>
+        <button className={view === 'groups' ? 'on' : ''} onClick={() => setView('groups')}>👥 Groups {s.groups.length}</button>
+      </div>
+      {view === 'groups' && <GroupsList onOpen={setGroup} />}
+      {group && <GroupDetail groupId={group} onClose={() => setGroup(null)} />}
+      {view === 'rooms' && s.rooms.length === 0 && (
         <div className="card empty">
           <div className="big">🚪</div>
-          No rooms yet. Make one, or join a friend's with a code or QR.
+          Rooms are private. You'll see one here when a friend invites you, adds you through a group, or you join with a room code.
         </div>
       )}
+      {view === 'rooms' && (
       <div className="grid2">
-        {s.rooms.map((r, i) => {
+        {visible.map((r, i) => {
           const n = count(r.id)
           const th = MODE_THEMES[r.mode]
           return (
@@ -180,11 +216,23 @@ export default function Rooms() {
               <div className="row">
                 <div style={{ fontSize: 34 }}>{r.emoji}</div>
                 <div className="grow" style={{ minWidth: 0 }}>
-                  <b>{r.name}</b>
+                  <b>{r.pinned && '📌 '}{r.name}</b>
                   <div className="small sub">
                     {th.icon} {th.label} {r.locked && '· 🔒'} · {r.role}
+                    {groupName(r.group_id) && ` · ${groupName(r.group_id)!.emoji} ${groupName(r.group_id)!.name}`}
                   </div>
                 </div>
+                <button
+                  className="iconbtn"
+                  title={r.pinned ? 'Unpin' : 'Pin to top'}
+                  aria-label={r.pinned ? 'Unpin' : 'Pin to top'}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setRoomFlag(r.id, 'pinned', !r.pinned)
+                  }}
+                >
+                  {r.pinned ? '📌' : '📍'}
+                </button>
                 <button
                   className="iconbtn"
                   title={watched.includes(r.id) ? 'Alerts on' : 'Alert me when this opens'}
@@ -213,6 +261,22 @@ export default function Rooms() {
           )
         })}
       </div>
+      )}
+      {view === 'rooms' && hidden.length > 0 && (
+        <div className="card">
+          <button className="row between" style={{ width: '100%', background: 'none', color: 'inherit' }} onClick={() => setShowHidden(!showHidden)}>
+            <b>🙈 Hidden rooms ({hidden.length})</b>
+            <span>{showHidden ? '▲' : '▼'}</span>
+          </button>
+          {showHidden &&
+            hidden.map((r) => (
+              <div key={r.id} className="setrow">
+                <span className="grow">{r.emoji} {r.name}</span>
+                <button className="btn sm" onClick={() => setRoomFlag(r.id, 'hidden', false)}>Show</button>
+              </div>
+            ))}
+        </div>
+      )}
       <CreateRoomSheet open={create} onClose={() => setCreate(false)} />
     </div>
   )
@@ -353,12 +417,26 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                   .filter((f) => f.status === 'accepted')
                   .map((f) => (
                     <div key={f.profile.id} className="row">
-                      <Avatar emoji={f.profile.avatar} color={f.profile.color} size={32} online={!!s.online[f.profile.id]} />
+                      <Avatar emoji={f.profile.avatar} color={f.profile.color} size={32} online={!!s.online[f.profile.id]} url={f.profile.avatar_url} />
                       <span className="grow">{f.profile.display_name}</span>
+                      {myRank >= 2 && !members.some((m) => m.user_id === f.profile.id) && (
+                        <button
+                          className="btn sm"
+                          title="Add them straight to this room"
+                          onClick={async () => {
+                            const { error } = await sb.rpc('zt_invite_to_room', { p_room: room.id, p_user: f.profile.id })
+                            if (error) return toast(error.message, '⚠️')
+                            sendToUserLive(f.profile.id, 'added', { what: room.name })
+                            toast(`${f.profile.display_name} can now see ${room.name}`, '➕')
+                            load()
+                          }}
+                        >
+                          ➕ Add
+                        </button>
+                      )}
                       <button
                         className="btn sm"
                         onClick={async () => {
-                          const { sendToUserLive } = await import('../lib/app')
                           await sendToUserLive(f.profile.id, 'ring', { code: room.code, roomName: room.name })
                           toast(`Ringing ${f.profile.display_name}…`, '📞')
                         }}
@@ -379,7 +457,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
             .sort((a, b) => roleRank(b.role) - roleRank(a.role))
             .map((m) => (
               <div key={m.user_id} className="card row" style={{ padding: 10, opacity: m.banned ? 0.5 : 1 }}>
-                <Avatar emoji={m.zt_profiles?.avatar || '🙂'} color={m.zt_profiles?.color || '#888'} size={36} online={!!s.online[m.user_id]} />
+                <Avatar emoji={m.zt_profiles?.avatar || '🙂'} color={m.zt_profiles?.color || '#888'} size={36} online={!!s.online[m.user_id]} url={m.zt_profiles?.avatar_url} uid={m.user_id} />
                 <div className="grow">
                   <b>{m.zt_profiles?.display_name}</b>
                   <div className="tiny sub">
@@ -413,13 +491,30 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
               </div>
             ))}
           <p className="tiny sub">Roles: 👑 Owner can do everything · ⭐ Admins change settings and pick mods · 🛡️ Mods let people in, mute and kick.</p>
+          <div className="card col" style={{ gap: 4 }}>
+            <b>Just for me</b>
+            <div className="setrow">
+              <span className="grow">📌 Pin to top of my list</span>
+              <Toggle on={room.pinned} onChange={(v) => setRoomFlag(room.id, 'pinned', v)} />
+            </div>
+            <div className="setrow">
+              <span className="grow">🔔 Alerts from this room</span>
+              <Toggle on={room.notify} onChange={(v) => setRoomFlag(room.id, 'notify', v)} />
+            </div>
+            <div className="setrow">
+              <div className="grow">
+                🙈 Hide from my list
+                <div className="tiny sub">You stay a member. Unhide any time from the bottom of Rooms.</div>
+              </div>
+              <Toggle on={room.hidden} onChange={(v) => { setRoomFlag(room.id, 'hidden', v); if (v) onClose() }} />
+            </div>
+          </div>
           {room.role !== 'owner' && (
             <button
               className="btn danger"
               onClick={async () => {
-                if (!confirm('Leave this room?')) return
-                await sb.from('zt_room_members').delete().eq('room_id', room.id).eq('user_id', s.userId)
-                await loadRooms()
+                if (!confirm(`Leave ${room.name}? You'll need a new invite or code to get back in.`)) return
+                await leaveRoom(room.id)
                 onClose()
               }}
             >
@@ -497,7 +592,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
             return (
               <div key={b.id} className="card row" style={{ padding: 10 }}>
                 <div style={{ width: 26, textAlign: 'center', fontWeight: 900 }}>{['🥇', '🥈', '🥉'][i] || i + 1}</div>
-                <Avatar emoji={m?.zt_profiles?.avatar || '🙂'} color={m?.zt_profiles?.color || '#888'} size={32} />
+                <Avatar emoji={m?.zt_profiles?.avatar || '🙂'} color={m?.zt_profiles?.color || '#888'} size={32} url={m?.zt_profiles?.avatar_url} />
                 <div className="grow">
                   <div className="row between">
                     <b>{m?.zt_profiles?.display_name || 'Former member'}</b>
@@ -532,7 +627,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
   )
 }
 
-function RoomSettings({ room, update }: { room: Room & { role: string }; update: (p: Partial<Room>) => Promise<void> }) {
+function RoomSettings({ room, update }: { room: MyRoom; update: (p: Partial<Room>) => Promise<void> }) {
   const [name, setName] = useState(room.name)
   const [rules, setRules] = useState(room.rules)
   const toLocal = (iso: string | null) => (iso ? new Date(Date.parse(iso) - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')

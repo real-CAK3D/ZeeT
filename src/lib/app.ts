@@ -1,15 +1,16 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import { sb, privateChannel, roleRank, type Profile, type Room } from './supabase'
+import { sb, privateChannel, roleRank, type Profile, type Room, type Group } from './supabase'
 import { createStore } from './store'
 import { db, saveMsg, uid, purgeExpired, type LocalMsg } from './db'
 import { sfx, vibrate } from './sounds'
 import { settings } from './settings'
 import { checkAlerts } from './alerts'
 
-export type Tab = 'home' | 'rooms' | 'chats' | 'board' | 'friends' | 'settings'
+export type Tab = 'home' | 'rooms' | 'chats' | 'board' | 'friends' | 'settings' | 'progress'
 export type FriendRow = { profile: Profile; status: 'pending' | 'accepted'; incoming: boolean }
 export type Online = { uid: string; room?: string | null; roomName?: string | null; mode?: string | null; at: number }
 export type Toast = { id: string; text: string; icon?: string; action?: { label: string; run: () => void } }
+export type MyRoom = Room & { role: string; hidden: boolean; pinned: boolean; notify: boolean }
 
 export const app = createStore({
   ready: false,
@@ -18,7 +19,9 @@ export const app = createStore({
   tab: 'home' as Tab,
   friends: [] as FriendRow[],
   online: {} as Record<string, Online>,
-  rooms: [] as (Room & { role: string })[],
+  rooms: [] as MyRoom[],
+  groups: [] as Group[],
+  checkin: null as null | { streak: number; bonus: number; xp?: number; mult: number; new: boolean },
   activeRoom: null as Room | null,
   openDM: null as string | null,
   unread: {} as Record<string, number>,
@@ -27,7 +30,8 @@ export const app = createStore({
   blocked: [] as string[],
   installPrompt: null as null | { prompt: () => Promise<void> },
   pendingJoin: null as string | null,
-  pendingFriend: null as string | null
+  pendingFriend: null as string | null,
+  pendingGroup: null as string | null
 })
 
 export function toast(text: string, icon?: string, action?: Toast['action']) {
@@ -72,8 +76,36 @@ export async function updateProfile(p: Partial<Profile>) {
   if ('ghost' in p) trackLobby()
 }
 
+export async function refreshMe() {
+  const { data } = await sb.from('zt_profiles').select('*').eq('id', app.get().userId).maybeSingle()
+  if (data) app.set({ me: data as Profile })
+}
+
+/** daily check-in: keeps the streak alive and pays the bonus once a day */
+async function dailyCheckin() {
+  const { data, error } = await sb.rpc('zt_checkin')
+  if (error || !data) return
+  app.set({ checkin: data })
+  if (data.new) {
+    await refreshMe()
+    const s = data.streak as number
+    toast(s > 1 ? `🔥 ${s} day streak! +${data.bonus} points${data.mult > 1 ? ` · ${data.mult}× XP` : ''}` : `Welcome back! +${data.bonus} points`, '🎁')
+    if ([7, 14, 30, 60, 100, 365].includes(s)) window.dispatchEvent(new CustomEvent('zeet:milestone', { detail: s }))
+  }
+}
+
+/** 1 XP per message (server caps it at 30/day) */
+let chatXpT = 0
+export function chatXp() {
+  const now = Date.now()
+  if (now - chatXpT < 1500) return
+  chatXpT = now
+  sb.rpc('zt_chat_xp').then(() => {})
+}
+
 async function afterProfile() {
-  await Promise.all([loadFriends(), loadRooms(), loadBlocks()])
+  await Promise.all([loadFriends(), loadRooms(), loadBlocks(), loadGroups()])
+  dailyCheckin()
   await joinLobby()
   await joinUserChannel()
   // friends' profile changes (now playing, status) arrive live
@@ -148,12 +180,43 @@ export async function report(targetId: string | null, reason: string, roomId?: s
 
 // ---------- rooms ----------
 export async function loadRooms() {
-  const { data } = await sb.from('zt_room_members').select('role, banned, zt_rooms(*)').eq('user_id', app.get().userId)
-  const rooms = (data || [])
+  const { data } = await sb.from('zt_room_members').select('role, banned, hidden, pinned, notify, zt_rooms(*)').eq('user_id', app.get().userId)
+  const rooms: MyRoom[] = (data || [])
     .filter((r: any) => r.zt_rooms && !r.banned)
-    .map((r: any) => ({ ...(r.zt_rooms as Room), role: r.role as string }))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((r: any) => ({ ...(r.zt_rooms as Room), role: r.role as string, hidden: !!r.hidden, pinned: !!r.pinned, notify: r.notify !== false }))
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name))
   app.set({ rooms })
+}
+/** my own per-room flags: hide from my list, pin to top, mute alerts */
+export async function setRoomFlag(roomId: string, flag: 'hidden' | 'pinned' | 'notify', value: boolean) {
+  app.set((s) => ({ rooms: s.rooms.map((r) => (r.id === roomId ? { ...r, [flag]: value } : r)) }))
+  const { error } = await sb.from('zt_room_members').update({ [flag]: value }).eq('room_id', roomId).eq('user_id', app.get().userId)
+  if (error) toast(error.message, '⚠️')
+  loadRooms()
+}
+export async function leaveRoom(roomId: string) {
+  const { error } = await sb.from('zt_room_members').delete().eq('room_id', roomId).eq('user_id', app.get().userId)
+  if (error) return toast(error.message, '⚠️')
+  toast('You left the room', '👋')
+  loadRooms()
+}
+
+// ---------- groups ----------
+export async function loadGroups() {
+  const { data } = await sb.from('zt_group_members').select('role, banned, zt_groups(*)').eq('user_id', app.get().userId)
+  const groups = (data || [])
+    .filter((r: any) => r.zt_groups && !r.banned)
+    .map((r: any) => ({ ...(r.zt_groups as Group), role: r.role as string }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  app.set({ groups })
+}
+export async function joinGroup(code: string) {
+  const { data, error } = await sb.rpc('zt_join_group', { p_code: code })
+  if (error) return toast(error.message, '⚠️'), null
+  if (!data.ok) return toast(data.reason, '🤔'), null
+  toast(`You're in ${data.name}!`, '👥')
+  await Promise.all([loadGroups(), loadRooms()])
+  return data.group_id as string
 }
 
 // ---------- lobby presence (who's online / in a room) ----------
@@ -177,7 +240,7 @@ async function joinLobby() {
         },
         (text, icon, roomId) => {
           const r = roomId && app.get().rooms.find((x) => x.id === roomId)
-          if (r && app.get().activeRoom?.id === r.id) return
+          if (r && (app.get().activeRoom?.id === r.id || !r.notify)) return
           toast(text, icon, r ? { label: 'Join', run: () => app.set({ pendingJoin: r.code }) } : undefined)
         },
         firstSync
@@ -245,6 +308,23 @@ async function joinUserChannel() {
       vibrate([200, 100, 200])
       toast(`${payload.name} wants you in ${payload.roomName}`, '📞', { label: 'Join', run: () => app.set({ pendingJoin: payload.code }) })
     })
+    .on('broadcast', { event: 'gift' }, ({ payload }) => {
+      if (app.get().blocked.includes(payload.from)) return
+      sfx('done')
+      vibrate([40, 30, 40, 30, 120])
+      refreshMe()
+      window.dispatchEvent(new CustomEvent('zeet:gift', { detail: payload }))
+      toast(`${payload.name} sent you ${payload.emoji} ${payload.giftName}${payload.note ? ` · "${payload.note}"` : ''}`, '🎁', { label: 'View', run: () => window.dispatchEvent(new CustomEvent('zeet:profile', { detail: app.get().userId })) })
+    })
+    .on('broadcast', { event: 'access' }, ({ payload }) => {
+      loadRooms()
+      if (payload.gained > 0) toast(`${payload.name} gave you ${payload.gained} new room${payload.gained > 1 ? 's' : ''} in ${payload.what}`, '🚪')
+    })
+    .on('broadcast', { event: 'added' }, ({ payload }) => {
+      loadRooms()
+      loadGroups()
+      toast(`${payload.name} added you to ${payload.what}`, '➕')
+    })
     .on('broadcast', { event: 'kicked' }, ({ payload }) => {
       window.dispatchEvent(new CustomEvent('zeet:kicked', { detail: payload }))
     })
@@ -280,7 +360,10 @@ export async function sendDM(to: string, m: Pick<LocalMsg, 'text' | 'kind' | 'da
   await saveMsg(msg)
   const { error } = await sb.from('zt_mailbox').insert({ to_id: to, from_id: me.userId, payload: { id: msg.id, text: m.text, kind: m.kind, data: m.data, ts: msg.ts, ttl: m.ttl } })
   if (error) toast('Could not send: ' + error.message, '⚠️')
-  else sendToUserLive(to, 'mail', {})
+  else {
+    sendToUserLive(to, 'mail', {})
+    chatXp()
+  }
   window.dispatchEvent(new CustomEvent('zeet:msgs'))
 }
 let pulling = false
