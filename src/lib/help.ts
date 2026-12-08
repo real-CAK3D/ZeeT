@@ -10,7 +10,10 @@ export const HELP: Record<string, HelpEntry> = {
   'nav-board': { title: 'Board', text: 'A shared wall for posts, polls and plans that everyone in your groups can see.' },
   'nav-friends': { title: 'Friends', text: 'Add friends with their code or QR, see requests, and share your own code.' },
   'nav-progress': { title: 'Progress & quests', text: 'Your level, badges, streak and the quests that earn you XP and points.' },
-  'nav-shop': { title: 'Flair shop', text: 'Spend points on name colours, avatar frames, effects and titles so your profile stands out.' },
+  'nav-shop': { title: 'Flair shop', text: 'Spend points on name colours, avatar frames, effects and titles so your profile stands out. The Badge market is in here too.' },
+  'shop-mode': { title: 'Flair or badges', text: 'Switch between the flair shop and the badge market, where limited numbered badges are bought and sold for points.' },
+  'vote-badges': { title: 'Vote badges', text: 'Vote a fun badge (Goated, Certified Yapper…) onto this person. When enough people vote for the same one, they get it.' },
+  report: { title: 'Report', text: 'Tell the ZeeT staff about harassment, racism, threats or anything else against the rules. They never see who reported them. Follow it in Settings → Support.' },
   'nav-admin': { title: 'Admin', text: 'For staff: app stats, roles, reports and app settings. Only people with a staff role see this.' },
   'nav-settings': { title: 'Settings', text: 'Your profile, account and password, look and feel, camera and mic, alerts and privacy.' },
 

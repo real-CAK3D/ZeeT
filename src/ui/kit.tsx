@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
+import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import jsQR from 'jsqr'
 import { app } from '../lib/app'
@@ -133,17 +134,18 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
   return <button role="switch" aria-checked={on} aria-label={label} className={'toggle' + (on ? ' on' : '')} onClick={() => onChange(!on)} />
 }
 
-export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+export function Sheet({ open, onClose, children, title, portal }: { open: boolean; onClose: () => void; children: ReactNode; title?: string; portal?: boolean }) {
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [open, onClose])
-  return (
+  // portal: render at the top of the page, so a sheet opened from inside an animated card still covers the screen
+  const body = (
     <AnimatePresence>
       {open && (
-        <motion.div className="backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+        <motion.div className={'backdrop' + (portal ? ' top' : '')} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.div
             className="sheet"
             initial={{ y: 80, opacity: 0, scale: 0.97 }}
@@ -165,6 +167,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
       )}
     </AnimatePresence>
   )
+  return portal ? createPortal(body, document.body) : body
 }
 
 export function Toasts() {

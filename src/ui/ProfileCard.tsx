@@ -5,6 +5,8 @@ import { app, toast, sendToUserLive, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, streakMult, titleFor } from '../lib/levels'
 import { Avatar, Name, Sheet, TitleTag, RoleBadges, confetti } from './kit'
+import { BadgeShelf } from './Badges'
+import { ReportSheet } from './Support'
 import { item, shortPts, type Flair } from '../lib/shop'
 import { NowPlayingLine } from './NowPlaying'
 import { sfx } from '../lib/sounds'
@@ -46,6 +48,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const [extra, setExtra] = useState<Extra | null>(null)
   const [gifts, setGifts] = useState<GiftRow[]>([])
   const [giftOpen, setGiftOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [tab, setTab] = useState<'about' | 'badges' | 'gifts'>('about')
 
   const load = () => {
@@ -227,6 +230,9 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                   👉 Nudge
                 </button>
               )}
+              <button className="btn sm ghost" onClick={() => setReportOpen(true)} data-help="report">
+                🚩 Report
+              </button>
               {!friendRow && (
                 <button
                   className="btn sm"
@@ -329,6 +335,9 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                 </div>
               )}
               {tab === 'badges' && (
+                <>
+                <BadgeShelf uid={uid} isMe={isMe} onClose={onClose} />
+                <div className="label" style={{ marginTop: 14 }}>Achievements</div>
                 <div className="pc-badgegrid">
                   {BADGES.map((b) => {
                     const has = b.has(p)
@@ -347,6 +356,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     )
                   })}
                 </div>
+                </>
               )}
               {tab === 'gifts' && (
                 <div className="stack">
@@ -378,6 +388,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         </div>
       </motion.div>
       {!isMe && <GiftSheet open={giftOpen} onClose={() => setGiftOpen(false)} to={p} onSent={load} />}
+      {!isMe && reportOpen && <ReportSheet target={p} onClose={() => setReportOpen(false)} />}
     </motion.div>
   )
 }

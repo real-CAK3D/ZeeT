@@ -24,7 +24,10 @@ export const PERMS: { id: string; label: string; desc: string }[] = [
   { id: 'view_reports', label: 'View reports', desc: 'Read reports people send in' },
   { id: 'manage_reports', label: 'Handle reports', desc: 'Clear reports once dealt with' },
   { id: 'manage_app', label: 'Manage the app', desc: 'Announcements, welcome text and feature switches' },
-  { id: 'manage_services', label: 'Services & keys', desc: 'See and edit the API keys and service logins' }
+  { id: 'manage_badges', label: 'Manage badges', desc: 'Make badges, set limited runs and rules, give and take them' },
+  { id: 'view_transcripts', label: 'Read transcripts', desc: 'Search the saved chat history and download daily transcripts (every search is logged)' },
+  { id: 'manage_services', label: 'Services & keys', desc: 'See and edit the API keys and service logins' },
+  { id: 'view_audit', label: 'Staff audit log', desc: 'See what every staff member did, including transcript searches' }
 ]
 export const EFFECTS: { id: RoleDef['effect']; label: string }[] = [
   { id: 'none', label: 'Still' },
@@ -70,12 +73,18 @@ export type AppConfig = {
   welcome: string
   features: { shop: boolean; board: boolean; nowplaying: boolean; tour: boolean; newcomer_badge: boolean }
   newcomer_days: number
+  launch_date: string
+  badge_votes: number
+  market_fee: number
 }
 export const DEFAULT_CONFIG: AppConfig = {
   announcement: { on: false, text: '', color: '#b026ff', link: '' },
   welcome: 'Video and voice hangouts for you and your friends: study, work out, game, or just chill.',
   features: { shop: true, board: true, nowplaying: true, tour: true, newcomer_badge: true },
-  newcomer_days: 7
+  newcomer_days: 7,
+  launch_date: '',
+  badge_votes: 5,
+  market_fee: 5
 }
 export const config = createStore<AppConfig>(DEFAULT_CONFIG)
 

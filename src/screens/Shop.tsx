@@ -6,6 +6,8 @@ import { SHOP, SLOTS, TIERS, fmtPts, shortPts, item, type Flair, type ShopItem, 
 import { Avatar, Name, TitleTag, confetti } from '../ui/kit'
 import { CardFx } from '../ui/ProfileCard'
 import { sfx } from '../lib/sounds'
+import { BadgeMarket } from '../ui/Badges'
+import { fmtPts as fmtP } from '../lib/shop'
 
 export async function loadOwned(uid: string) {
   const { data } = await sb.from('zt_owned').select('item_id').eq('user_id', uid)
@@ -22,6 +24,31 @@ export function entranceBurst(glyph: string) {
 }
 
 export default function Shop() {
+  const me = app.use((s) => s.me)!
+  const [mode, setMode] = useState<'flair' | 'badges'>(() => (sessionStorage.getItem('zeet:shop-mode') === 'badges' ? 'badges' : 'flair'))
+  useEffect(() => sessionStorage.removeItem('zeet:shop-mode'), [])
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <div className="seg" data-help="shop-mode">
+        <button className={mode === 'flair' ? 'on' : ''} onClick={() => setMode('flair')}>🛍️ Flair</button>
+        <button className={mode === 'badges' ? 'on' : ''} onClick={() => setMode('badges')}>🏅 Badge market</button>
+      </div>
+      {mode === 'flair' ? (
+        <FlairShop />
+      ) : (
+        <>
+          <div className="row between">
+            <h1 style={{ margin: 0 }}>Badge market</h1>
+            <b className="points" style={{ fontSize: '1.3em' }}>🪙 {fmtP(me.points)}</b>
+          </div>
+          <BadgeMarket />
+        </>
+      )}
+    </div>
+  )
+}
+
+function FlairShop() {
   const me = app.use((s) => s.me)!
   const [owned, setOwned] = useState<Set<string>>(new Set())
   const [slot, setSlot] = useState<Slot>('frame')

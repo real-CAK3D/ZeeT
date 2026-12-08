@@ -18,8 +18,9 @@ import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfter
 import { listDevices, getCam, levelMeter } from '../call/media'
 import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag, RoleBadges } from '../ui/kit'
 import { NowPlayingEditor } from '../ui/NowPlaying'
+import { SupportCenter } from '../ui/Support'
 
-type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'danger'
+type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'danger'
 const SECS: [Sec, string][] = [
   ['profile', '🙂 Profile'],
   ['account', '👤 Account'],
@@ -30,6 +31,7 @@ const SECS: [Sec, string][] = [
   ['data', '📶 Data & storage'],
   ['access', '♿ Accessibility'],
   ['keys', '⌨️ Shortcuts'],
+  ['support', '🛟 Support'],
   ['about', '📲 Install & about'],
   ['danger', '⚠️ Danger zone']
 ]
@@ -67,6 +69,7 @@ export default function Settings() {
         {sec === 'profile' && <ProfileSec />}
         {sec === 'account' && <AccountSec onDanger={() => setSec('danger')} />}
         {sec === 'danger' && <DangerSec />}
+        {sec === 'support' && <SupportCenter />}
         {sec === 'look' && <LookSec />}
         {sec === 'av' && <AVSec />}
         {sec === 'alerts' && <AlertsSec />}

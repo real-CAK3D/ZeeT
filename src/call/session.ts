@@ -643,6 +643,8 @@ export class RoomSession {
     this.store.set((s) => ({ chat: [...s.chat, m].slice(-300) }))
     this.send('chat', m as unknown as Record<string, unknown>)
     chatXp()
+    // safety record (see Privacy Policy): room chat is peer-to-peer, so the sender files a copy
+    sb.rpc('zt_log_room_chat', { p_room: this.room.id, p_text: text, p_kind: kind }).then(() => {}, () => {})
   }
   react(emoji: string) {
     this.addReaction(emoji, this.meProfile.id, this.meProfile.display_name)

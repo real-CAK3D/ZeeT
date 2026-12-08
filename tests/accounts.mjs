@@ -18,9 +18,10 @@ const ok = (name, pass, extra = '') => { if (!pass) fails++; console.log((pass ?
 const handle = 't_acct' + Math.floor(Math.random() * 1e6)
 const pw = 'tp-' + Math.random().toString(36).slice(2, 12) // throwaway test password
 
+let page
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } })
-  const page = await ctx.newPage()
+  page = await ctx.newPage()
   page.on('pageerror', (e) => console.log('[pageerror]', e.message))
   await page.goto(BASE)
   await page.getByRole('button', { name: /I already have an account/ }).waitFor({ timeout: 15000 })
@@ -139,9 +140,9 @@ try {
     await page.screenshot({ path: `${OUT}/acct-3-users.png` })
     const svc = await page.getByRole('button', { name: /Services & keys/ }).count()
     ok('services tab hidden from admins (creators only)', svc === 0)
-    await page.getByRole('button', { name: /Reports/ }).click()
-    await page.waitForTimeout(1500)
-    ok('reports tab opens', (await page.locator('.card').count()) > 0)
+    await page.getByRole('button', { name: /🛟 Tickets/ }).click()
+    await page.getByText(/Tickets work like Discord/).waitFor({ timeout: 8000 })
+    ok('tickets tab opens', true)
 
     // roles: Creator + Admin are locked for an admin, lower ones editable
     await page.getByRole('button', { name: /🎖️ Roles/ }).click()
@@ -183,6 +184,66 @@ try {
     await page.getByText('Announcement banner').waitFor({ timeout: 8000 })
     ok('app settings open', true)
     await page.screenshot({ path: `${OUT}/acct-5-appsettings.png`, fullPage: true })
+
+    // support: open a ticket as a user, then handle it as staff
+    await page.locator('aside').getByRole('button', { name: /Settings/ }).click()
+    await page.getByRole('button', { name: /🛟 Support/ }).click()
+    await page.getByPlaceholder('Short title').fill('Test ticket ' + handle)
+    await page.getByPlaceholder("Tell us what's going on").fill('Automated test, please ignore')
+    await page.getByRole('button', { name: 'Send to staff' }).click()
+    await page.locator('.ticketrow', { hasText: 'Test ticket ' + handle }).waitFor({ timeout: 10000 })
+    ok('user opened a support ticket', true)
+    await page.locator('aside').getByRole('button', { name: /Admin/ }).click()
+    await page.getByRole('button', { name: /🛟 Tickets/ }).click()
+    await page.locator('.ticketrow', { hasText: 'Test ticket ' + handle }).click()
+    await page.getByPlaceholder('Reply to them…').fill('Staff reply from the test')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await page.getByText('Staff reply from the test').waitFor({ timeout: 8000 })
+    await page.getByRole('button', { name: /Escalate to Creators/ }).waitFor({ timeout: 8000 }).catch(() => {})
+    ok('staff can reply (and it auto-claims)', (await page.getByText(/Being handled/).count()) > 0)
+    await page.getByRole('button', { name: '✅ Resolve' }).click()
+    await page.getByText(/Resolved by/).waitFor({ timeout: 8000 })
+    ok('staff can resolve a ticket', true)
+    await page.screenshot({ path: `${OUT}/acct-7-ticket.png` })
+    await page.keyboard.press('Escape')
+
+    // badges: give myself a limited badge, sell it, unlist it, take it back
+    await page.getByRole('button', { name: /🏅 Badges/ }).click()
+    await page.getByText('Community').first().waitFor({ timeout: 8000 })
+    await page.screenshot({ path: `${OUT}/acct-8-badges.png` })
+    await page.getByRole('button', { name: /Give \/ take a badge/ }).click()
+    await page.getByPlaceholder('Search by name or @username').last().fill(handle)
+    await page.locator('.sheet .card', { hasText: '@' + handle }).click()
+    await page.locator('.sheet .votecell', { hasText: 'Giveaway Winner' }).click()
+    await page.getByText('Gave Giveaway Winner').waitFor({ timeout: 8000 })
+    ok('staff gave a limited badge', true)
+    await page.keyboard.press('Escape')
+    await page.locator('aside').getByRole('button', { name: /Flair shop/ }).click()
+    await page.getByRole('button', { name: /Badge market/ }).click()
+    await page.getByRole('button', { name: 'My badges' }).click()
+    const row = page.locator('.card', { hasText: 'Giveaway Winner' }).last()
+    await row.getByPlaceholder('Price').fill('250000')
+    await row.getByRole('button', { name: 'Sell' }).click()
+    await page.getByText('Listed on the market').waitFor({ timeout: 8000 })
+    await page.getByRole('button', { name: 'For sale' }).click()
+    await page.locator('.mcell', { hasText: 'Giveaway Winner' }).waitFor({ timeout: 8000 })
+    ok('listed a badge on the market', true)
+    await page.screenshot({ path: `${OUT}/acct-9-market.png` })
+    await page.getByRole('button', { name: 'My badges' }).click()
+    await page.locator('.card', { hasText: 'Giveaway Winner' }).last().getByRole('button', { name: 'Unlist' }).click()
+    await page.getByText('Taken off the market').waitFor({ timeout: 8000 })
+    ok('unlisted it', true)
+    await page.getByRole('button', { name: 'All badges' }).click()
+    ok('all badges shown', (await page.locator('.mcell').count()) >= 50, String(await page.locator('.mcell').count()))
+
+    // transcripts: search works, audit log is creators-only
+    await page.locator('aside').getByRole('button', { name: /Admin/ }).click()
+    await page.getByRole('button', { name: /📜 Transcripts/ }).click()
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await page.getByText(/\d+ messages?/).first().waitFor({ timeout: 10000 })
+    ok('transcript search runs', true)
+    ok('audit log hidden from admins', (await page.getByRole('button', { name: /Audit log/ }).count()) === 0)
+    await page.screenshot({ path: `${OUT}/acct-10-transcripts.png`, fullPage: true })
   }
 
   // public rules pages work without signing in
@@ -205,6 +266,7 @@ try {
   console.log('DELETED=' + uid)
 } catch (e) {
   ok('test crashed', false, e.message.split('\n')[0])
+  await page?.screenshot({ path: `${OUT}/acct-crash.png` }).catch(() => {})
 } finally {
   await browser.close()
   await server.close()

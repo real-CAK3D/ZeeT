@@ -4,10 +4,11 @@ import { app, go, toast, refreshMe } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
 import { roles, can, loadRoles, topPosition, PERMS, EFFECTS, config, saveConfig, permsOf, type RoleDef, type AppConfig } from '../lib/roles'
 import { Avatar, Name, RoleBadge, RoleArt, RoleBadges, Toggle, openProfile, timeAgo } from '../ui/kit'
+import { Tickets, BadgesAdmin, Transcripts, AuditLog, ROLE_ART_EXTRA } from './AdminExtra'
 
-const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`)
+const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`).concat(ROLE_ART_EXTRA)
 
-type Sec = 'overview' | 'users' | 'roles' | 'reports' | 'app' | 'services'
+type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'app' | 'services'
 
 // Supabase / Vercel free-tier limits, for the usage bars
 const DB_LIMIT = 500 * 1024 * 1024
@@ -23,7 +24,10 @@ export default function Admin() {
     ['overview', '📊 Stats', 'view_stats'],
     ['users', '👥 Users', 'view_users'],
     ['roles', '🎖️ Roles', 'manage_roles'],
-    ['reports', '🚩 Reports', 'view_reports'],
+    ['tickets', '🛟 Tickets', 'view_reports'],
+    ['badges', '🏅 Badges', 'manage_badges'],
+    ['transcripts', '📜 Transcripts', 'view_transcripts'],
+    ['audit', '🕵️ Audit log', 'view_audit'],
     ['app', '🎛️ App settings', 'manage_app'],
     ['services', '🔑 Services & keys', 'manage_services']
   ]
@@ -50,7 +54,10 @@ export default function Admin() {
         {sec === 'overview' && <Overview />}
         {sec === 'users' && <Users />}
         {sec === 'roles' && <Roles />}
-        {sec === 'reports' && <Reports />}
+        {sec === 'tickets' && <Tickets />}
+        {sec === 'badges' && <BadgesAdmin />}
+        {sec === 'transcripts' && <Transcripts />}
+        {sec === 'audit' && <AuditLog />}
         {sec === 'app' && <AppSettings />}
         {sec === 'services' && <Services />}
       </motion.div>
@@ -86,7 +93,7 @@ function Overview() {
     ['🪙', fmtN(s.points_live) + ' points held', `${fmtN(s.points_earned)} earned all time`],
     ['🛍️', fmtN(s.items_owned) + ' flair owned', `${fmtN(s.points_on_flair)} points spent`],
     ['🎁', fmtN(s.gifts) + ' gifts'],
-    ['🚩', fmtN(s.reports) + ' reports']
+    ['🚩', fmtN(s.reports) + ' old reports', 'new ones are in 🛟 Tickets']
   ]
   const maxMin = Math.max(1, ...s.daily.map((d) => d.minutes))
   const maxCallers = Math.max(1, ...s.daily.map((d) => d.callers))
@@ -521,6 +528,24 @@ function AppSettings() {
         {feat('tour', 'New-user tour', 'Walk new people through the app')}
         {feat('newcomer_badge', 'Newcomer badge', 'A 🌱 badge for people who just joined')}
         <div className="setrow">
+          <span className="grow">Votes needed for a community badge</span>
+          <input className="in" type="number" min={1} max={100} style={{ width: 80 }} value={f.badge_votes} onChange={(e) => setF({ ...f, badge_votes: Math.max(1, Math.min(100, +e.target.value || 5)) })} />
+        </div>
+        <div className="setrow">
+          <div className="grow">
+            <span>Badge market fee (%)</span>
+            <div className="tiny sub">Kept from each sale so points don't pile up</div>
+          </div>
+          <input className="in" type="number" min={0} max={50} style={{ width: 80 }} value={f.market_fee} onChange={(e) => setF({ ...f, market_fee: Math.max(0, Math.min(50, Math.round(+e.target.value) || 0)) })} />
+        </div>
+        <div className="setrow">
+          <div className="grow">
+            <span>Launch day</span>
+            <div className="tiny sub">"Early user" badges like Day One count from this date. Blank = the first sign-up.</div>
+          </div>
+          <input className="in" type="date" value={f.launch_date} onChange={(e) => setF({ ...f, launch_date: e.target.value })} />
+        </div>
+        <div className="setrow">
           <span className="grow">Newcomer badge lasts (days)</span>
           <input className="in" type="number" min={1} max={60} style={{ width: 80 }} value={f.newcomer_days} onChange={(e) => setF({ ...f, newcomer_days: Math.max(1, Math.min(60, +e.target.value || 7)) })} />
         </div>
@@ -528,57 +553,6 @@ function AppSettings() {
       <button className="btn primary" disabled={busy} onClick={save}>
         {busy ? 'Saving…' : 'Save app settings'}
       </button>
-    </div>
-  )
-}
-
-// ---------------- reports ----------------
-type Report = { id: number; reporter_id: string; target_id: string | null; room_id: string | null; reason: string; created_at: string }
-
-function Reports() {
-  const [rows, setRows] = useState<Report[] | null>(null)
-  const [people, setPeople] = useState<Record<string, Profile>>({})
-  async function load() {
-    const { data } = await sb.from('zt_reports').select('*').order('created_at', { ascending: false }).limit(100)
-    const list = (data as Report[]) || []
-    setRows(list)
-    const ids = [...new Set(list.flatMap((r) => [r.reporter_id, r.target_id]).filter(Boolean))] as string[]
-    if (ids.length) {
-      const { data: ps } = await sb.from('zt_profiles').select('*').in('id', ids)
-      setPeople(Object.fromEntries(((ps as Profile[]) || []).map((p) => [p.id, p])))
-    }
-  }
-  useEffect(() => {
-    load()
-  }, [])
-  async function dismiss(id: number) {
-    const { error } = await sb.from('zt_reports').delete().eq('id', id)
-    if (error) return toast(error.message, '⚠️')
-    setRows((r) => r?.filter((x) => x.id !== id) || null)
-  }
-  if (!rows) return <div className="card sub">Loading reports…</div>
-  if (!rows.length) return <div className="card">🎉 No reports. Everyone's being nice.</div>
-  const who = (id: string | null) => (id && people[id] ? <Name p={people[id]} /> : <span className="sub">someone</span>)
-  return (
-    <div className="col">
-      {rows.map((r) => (
-        <div key={r.id} className="card col" style={{ gap: 6 }}>
-          <div className="small">
-            <b>{who(r.reporter_id)}</b> reported {r.target_id ? <b>{who(r.target_id)}</b> : 'a room'} · {timeAgo(r.created_at)}
-          </div>
-          <div>{r.reason}</div>
-          <div className="row">
-            {r.target_id && (
-              <button className="btn" onClick={() => openProfile(r.target_id!)}>
-                View profile
-              </button>
-            )}
-            <button className="btn ghost" onClick={() => dismiss(r.id)}>
-              ✓ Handled, clear it
-            </button>
-          </div>
-        </div>
-      ))}
     </div>
   )
 }

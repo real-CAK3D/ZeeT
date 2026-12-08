@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { sb } from '../lib/supabase'
 import { refreshMe, toast } from '../lib/app'
-import { DOCS, DOC_TITLES, LEGAL_UPDATED, LEGAL_VERSION, MIN_AGE, type DocId } from '../lib/legal'
+import { DOCS, DOC_TITLES, LEGAL_UPDATED, LEGAL_VERSION, LEGAL_CHANGES, MIN_AGE, type DocId } from '../lib/legal'
 import { Sheet } from './kit'
 
 const ORDER: DocId[] = ['conduct', 'terms', 'privacy']
@@ -20,7 +20,7 @@ export function LegalDoc({ id }: { id: DocId }) {
 }
 
 /** the scroll-to-the-bottom, tick-the-box agreement */
-export function AcceptRules({ onAccept, busy, title, intro, back }: { onAccept: () => void; busy?: boolean; title: string; intro: string; back?: () => void }) {
+export function AcceptRules({ onAccept, busy, title, intro, back, changes }: { onAccept: () => void; busy?: boolean; title: string; intro: string; back?: () => void; changes?: string[] }) {
   const box = useRef<HTMLDivElement>(null)
   const [read, setRead] = useState(false)
   const [agree, setAgree] = useState(false)
@@ -40,6 +40,16 @@ export function AcceptRules({ onAccept, busy, title, intro, back }: { onAccept: 
       <p className="sub small" style={{ margin: 0 }}>
         {intro}
       </p>
+      {changes && (
+        <div className="card small legalchanges">
+          <b>What's new</b>
+          <ul>
+            {changes.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="tabs">
         {ORDER.map((id) => (
           <button key={id} type="button" className="chip" onClick={() => jump(id)}>
@@ -61,7 +71,7 @@ export function AcceptRules({ onAccept, busy, title, intro, back }: { onAccept: 
       <label className={'legalcheck' + (read ? '' : ' locked')}>
         <input type="checkbox" disabled={!read} checked={agree} onChange={(e) => setAgree(e.target.checked)} />
         <span>
-          I'm {MIN_AGE} or older, and I have read and agree to the <b>Code of Conduct</b>, <b>Terms of Service</b> and <b>Privacy Policy</b>. I won't harass, bully or use racist or hateful language.
+          I'm {MIN_AGE} or older, and I have read and agree to the <b>Code of Conduct</b>, <b>Terms of Service</b> and <b>Privacy Policy</b>. I won't harass, bully or use racist or hateful language. I understand my messages are saved for 90 days so staff can keep ZeeT safe.
         </span>
       </label>
       {!read && <div className="tiny sub">⬇️ Scroll to the bottom to unlock the checkbox.</div>}
@@ -100,6 +110,7 @@ export function RulesGate({ updated }: { updated: boolean }) {
           intro={updated ? 'Please read the new version and accept it to keep using ZeeT.' : 'ZeeT is for being kind and having fun. Please read and accept our rules.'}
           onAccept={accept}
           busy={busy}
+          changes={updated ? LEGAL_CHANGES : undefined}
         />
         <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => sb.auth.signOut().then(() => location.reload())}>
           I don't agree · log out

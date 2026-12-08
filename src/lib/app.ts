@@ -2,6 +2,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb, privateChannel, roleRank, type Profile, type Room, type Group } from './supabase'
 import { createStore } from './store'
 import { loadRoles, loadConfig } from './roles'
+import { loadBadges, startHeartbeat } from './badges'
 import { db, saveMsg, uid, purgeExpired, type LocalMsg } from './db'
 import { sfx, vibrate } from './sounds'
 import { settings } from './settings'
@@ -57,6 +58,7 @@ export async function boot() {
   app.set({ userId })
   // roles + app settings are tiny and needed for badges, the admin tab and the welcome screen
   await Promise.all([loadRoles(), loadConfig()]).catch(() => {})
+  loadBadges().catch(() => {})
   const { data: me } = await sb.from('zt_profiles').select('*').eq('id', userId).maybeSingle()
   app.set({ me: me as Profile | null, ready: true })
   if (me) await afterProfile()
@@ -114,6 +116,7 @@ export function chatXp() {
 }
 
 async function afterProfile() {
+  startHeartbeat()
   await Promise.all([loadFriends(), loadRooms(), loadBlocks(), loadGroups()])
   dailyCheckin()
   await joinLobby()
@@ -190,8 +193,9 @@ export async function unblockUser(id: string) {
   await loadBlocks()
 }
 export async function report(targetId: string | null, reason: string, roomId?: string) {
-  await sb.from('zt_reports').insert({ reporter_id: app.get().userId, target_id: targetId, reason, room_id: roomId || null })
-  toast('Report sent. Thanks for keeping ZeeT safe.', '🛡️')
+  const { error } = await sb.rpc('zt_open_ticket', { p_kind: 'report', p_subject: 'Report: ' + reason.slice(0, 100), p_body: reason, p_target: targetId, p_evidence: roomId ? { room_id: roomId } : null })
+  if (error) return toast(error.message, '⚠️')
+  toast('Report sent. Thanks for keeping ZeeT safe. Follow it in Settings → Support.', '🛡️')
 }
 
 // ---------- rooms ----------
@@ -309,6 +313,11 @@ async function joinUserChannel() {
     .on('broadcast', { event: 'friend' }, () => {
       loadFriends()
       sfx('message')
+    })
+    .on('broadcast', { event: 'ticket' }, ({ payload }) => {
+      window.dispatchEvent(new CustomEvent('zeet:ticket', { detail: payload }))
+      sfx('message')
+      toast('Staff replied to your support ticket (Settings → Support)', '🛟')
     })
     .on('broadcast', { event: 'nudge' }, ({ payload }) => {
       if (app.get().blocked.includes(payload.from)) return

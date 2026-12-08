@@ -1,13 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { app } from '../lib/app'
-import { applyUpdate, snooze, updates } from '../lib/updates'
+import { applyUpdate, snooze, updates, installed } from '../lib/updates'
 import { useNow } from './kit'
 
 export default function UpdateBanner() {
   const u = updates.use()
   const inCall = app.use((s) => !!s.activeRoom)
   const now = useNow(30000)
-  const show = u.ready && now >= u.snoozedUntil
+  // browser tabs update by themselves; only the home-screen app shows the banner
+  const show = installed && u.ready && now >= u.snoozedUntil
   return (
     <AnimatePresence>
       {show && (

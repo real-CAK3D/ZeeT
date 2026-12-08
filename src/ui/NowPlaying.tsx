@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import type { Profile } from '../lib/supabase'
 import { app, updateProfile, toast } from '../lib/app'
-import { GAMES, PLATFORMS, PLATFORM_ICON, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord } from '../lib/nowplaying'
+import { GAMES, PLATFORMS, PLATFORM_ICON, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, type LanyardCheck } from '../lib/nowplaying'
 import { Sheet, Toggle } from './kit'
 
 /** small "now playing" lines under a friend */
@@ -67,6 +67,14 @@ function DiscordGuide({ music }: { music?: boolean }) {
   const me = app.use((s) => s.me)!
   const [id, setId] = useState(me.discord_id || '')
   const [busy, setBusy] = useState(false)
+  const [seen, setSeen] = useState<LanyardCheck | null>(null)
+  async function test() {
+    const clean = (id || me.discord_id || '').trim()
+    if (!/^d{15,21}$/.test(clean)) return toast('Paste your Discord user ID first', '🤔')
+    setBusy(true)
+    setSeen(await checkDiscord(clean))
+    setBusy(false)
+  }
   async function link() {
     const clean = id.trim()
     if (!clean) {
@@ -77,6 +85,7 @@ function DiscordGuide({ music }: { music?: boolean }) {
     setBusy(true)
     const c = await checkDiscord(clean)
     setBusy(false)
+    setSeen(c)
     if (!c.ok) return toast(c.why || 'Lanyard cannot see you yet', '💬')
     await updateProfile({ discord_id: clean })
     toast(c.game ? `Linked! Lanyard sees you playing ${c.game} (${c.platform})` : c.song ? `Linked! Lanyard sees you listening to ${c.song}` : 'Linked! Start a game and it shows up within a minute', '🎮')
@@ -102,10 +111,10 @@ function DiscordGuide({ music }: { music?: boolean }) {
           . Just stay in it, nothing else to do.
         </li>
         <li>
-          Turn on <b>User Settings → Advanced → Developer Mode</b>.
+          Turn on <b>Developer Mode</b>: on a computer it's <b>User Settings → Advanced</b>; on a phone, tap your picture (bottom right) → ⚙️ → <b>Advanced</b>.
         </li>
         <li>
-          Click your profile picture (bottom left) → <b>Copy User ID</b>, and paste it here:
+          Copy your ID: on a computer, right-click your name (bottom left) → <b>Copy User ID</b>. On a phone, open your profile → <b>⋯</b> → <b>Copy User ID</b>. Paste it here:
         </li>
       </ol>
       <div className="row">
@@ -114,7 +123,23 @@ function DiscordGuide({ music }: { music?: boolean }) {
           {busy ? 'Checking…' : me.discord_id ? 'Update' : 'Link'}
         </button>
       </div>
-      <p className="tiny sub">Your Discord status must not be Invisible. Xbox and PlayStation only report through Discord. They don't share it with apps directly.</p>
+      <button className="btn sm ghost" disabled={busy} onClick={test}>
+        🔍 Check what ZeeT can see
+      </button>
+      {seen && (
+        <div className="card small" style={{ borderColor: seen.ok ? 'var(--accent)' : 'var(--danger)' }}>
+          {!seen.ok ? (
+            <>❌ {seen.why}</>
+          ) : seen.game ? (
+            <>✅ Working. Right now you're playing <b>{seen.game}</b> ({seen.platform}).</>
+          ) : seen.song ? (
+            <>✅ Working. Right now you're listening to <b>{seen.song}</b>.</>
+          ) : (
+            <>✅ Lanyard can see you. Nothing playing right now: start a game or a song and check again.</>
+          )}
+        </div>
+      )}
+      <p className="tiny sub">Lanyard is a free public service, so there's nothing to install or host. Your Discord status must not be Invisible. Xbox and PlayStation only report through Discord. They don't share it with apps directly.</p>
     </Guide>
   )
 }
