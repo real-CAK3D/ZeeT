@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { app, go, updateProfile, toast, unblockUser, refreshMe } from '../lib/app'
-import { APP_URL, APP_ROLES, appRank, sb, uploadImage, type AppRole, type Profile } from '../lib/supabase'
+import { APP_URL, sb, uploadImage, type Profile } from '../lib/supabase'
+import { roles, roleByKey, isStaff } from '../lib/roles'
+import { startTour } from '../ui/Tour'
+import { setHelp } from '../ui/Help'
+import { LegalSheet } from '../ui/Legal'
+import type { DocId } from '../lib/legal'
 import { BADGES, CARD_STYLES, SOCIALS, TAG_PLATFORMS, iconUrl } from '../lib/levels'
 import { settings, defaultSettings } from '../lib/settings'
 import { PALETTES, STYLES, BACKGROUNDS, levelFor } from '../lib/theme'
@@ -11,10 +16,10 @@ import { db } from '../lib/db'
 import { VERSION, BUILD, COMMIT, updates, applyUpdate, checkForUpdate } from '../lib/updates'
 import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
 import { listDevices, getCam, levelMeter } from '../call/media'
-import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag, RoleBadge } from '../ui/kit'
+import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag, RoleBadges } from '../ui/kit'
 import { NowPlayingEditor } from '../ui/NowPlaying'
 
-type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about'
+type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'danger'
 const SECS: [Sec, string][] = [
   ['profile', '🙂 Profile'],
   ['account', '👤 Account'],
@@ -25,7 +30,8 @@ const SECS: [Sec, string][] = [
   ['data', '📶 Data & storage'],
   ['access', '♿ Accessibility'],
   ['keys', '⌨️ Shortcuts'],
-  ['about', '📲 Install & about']
+  ['about', '📲 Install & about'],
+  ['danger', '⚠️ Danger zone']
 ]
 
 function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
@@ -59,7 +65,8 @@ export default function Settings() {
       </div>
       <motion.div key={sec} className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         {sec === 'profile' && <ProfileSec />}
-        {sec === 'account' && <AccountSec />}
+        {sec === 'account' && <AccountSec onDanger={() => setSec('danger')} />}
+        {sec === 'danger' && <DangerSec />}
         {sec === 'look' && <LookSec />}
         {sec === 'av' && <AVSec />}
         {sec === 'alerts' && <AlertsSec />}
@@ -673,7 +680,7 @@ function DataSec() {
   )
 }
 
-function AccountSec() {
+function AccountSec({ onDanger }: { onDanger: () => void }) {
   const me = app.use((s) => s.me)!
   const [uname, setUname] = useState(me.handle)
   const [cur, setCur] = useState('')
@@ -682,7 +689,8 @@ function AccountSec() {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState('')
   const u = uname.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)
-  const rank = appRank(me.app_role)
+  roles.use((s) => s.list)
+  const staff = isStaff(me.roles)
 
   async function run(what: string, fn: () => Promise<void>) {
     setBusy(what)
@@ -719,8 +727,8 @@ function AccountSec() {
       setCode('')
       await refreshMe()
       confetti()
-      const r = APP_ROLES[data.role as AppRole]
-      toast(`You're now ${r.label} ${r.icon}`, '🎉')
+      const r = roleByKey(data.role)
+      toast(r ? `You're now ${r.name} ${r.icon}` : 'Code redeemed!', '🎉')
     })
   async function logout() {
     if (!me.has_login && !confirm("You haven't set a password, so you can't log back in to this account. Log out anyway?")) return
@@ -730,13 +738,8 @@ function AccountSec() {
 
   return (
     <div className="col">
-      {me.app_role && (
-        <div className="row" style={{ gap: 10 }}>
-          <RoleBadge role={me.app_role} />
-          <span className="small sub">{APP_ROLES[me.app_role].desc}</span>
-        </div>
-      )}
-      {rank >= 3 && (
+      <RoleBadges p={me} size={64} />
+      {staff && (
         <button className="btn primary" onClick={() => go('admin')}>
           🛠️ Open the admin page
         </button>
@@ -778,6 +781,94 @@ function AccountSec() {
       <button className="btn danger" style={{ marginTop: 12 }} onClick={logout}>
         Log out
       </button>
+
+      <button className="btn ghost" style={{ color: 'var(--danger)' }} onClick={onDanger}>
+        ⚠️ Danger zone: delete account and more →
+      </button>
+    </div>
+  )
+}
+
+/** everything that can't be undone, in one clearly marked place */
+function DangerSec() {
+  const me = app.use((s) => s.me)!
+  const [busy, setBusy] = useState('')
+  const [del, setDel] = useState('')
+  async function run(what: string, fn: () => Promise<void>) {
+    setBusy(what)
+    try {
+      await fn()
+    } catch (e: any) {
+      toast(e.message || 'Something went wrong', '⚠️')
+    }
+    setBusy('')
+  }
+  const logoutEverywhere = () =>
+    run('all', async () => {
+      if (!confirm(me.has_login ? 'Log out on every phone, tablet and computer? You can log back in with your username and password.' : "You haven't set a password, so you won't be able to log back in to this account. Log out everywhere anyway?")) return
+      await sb.auth.signOut({ scope: 'global' })
+      location.reload()
+    })
+  const clearMessages = () =>
+    run('msgs', async () => {
+      if (!confirm('Delete all chat messages saved on this device? Your friends keep their copies.')) return
+      await db.msgs.clear()
+      window.dispatchEvent(new CustomEvent('zeet:msgs'))
+      toast('Messages on this device cleared', '🧹')
+    })
+  const resetSettings = () =>
+    run('reset', async () => {
+      if (!confirm('Put look & feel, sounds, alerts and other settings on this device back to how they started?')) return
+      settings.set(defaultSettings)
+      toast('Settings reset', '↩️')
+    })
+  const deleteAccount = () =>
+    run('del', async () => {
+      // remove my uploaded pictures first (storage files don't cascade)
+      const { data: files } = await sb.storage.from('zeet-media').list(me.id, { limit: 1000 })
+      if (files?.length) await sb.storage.from('zeet-media').remove(files.map((f) => `${me.id}/${f.name}`))
+      const { error } = await sb.rpc('zt_delete_account', { p_confirm: del })
+      if (error) throw error
+      await sb.auth.signOut().catch(() => {})
+      localStorage.clear()
+      indexedDB.databases?.().then((dbs) => dbs.forEach((d) => d.name && indexedDB.deleteDatabase(d.name)))
+      location.href = '/'
+    })
+  const item = (title: string, desc: string, btn: string, what: string, fn: () => void) => (
+    <div className="dangerrow">
+      <div className="grow">
+        <b>{title}</b>
+        <div className="tiny sub">{desc}</div>
+      </div>
+      <button className="btn danger sm" disabled={!!busy} onClick={fn}>
+        {busy === what ? '…' : btn}
+      </button>
+    </div>
+  )
+  return (
+    <div className="col dangerzone">
+      <div className="row" style={{ gap: 10 }}>
+        <span style={{ fontSize: 28 }}>⚠️</span>
+        <div>
+          <h3 style={{ margin: 0, color: 'var(--danger)' }}>Danger zone</h3>
+          <div className="tiny sub">These can't be undone. Take a breath before tapping.</div>
+        </div>
+      </div>
+      {item('Log out everywhere', 'Signs you out on every device, including this one.', 'Log out all', 'all', logoutEverywhere)}
+      {item('Clear messages on this device', 'Deletes the chat history saved here. Friends keep theirs.', 'Clear', 'msgs', clearMessages)}
+      {item('Reset settings', 'Puts look & feel, sounds and alerts on this device back to the start.', 'Reset', 'reset', resetSettings)}
+      <div className="dangerrow col" style={{ alignItems: 'stretch' }}>
+        <div>
+          <b>Delete my account</b>
+          <div className="tiny sub">
+            Permanently deletes your profile, friends, points, flair, badges, posts and everything else linked to your account from ZeeT's servers. Messages already on your friends' devices stay with them.
+          </div>
+        </div>
+        <input className="in" placeholder={`Type ${me.handle} to confirm`} value={del} onChange={(e) => setDel(e.target.value)} autoCapitalize="none" />
+        <button className="btn danger" disabled={!!busy || del.trim().toLowerCase() !== me.handle} onClick={deleteAccount}>
+          {busy === 'del' ? 'Deleting…' : 'Delete my account forever'}
+        </button>
+      </div>
     </div>
   )
 }
@@ -837,6 +928,7 @@ function AboutSec() {
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
   const standalone = matchMedia('(display-mode: standalone)').matches
   const [qr, setQr] = useState(false)
+  const [doc, setDoc] = useState<DocId | null>(null)
   return (
     <div className="col">
       <div className="row">
@@ -848,6 +940,20 @@ function AboutSec() {
         </div>
       </div>
       <UpdateRow />
+      <div className="row wrap">
+        <button className="btn" onClick={startTour}>
+          🧭 Take the tour again
+        </button>
+        <button className="btn" onClick={() => setHelp(true)}>
+          ❓ Help mode
+        </button>
+      </div>
+      <div className="row wrap">
+        <button className="btn sm ghost" onClick={() => setDoc('conduct')}>📜 Code of Conduct</button>
+        <button className="btn sm ghost" onClick={() => setDoc('terms')}>📄 Terms of Service</button>
+        <button className="btn sm ghost" onClick={() => setDoc('privacy')}>🔐 Privacy Policy</button>
+      </div>
+      <LegalSheet id={doc} onClose={() => setDoc(null)} />
       {standalone ? (
         <div className="small">✅ You're using the installed app.</div>
       ) : s.installPrompt ? (

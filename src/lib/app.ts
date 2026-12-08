@@ -1,6 +1,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb, privateChannel, roleRank, type Profile, type Room, type Group } from './supabase'
 import { createStore } from './store'
+import { loadRoles, loadConfig } from './roles'
 import { db, saveMsg, uid, purgeExpired, type LocalMsg } from './db'
 import { sfx, vibrate } from './sounds'
 import { settings } from './settings'
@@ -54,15 +55,24 @@ export async function boot() {
   }
   const userId = data.session!.user.id
   app.set({ userId })
+  // roles + app settings are tiny and needed for badges, the admin tab and the welcome screen
+  await Promise.all([loadRoles(), loadConfig()]).catch(() => {})
   const { data: me } = await sb.from('zt_profiles').select('*').eq('id', userId).maybeSingle()
   app.set({ me: me as Profile | null, ready: true })
   if (me) await afterProfile()
 }
 
-export async function createProfile(p: { handle: string; display_name: string; avatar: string; color: string; birthday?: string | null }) {
+export async function createProfile(p: { handle: string; display_name: string; avatar: string; color: string; birthday?: string | null }, acceptedTerms?: string) {
   const { data, error } = await sb.from('zt_profiles').insert({ id: app.get().userId, ...p }).select().single()
   if (error) throw error
-  app.set({ me: data as Profile })
+  const me = data as Profile
+  // they ticked the box during sign-up: record it before showing the app
+  if (acceptedTerms) {
+    const r = await sb.rpc('zt_accept_terms', { p_version: acceptedTerms })
+    if (!r.error) me.terms_version = acceptedTerms
+  }
+  localStorage.setItem('zeet:tour-pending', '1') // the Tour component picks this up
+  app.set({ me })
   await afterProfile()
 }
 

@@ -6,6 +6,7 @@ import { levelFor, xpForLevel, MODE_THEMES } from '../lib/theme'
 import { streakMult } from '../lib/levels'
 import { fmtPts } from '../lib/shop'
 import { settings } from '../lib/settings'
+import { config } from '../lib/roles'
 import { Avatar, Sheet, Scanner, useNow, Name, TitleTag, busyClick } from '../ui/kit'
 import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
@@ -28,6 +29,8 @@ export async function myStreak(userId: string) {
 export default function Home() {
   const s = app.use()
   const me = s.me!
+  const shopOn = config.use((c) => c.features.shop)
+  const npOn = config.use((c) => c.features.nowplaying)
   const now = useNow(30000)
   const [streak, setStreak] = useState(0)
   const [events, setEvents] = useState<Ev[]>([])
@@ -79,12 +82,12 @@ export default function Home() {
           <img src="/icon-192.png" alt="" />
           <span className="gradtext glow">ZeeT</span>
         </div>
-        <button className="iconbtn" onClick={() => go('settings')} aria-label="Settings">
+        <button className="iconbtn" onClick={() => go('settings')} aria-label="Settings" data-help="nav-settings">
           ⚙️
         </button>
       </div>
 
-      <motion.div className="hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+      <motion.div className="hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} data-help="hero">
         <div className="row" style={{ position: 'relative', zIndex: 1 }}>
           <Avatar emoji={me.avatar} color={me.color} size={58} url={me.avatar_url} flair={me.flair} uid={me.id} />
           <div className="grow">
@@ -107,25 +110,29 @@ export default function Home() {
             </div>
           </div>
         </div>
-        <button className="btn sm" style={{ marginTop: 12, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => setNp(true)}>
-          {me.game ? `🎮 ${me.game.title}` : me.listening ? `🎵 ${me.listening.track}` : '🎧 Set what you’re playing'}
-        </button>
-        <button className="btn sm" style={{ marginTop: 12, marginLeft: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => go('progress')}>
+        {npOn && (
+          <button className="btn sm" style={{ marginTop: 12, marginRight: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => setNp(true)} data-help="np">
+            {me.game ? `🎮 ${me.game.title}` : me.listening ? `🎵 ${me.listening.track}` : '🎧 Set what you’re playing'}
+          </button>
+        )}
+        <button className="btn sm" style={{ marginTop: 12, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => go('progress')} data-help="nav-progress">
           🏆 Quests & rewards
         </button>
-        <button className="btn sm" style={{ marginTop: 12, marginLeft: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => go('shop')}>
-          🛍️ Flair shop
-        </button>
+        {shopOn && (
+          <button className="btn sm" style={{ marginTop: 12, marginLeft: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => go('shop')} data-help="nav-shop">
+            🛍️ Flair shop
+          </button>
+        )}
       </motion.div>
 
       <div className="grid3" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         {[
-          { icon: '✨', label: 'New room', run: () => setCreate(true) },
-          { icon: '🔢', label: 'Join code', run: () => setJoin(true) },
-          { icon: '📷', label: 'Scan QR', run: () => setScan(true) },
-          { icon: '🤝', label: 'Add friend', run: () => go('friends') }
+          { icon: '✨', label: 'New room', run: () => setCreate(true), help: 'new-room' },
+          { icon: '🔢', label: 'Join code', run: () => setJoin(true), help: 'join-code' },
+          { icon: '📷', label: 'Scan QR', run: () => setScan(true), help: 'scan-qr' },
+          { icon: '🤝', label: 'Add friend', run: () => go('friends'), help: 'add-friend' }
         ].map((a, i) => (
-          <motion.button key={a.label} className="card tap center" style={{ padding: '14px 6px' }} onClick={a.run} initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.05 * i }} whileTap={{ scale: 0.94 }}>
+          <motion.button key={a.label} className="card tap center" style={{ padding: '14px 6px' }} onClick={a.run} data-help={a.help} initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.05 * i }} whileTap={{ scale: 0.94 }}>
             <div style={{ fontSize: 28 }}>{a.icon}</div>
             <div className="small" style={{ fontWeight: 700 }}>
               {a.label}
@@ -154,7 +161,7 @@ export default function Home() {
         </section>
       )}
 
-      <section>
+      <section data-help="around">
         <div className="row between">
           <h2>👀 Who's around</h2>
           <span className="sub small">

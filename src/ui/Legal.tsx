@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react'
+import { motion } from 'motion/react'
+import { sb } from '../lib/supabase'
+import { refreshMe, toast } from '../lib/app'
+import { DOCS, DOC_TITLES, LEGAL_UPDATED, LEGAL_VERSION, MIN_AGE, type DocId } from '../lib/legal'
+import { Sheet } from './kit'
+
+const ORDER: DocId[] = ['conduct', 'terms', 'privacy']
+
+/** one document, with its title */
+export function LegalDoc({ id }: { id: DocId }) {
+  const Doc = DOCS[id]
+  return (
+    <section className="legal" id={'legal-' + id}>
+      <h2 style={{ marginTop: 0 }}>{DOC_TITLES[id]}</h2>
+      <div className="tiny sub">Last updated {LEGAL_UPDATED}</div>
+      <Doc />
+    </section>
+  )
+}
+
+/** the scroll-to-the-bottom, tick-the-box agreement */
+export function AcceptRules({ onAccept, busy, title, intro, back }: { onAccept: () => void; busy?: boolean; title: string; intro: string; back?: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [read, setRead] = useState(false)
+  const [agree, setAgree] = useState(false)
+  const [pct, setPct] = useState(0)
+  function onScroll() {
+    const el = box.current
+    if (!el) return
+    const p = Math.min(1, (el.scrollTop + el.clientHeight) / el.scrollHeight)
+    setPct(p)
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 12) setRead(true)
+  }
+  useEffect(onScroll, [])
+  const jump = (id: DocId) => box.current?.querySelector('#legal-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <h2 style={{ margin: 0 }}>{title}</h2>
+      <p className="sub small" style={{ margin: 0 }}>
+        {intro}
+      </p>
+      <div className="tabs">
+        {ORDER.map((id) => (
+          <button key={id} type="button" className="chip" onClick={() => jump(id)}>
+            {DOC_TITLES[id]}
+          </button>
+        ))}
+      </div>
+      <div ref={box} className="legalbox" onScroll={onScroll} tabIndex={0} aria-label="Code of Conduct, Terms of Service and Privacy Policy">
+        {ORDER.map((id) => (
+          <LegalDoc key={id} id={id} />
+        ))}
+        <div className="center small sub" style={{ padding: '16px 0 4px' }}>
+          ✅ That's everything. Thanks for reading!
+        </div>
+      </div>
+      <div className="legalprogress" aria-hidden>
+        <i style={{ width: pct * 100 + '%' }} />
+      </div>
+      <label className={'legalcheck' + (read ? '' : ' locked')}>
+        <input type="checkbox" disabled={!read} checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+        <span>
+          I'm {MIN_AGE} or older, and I have read and agree to the <b>Code of Conduct</b>, <b>Terms of Service</b> and <b>Privacy Policy</b>. I won't harass, bully or use racist or hateful language.
+        </span>
+      </label>
+      {!read && <div className="tiny sub">⬇️ Scroll to the bottom to unlock the checkbox.</div>}
+      <div className="row">
+        {back && (
+          <button type="button" className="btn" onClick={back}>
+            Back
+          </button>
+        )}
+        <button type="button" className="btn primary grow" disabled={!agree || !read || busy} onClick={onAccept}>
+          {busy ? 'Saving…' : 'I agree'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** full-screen gate for people who haven't accepted the current version */
+export function RulesGate({ updated }: { updated: boolean }) {
+  const [busy, setBusy] = useState(false)
+  async function accept() {
+    setBusy(true)
+    const { error } = await sb.rpc('zt_accept_terms', { p_version: LEGAL_VERSION })
+    if (error) {
+      setBusy(false)
+      return toast(error.message, '⚠️')
+    }
+    await refreshMe()
+    toast('Thanks! Have fun 💜', '✅')
+  }
+  return (
+    <div className="rulesgate">
+      <motion.div className="card" style={{ width: 'min(560px, 100%)', padding: 22 }} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+        <AcceptRules
+          title={updated ? '📜 We updated our rules' : '📜 Before you hang out'}
+          intro={updated ? 'Please read the new version and accept it to keep using ZeeT.' : 'ZeeT is for being kind and having fun. Please read and accept our rules.'}
+          onAccept={accept}
+          busy={busy}
+        />
+        <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => sb.auth.signOut().then(() => location.reload())}>
+          I don't agree · log out
+        </button>
+      </motion.div>
+    </div>
+  )
+}
+
+/** a sheet to read one document from Settings */
+export function LegalSheet({ id, onClose }: { id: DocId | null; onClose: () => void }) {
+  return (
+    <Sheet open={!!id} onClose={onClose} title={id ? DOC_TITLES[id] : ''}>
+      {id && (
+        <div className="legal">
+          <div className="tiny sub">Last updated {LEGAL_UPDATED}</div>
+          {(() => {
+            const D = DOCS[id]
+            return <D />
+          })()}
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+/** the public pages: /terms, /privacy, /conduct */
+export function LegalPage({ id }: { id: DocId }) {
+  return (
+    <div className="main" style={{ position: 'relative', zIndex: 1 }}>
+      <div className="card" style={{ maxWidth: 760, margin: '24px auto', padding: 26 }}>
+        <div className="row" style={{ marginBottom: 12 }}>
+          <img src="/icon-192.png" alt="" style={{ width: 40, borderRadius: 10 }} />
+          <b className="gradtext" style={{ fontSize: '1.4em' }}>
+            ZeeT
+          </b>
+          <span className="grow" />
+          {ORDER.filter((d) => d !== id).map((d) => (
+            <a key={d} className="chip" href={'/' + d}>
+              {DOC_TITLES[d]}
+            </a>
+          ))}
+        </div>
+        <LegalDoc id={id} />
+        <a className="btn primary" href="/" style={{ marginTop: 20 }}>
+          Open ZeeT
+        </a>
+      </div>
+    </div>
+  )
+}

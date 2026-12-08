@@ -6,7 +6,7 @@ import { app } from '../lib/app'
 import { settings } from '../lib/settings'
 import { currentBackground } from '../lib/theme'
 import { frameProps, item, nameProps, type Flair } from '../lib/shop'
-import { APP_ROLES, type AppRole } from '../lib/supabase'
+import { roles, roleByKey, badgesOf, config, type RoleDef } from '../lib/roles'
 
 /** open someone's profile card from anywhere */
 export const openProfile = (uid: string) => window.dispatchEvent(new CustomEvent('zeet:profile', { detail: uid }))
@@ -43,10 +43,11 @@ export function Avatar({ emoji, color, size = 44, online, live, url, uid, flair 
 }
 
 /** a display name wearing its owner's name color / name FX */
-export function Name({ p, className, style }: { p: { display_name: string; flair?: Flair | null; app_role?: AppRole | null }; className?: string; style?: React.CSSProperties }) {
+export function Name({ p, className, style }: { p: { display_name: string; flair?: Flair | null; app_role?: string | null; roles?: string[] }; className?: string; style?: React.CSSProperties }) {
   const n = nameProps(p.flair)
   const wave = p.flair?.name_fx === 'nf_wave'
-  const role = p.app_role && APP_ROLES[p.app_role]
+  roles.use((s) => s.list)
+  const role = badgesOf(p.roles?.length ? p.roles : p.app_role ? [p.app_role] : [])[0]
   return (
     <>
     <span className={n.cls + (className ? ' ' + className : '')} style={{ ...n.style, ...style }} data-text={p.display_name}>
@@ -57,22 +58,57 @@ export function Name({ p, className, style }: { p: { display_name: string; flair
         : p.display_name}
     </span>
     {role && (
-      <span className="rolemark" title={role.label} aria-label={role.label}>
-        {role.icon}
+      <span className="rolemark" title={role.name} aria-label={role.name} style={{ ['--rc' as string]: role.color }}>
+        {role.image_url ? <img src={role.image_url} alt="" /> : role.icon}
       </span>
     )}
     </>
   )
 }
 
-/** big role badge for profile cards */
-export function RoleBadge({ role }: { role?: AppRole | null }) {
-  if (!role || !APP_ROLES[role]) return null
-  const r = APP_ROLES[role]
+/** a role as a coloured pill (icon + name) */
+export function RoleBadge({ role }: { role?: string | null }) {
+  roles.use((s) => s.list)
+  const r = roleByKey(role)
+  if (!r) return null
   return (
-    <span className={'rolebadge role-' + role} style={{ ['--rc' as string]: r.color }} title={r.desc}>
-      {r.icon} {r.label}
+    <span className={'rolebadge fx-' + r.effect} style={{ ['--rc' as string]: r.color }} title={r.description}>
+      {r.icon} {r.name}
     </span>
+  )
+}
+
+/** a role's badge art (falls back to the pill when it has no picture) */
+export function RoleArt({ role, size = 64, newcomer }: { role?: RoleDef; size?: number; newcomer?: boolean }) {
+  if (newcomer)
+    return (
+      <span className="roleart fx-none" style={{ width: size, height: size }} title="Newcomer: joined ZeeT recently">
+        <img src="/badges/newcomer.png" alt="Newcomer" />
+      </span>
+    )
+  if (!role) return null
+  if (!role.image_url) return <RoleBadge role={role.key} />
+  return (
+    <span className={'roleart fx-' + role.effect} style={{ width: size, height: size, ['--rc' as string]: role.color }} title={`${role.name}${role.description ? ': ' + role.description : ''}`}>
+      <img src={role.image_url} alt={role.name} loading="lazy" />
+    </span>
+  )
+}
+
+/** every badge someone has, highest role first (plus Newcomer for new people) */
+export function RoleBadges({ p, size = 64 }: { p: { roles?: string[]; app_role?: string | null; created_at?: string }; size?: number }) {
+  roles.use((s) => s.list)
+  const cfg = config.use()
+  const list = badgesOf(p.roles?.length ? p.roles : p.app_role ? [p.app_role] : [])
+  const isNew = cfg.features.newcomer_badge && !!p.created_at && Date.now() - new Date(p.created_at).getTime() < cfg.newcomer_days * 864e5
+  if (!list.length && !isNew) return null
+  return (
+    <div className="rolebadges">
+      {list.map((r) => (
+        <RoleArt key={r.key} role={r} size={size} />
+      ))}
+      {isNew && <RoleArt newcomer size={size} />}
+    </div>
   )
 }
 

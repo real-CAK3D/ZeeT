@@ -1,0 +1,69 @@
+// What the ❓ help mode says about each part of the app.
+// Keys are data-help ids, or the aria-label / title of a button (so call controls need no extra markup).
+export type HelpEntry = { title: string; text: string }
+
+export const HELP: Record<string, HelpEntry> = {
+  // navigation
+  'nav-home': { title: 'Home', text: 'Your starting place: your level and streak, who is online, live rooms and what is coming up.' },
+  'nav-rooms': { title: 'Rooms', text: 'Your hangout rooms and groups. A room is a place to video or voice chat. Make one for studying, working out, gaming or chilling.' },
+  'nav-chats': { title: 'Chats', text: 'Private messages with your friends. Messages are saved on your device.' },
+  'nav-board': { title: 'Board', text: 'A shared wall for posts, polls and plans that everyone in your groups can see.' },
+  'nav-friends': { title: 'Friends', text: 'Add friends with their code or QR, see requests, and share your own code.' },
+  'nav-progress': { title: 'Progress & quests', text: 'Your level, badges, streak and the quests that earn you XP and points.' },
+  'nav-shop': { title: 'Flair shop', text: 'Spend points on name colours, avatar frames, effects and titles so your profile stands out.' },
+  'nav-admin': { title: 'Admin', text: 'For staff: app stats, roles, reports and app settings. Only people with a staff role see this.' },
+  'nav-settings': { title: 'Settings', text: 'Your profile, account and password, look and feel, camera and mic, alerts and privacy.' },
+
+  // home
+  hero: { title: 'Your card', text: 'Your level, daily streak and points. Hang out in rooms to earn XP. Workouts earn 2× and studying 1.5×. Come back every day to keep your streak 🔥.' },
+  np: { title: 'Now playing', text: 'Show friends what game you are playing or what music you are listening to. You can link Spotify, Steam or Discord so it updates by itself.' },
+  'new-room': { title: 'New room', text: 'Make a new hangout room. Pick a mode (study, workout, gaming or chill), then share the code or QR with friends.' },
+  'join-code': { title: 'Join with a code', text: 'Type the 6-letter room code a friend gave you to jump into their room.' },
+  'scan-qr': { title: 'Scan a QR', text: 'Point your camera at a ZeeT QR code to join a room, add a friend or join a group.' },
+  'add-friend': { title: 'Add a friend', text: 'Opens the Friends page where you can type a friend code or show your own.' },
+  around: { title: "Who's around", text: 'Friends who are online right now, and which room they are in. Tap 👉 to nudge someone, or Join to drop into their room.' },
+
+  // help itself
+  help: { title: 'Help mode', text: 'Turn this on and tap anything to learn what it does. Tap ❓ again (or press Esc) to go back to normal.' },
+
+  // call controls (matched by their aria-label / title)
+  'Toggle mic': { title: 'Microphone', text: 'Mute or unmute yourself. Shortcut: M. You can also hold Space to talk while muted.' },
+  'Toggle camera': { title: 'Camera', text: 'Turn your camera on or off. Shortcut: V.' },
+  'Share screen': { title: 'Share screen', text: 'Show your screen, a window or a tab to everyone in the room. Shortcut: S.' },
+  'Raise hand': { title: 'Raise hand', text: 'Let everyone know you want to talk. Shortcut: H.' },
+  React: { title: 'Reactions', text: 'Send a quick emoji that floats up on everyone’s screen. Shortcuts: 1–6.' },
+  Chat: { title: 'Room chat', text: 'Text chat for everyone in this room. Send photos and links too. Shortcut: C.' },
+  Activities: { title: 'Activities', text: 'Things to do together: timers, watch videos together, games, workouts and study sessions.' },
+  People: { title: 'People', text: 'Everyone in the room. Room mods can mute or remove people from here.' },
+  More: { title: 'More options', text: 'Recording, backgrounds, layouts, captions, room settings and more.' },
+  Leave: { title: 'Leave', text: 'Leave the room. Shortcut: L. The room stays open for everyone else.' },
+  'Hold to talk': { title: 'Push to talk', text: 'Hold this button (or Space) to talk while you are muted.' },
+  'Switch layout': { title: 'Layout', text: 'Switch between seeing everyone in a grid and a big view of whoever is talking.' },
+  'Panic: hide everything (Esc Esc)': { title: 'Panic button', text: 'Instantly hides your camera, mutes you and covers the screen. Press Esc twice to do it fast.' },
+  'Full screen': { title: 'Full screen', text: 'Make this video fill your screen.' },
+  'Mute them': { title: 'Mute them', text: 'Room mods can mute someone who is being too loud.' },
+  Nudge: { title: 'Nudge', text: 'Send a friend a little buzz to get their attention.' },
+  Settings: { title: 'Settings', text: 'Your profile, account and password, look and feel, camera and mic, alerts and privacy.' },
+  Back: { title: 'Back', text: 'Go back to the previous screen.' },
+  'View profile': { title: 'Profile', text: 'Tap a picture to see that person’s profile card: their badges, level, now playing and more.' }
+}
+
+/** best help for an element: its data-help id, else its label */
+export function helpFor(el: Element): HelpEntry | null {
+  const host = el.closest('[data-help]')
+  if (host) {
+    const e = HELP[host.getAttribute('data-help')!]
+    if (e) return e
+  }
+  const ctl = el.closest('button, a, input, select, textarea, label, [role="button"], [role="switch"]')
+  if (!ctl) return null
+  const label = ctl.getAttribute('aria-label') || ctl.getAttribute('title') || ''
+  if (label && HELP[label]) return HELP[label]
+  const text = (label || (ctl as HTMLElement).innerText || (ctl as HTMLInputElement).placeholder || '').replace(/\s+/g, ' ').trim()
+  if (!text) return null
+  const kind = ctl.matches('input, textarea') ? 'box' : ctl.matches('select') ? 'menu' : ctl.matches('[role="switch"]') ? 'switch' : ctl.matches('a') ? 'link' : 'button'
+  const short = text.length > 60 ? text.slice(0, 57) + '…' : text
+  const what =
+    kind === 'box' ? `Type here: “${short}”.` : kind === 'menu' ? `Pick an option: “${short}”.` : kind === 'switch' ? `Turns “${short}” on or off.` : kind === 'link' ? `Opens “${short}”.` : `Tapping this does “${short}”.`
+  return { title: short, text: what }
+}

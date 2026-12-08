@@ -17,6 +17,7 @@ const ids = []
 
 async function user(name, viewport) {
   const ctx = await browser.newContext({ viewport, permissions: ['camera', 'microphone', 'clipboard-read', 'clipboard-write'] })
+  await ctx.addInitScript(() => localStorage.setItem('zeet:tour-done', '1'))
   const page = await ctx.newPage()
   page.on('pageerror', (e) => console.log(`[${name} pageerror]`, e.message))
   page.on('console', (m) => m.type() === 'error' && console.log(`[${name} console]`, m.text().slice(0, 200)))
@@ -28,6 +29,9 @@ async function onboard(page, name, shotPrefix) {
   await page.waitForTimeout(900)
   await page.screenshot({ path: `${OUT}/${shotPrefix}-0-splash.png` })
   await page.getByRole('button', { name: "Let's go" }).click({ timeout: 15000 })
+  await page.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await page.locator('.legalcheck input').check()
+  await page.getByRole('button', { name: 'I agree' }).click()
   await page.getByPlaceholder('Your name').fill(name)
   await page.locator('input.in').nth(1).fill('t_' + name.toLowerCase().replace(/\W/g, '') + Math.floor(Math.random() * 1e5))
   await page.getByRole('button', { name: 'Next' }).click()

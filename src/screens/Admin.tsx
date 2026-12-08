@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { app, go, toast } from '../lib/app'
-import { APP_ROLES, appRank, sb, type AppRole, type Profile } from '../lib/supabase'
-import { Avatar, Name, RoleBadge, openProfile, timeAgo } from '../ui/kit'
+import { app, go, toast, refreshMe } from '../lib/app'
+import { sb, type Profile } from '../lib/supabase'
+import { roles, can, loadRoles, topPosition, PERMS, EFFECTS, config, saveConfig, permsOf, type RoleDef, type AppConfig } from '../lib/roles'
+import { Avatar, Name, RoleBadge, RoleArt, RoleBadges, Toggle, openProfile, timeAgo } from '../ui/kit'
 
-type Sec = 'overview' | 'users' | 'reports' | 'services'
+const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`)
+
+type Sec = 'overview' | 'users' | 'roles' | 'reports' | 'app' | 'services'
 
 // Supabase / Vercel free-tier limits, for the usage bars
 const DB_LIMIT = 500 * 1024 * 1024
@@ -15,15 +18,18 @@ const fmtN = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? 
 
 export default function Admin() {
   const me = app.use((s) => s.me)!
-  const rank = appRank(me.app_role)
-  const secs: [Sec, string, number][] = [
-    ['overview', '📊 Stats', 4],
-    ['users', '👥 Users & badges', 3],
-    ['reports', '🚩 Reports', 3],
-    ['services', '🔑 Services & keys', 5]
+  roles.use((s) => s.list)
+  const secs: [Sec, string, string][] = [
+    ['overview', '📊 Stats', 'view_stats'],
+    ['users', '👥 Users', 'view_users'],
+    ['roles', '🎖️ Roles', 'manage_roles'],
+    ['reports', '🚩 Reports', 'view_reports'],
+    ['app', '🎛️ App settings', 'manage_app'],
+    ['services', '🔑 Services & keys', 'manage_services']
   ]
-  const mine = secs.filter((s) => rank >= s[2])
-  const [sec, setSec] = useState<Sec>(mine[0][0])
+  const mine = secs.filter((s) => can(me.roles, s[2]))
+  const [sec, setSec] = useState<Sec>(mine[0]?.[0] || 'users')
+  if (!mine.length) return <div className="card">You don't have any staff permissions.</div>
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="row">
@@ -31,7 +37,7 @@ export default function Admin() {
           ←
         </button>
         <h1 style={{ margin: 0 }}>Admin</h1>
-        <RoleBadge role={me.app_role} />
+        <RoleBadge role={me.roles[0] || me.app_role} />
       </div>
       <div className="tabs">
         {mine.map(([id, l]) => (
@@ -42,8 +48,10 @@ export default function Admin() {
       </div>
       <motion.div key={sec} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="col" style={{ gap: 12 }}>
         {sec === 'overview' && <Overview />}
-        {sec === 'users' && <Users myRank={rank} />}
+        {sec === 'users' && <Users />}
+        {sec === 'roles' && <Roles />}
         {sec === 'reports' && <Reports />}
+        {sec === 'app' && <AppSettings />}
         {sec === 'services' && <Services />}
       </motion.div>
     </div>
@@ -160,15 +168,20 @@ function Usage({ label, used, limit, note }: { label: string; used: number; limi
 }
 
 // ---------------- users ----------------
-function Users({ myRank }: { myRank: number }) {
+function Users() {
+  const me = app.use((s) => s.me)!
+  const list = roles.use((s) => s.list)
   const [q, setQ] = useState('')
   const [rows, setRows] = useState<Profile[]>([])
   const [staffOnly, setStaffOnly] = useState(true)
+  const [open, setOpen] = useState<string | null>(null)
+  const manage = can(me.roles, 'manage_roles')
+  const mine = topPosition(me.roles)
   async function load() {
     let req = sb.from('zt_profiles').select('*').order('last_seen', { ascending: false }).limit(50)
     const t = q.trim().replace(/[%,()]/g, '')
     if (t) req = req.or(`handle.ilike.%${t}%,display_name.ilike.%${t}%`)
-    else if (staffOnly) req = req.not('app_role', 'is', null)
+    else if (staffOnly) req = req.neq('roles', '{}')
     const { data } = await req
     setRows((data as Profile[]) || [])
   }
@@ -176,60 +189,345 @@ function Users({ myRank }: { myRank: number }) {
     const t = setTimeout(load, 250)
     return () => clearTimeout(t)
   }, [q, staffOnly])
-  async function setRole(p: Profile, role: string) {
-    const { error } = await sb.rpc('zt_set_app_role', { p_user: p.id, p_role: role || null })
+  async function toggle(p: Profile, r: RoleDef, on: boolean) {
+    const { error } = await sb.rpc('zt_give_role', { p_user: p.id, p_role: r.key, p_on: on })
     if (error) return toast(error.message, '⚠️')
-    toast(role ? `${p.display_name} is now ${APP_ROLES[role as AppRole].label}` : `Removed ${p.display_name}'s badge`, '✅')
+    toast(on ? `${p.display_name} is now ${r.name} ${r.icon}` : `Took ${r.name} from ${p.display_name}`, '✅')
+    if (p.id === me.id) refreshMe()
     load()
   }
-  const giveable = (Object.keys(APP_ROLES) as AppRole[]).filter((r) => r !== 'creator' && APP_ROLES[r].rank < myRank)
   return (
     <div className="card col">
       <div className="row">
         <input className="in grow" placeholder="Search by name or @username" value={q} onChange={(e) => setQ(e.target.value)} />
         {!q && (
           <button className={'chip' + (staffOnly ? ' on' : '')} onClick={() => setStaffOnly(!staffOnly)}>
-            Badged only
+            With roles only
           </button>
         )}
       </div>
       <div className="tiny sub">
-        Badges: {(Object.keys(APP_ROLES) as AppRole[]).map((r) => `${APP_ROLES[r].icon} ${APP_ROLES[r].label}`).join(' · ')}.{' '}
-        {myRank >= 4 ? 'You can give badges below your own level.' : 'Admins and creators can give badges.'}
+        {manage ? 'Tap “Roles” on someone to give or take roles. Like Discord, you can only hand out roles below your highest one, and only change people below you.' : 'You can look people up. Giving roles needs the Manage roles permission.'}
       </div>
       {rows.length === 0 && <div className="sub small">Nobody here yet.</div>}
       {rows.map((p) => {
-        const theirs = appRank(p.app_role)
-        const canEdit = myRank >= 4 && theirs < myRank
+        const editable = manage && (p.id === me.id || topPosition(p.roles) < mine)
         return (
-          <div key={p.id} className="setrow">
-            <button className="row grow" style={{ textAlign: 'left', gap: 10 }} onClick={() => openProfile(p.id)}>
-              <Avatar emoji={p.avatar} color={p.color} url={p.avatar_url} size={38} />
-              <div>
-                <b>
-                  <Name p={p} />
-                </b>
-                <div className="tiny sub">
-                  @{p.handle} · seen {timeAgo(p.last_seen)}
-                  {p.has_login ? ' · 🔑' : ''}
+          <div key={p.id} className="col" style={{ gap: 6, borderBottom: '1px solid var(--soft)', paddingBottom: 8 }}>
+            <div className="row">
+              <button className="row grow" style={{ textAlign: 'left', gap: 10 }} onClick={() => openProfile(p.id)}>
+                <Avatar emoji={p.avatar} color={p.color} url={p.avatar_url} size={38} />
+                <div>
+                  <b>
+                    <Name p={p} />
+                  </b>
+                  <div className="tiny sub">
+                    @{p.handle} · seen {timeAgo(p.last_seen)}
+                    {p.has_login ? ' · 🔑' : ''}
+                  </div>
                 </div>
+              </button>
+              <RoleBadges p={{ roles: p.roles }} size={30} />
+              {editable && (
+                <button className="btn sm" onClick={() => setOpen(open === p.id ? null : p.id)}>
+                  {open === p.id ? 'Done' : 'Roles'}
+                </button>
+              )}
+            </div>
+            {open === p.id && (
+              <div className="row wrap" style={{ gap: 6 }}>
+                {list
+                  .filter((r) => r.position < mine)
+                  .map((r) => {
+                    const has = p.roles.includes(r.key)
+                    return (
+                      <button key={r.key} className={'chip rolechip' + (has ? ' on' : '')} style={{ ['--rc' as string]: r.color }} onClick={() => toggle(p, r, !has)}>
+                        {has ? '✓ ' : '+ '}
+                        {r.icon} {r.name}
+                      </button>
+                    )
+                  })}
               </div>
-            </button>
-            {canEdit ? (
-              <select className="in" style={{ width: 'auto' }} value={p.app_role || ''} onChange={(e) => setRole(p, e.target.value)}>
-                <option value="">No badge</option>
-                {giveable.map((r) => (
-                  <option key={r} value={r}>
-                    {APP_ROLES[r].icon} {APP_ROLES[r].label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              p.app_role && <RoleBadge role={p.app_role} />
             )}
           </div>
         )
       })}
+    </div>
+  )
+}
+
+// ---------------- roles (Discord-style hierarchy) ----------------
+const blankRole = (pos: number): RoleDef => ({ id: '', key: '', name: '', icon: '⭐', image_url: null, color: '#a78bfa', position: pos, perms: [], show_badge: true, effect: 'glow', description: '', system: false })
+
+function Roles() {
+  const me = app.use((s) => s.me)!
+  const list = roles.use((s) => s.list)
+  const [edit, setEdit] = useState<RoleDef | null>(null)
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const mine = topPosition(me.roles)
+  const allp = permsOf(me.roles).has('all')
+  useEffect(() => {
+    sb.from('zt_role_members')
+      .select('role_id')
+      .then(({ data }) => {
+        const c: Record<string, number> = {}
+        ;(data || []).forEach((m: { role_id: string }) => (c[m.role_id] = (c[m.role_id] || 0) + 1))
+        setCounts(c)
+      })
+  }, [list])
+  const canEdit = (r: RoleDef) => (r.system ? allp : r.position < mine)
+  async function move(i: number, dir: -1 | 1) {
+    const a = list[i],
+      b = list[i + dir]
+    if (!a || !b) return
+    const { error } = await sb.rpc('zt_swap_roles', { p_a: a.id, p_b: b.id })
+    if (error) return toast(error.message, '⚠️')
+    await loadRoles()
+  }
+  if (edit) return <RoleEditor r={edit} allp={allp} onDone={() => (setEdit(null), loadRoles())} />
+  const lowest = Math.min(...list.map((r) => r.position), mine)
+  return (
+    <div className="col">
+      <div className="card small">
+        Roles work like Discord: the higher a role is on this list, the more it can do. You can only edit, move and give out roles <b>below your highest role</b>. People show the badge art of every role they have, highest first.
+      </div>
+      <button className="btn primary" onClick={() => setEdit(blankRole(lowest - 1))}>
+        ＋ New role
+      </button>
+      {list.map((r, i) => (
+        <div key={r.id} className="rolerow" style={{ ['--rc' as string]: r.color }}>
+          <span className="swatch" />
+          <RoleArt role={r} size={40} />
+          <div className="grow">
+            <b style={{ color: r.color }}>{r.name}</b> {r.system && <span className="tiny sub">· top role</span>}
+            <div className="tiny sub">
+              {counts[r.id] || 0} {counts[r.id] === 1 ? 'person' : 'people'} ·{' '}
+              {r.perms.includes('all') ? 'Everything' : r.perms.length ? r.perms.map((p) => PERMS.find((x) => x.id === p)?.label || p).join(', ') : 'Badge only'}
+            </div>
+          </div>
+          {canEdit(r) && !r.system && (
+            <>
+              <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label="Move up" disabled={!list[i - 1] || !canEdit(list[i - 1]) || list[i - 1].system} onClick={() => move(i, -1)}>
+                ▲
+              </button>
+              <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label="Move down" disabled={!list[i + 1]} onClick={() => move(i, 1)}>
+                ▼
+              </button>
+            </>
+          )}
+          {canEdit(r) ? (
+            <button className="btn sm" onClick={() => setEdit({ ...r })}>
+              Edit
+            </button>
+          ) : (
+            <span className="tiny sub">🔒</span>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function RoleEditor({ r, allp, onDone }: { r: RoleDef; allp: boolean; onDone: () => void }) {
+  const me = app.use((s) => s.me)!
+  const [f, setF] = useState<RoleDef>(r)
+  const [busy, setBusy] = useState(false)
+  const mineP = permsOf(me.roles)
+  const set = (p: Partial<RoleDef>) => setF({ ...f, ...p })
+  async function save() {
+    setBusy(true)
+    const { error } = await sb.rpc('zt_save_role', { p: { ...f, id: f.id || undefined } })
+    setBusy(false)
+    if (error) return toast(error.message, '⚠️')
+    toast(`Saved ${f.name}`, '✅')
+    await refreshMe()
+    onDone()
+  }
+  async function remove() {
+    if (!confirm(`Delete the ${f.name} role? Everyone loses this badge.`)) return
+    const { error } = await sb.rpc('zt_delete_role', { p_id: f.id })
+    if (error) return toast(error.message, '⚠️')
+    toast(`Deleted ${f.name}`, '🗑️')
+    await refreshMe()
+    onDone()
+  }
+  async function upload(file: File) {
+    if (file.size > 1_500_000) return toast('Pick a picture under 1.5 MB', '⚠️')
+    const path = `${me.id}/role-${Date.now()}.png`
+    const { error } = await sb.storage.from('zeet-media').upload(path, file, { contentType: file.type || 'image/png' })
+    if (error) return toast(error.message, '⚠️')
+    set({ image_url: sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl })
+  }
+  return (
+    <div className="card col">
+      <div className="row">
+        <button className="iconbtn" onClick={onDone} aria-label="Back">
+          ←
+        </button>
+        <h3 style={{ margin: 0 }} className="grow">
+          {r.id ? `Edit ${r.name}` : 'New role'}
+        </h3>
+      </div>
+      <div className="row" style={{ gap: 14, alignItems: 'center' }}>
+        <RoleArt role={f} size={84} />
+        <div className="col" style={{ gap: 6 }}>
+          <span className="rolebadge" style={{ ['--rc' as string]: f.color }}>
+            {f.icon} {f.name || 'Role name'}
+          </span>
+          <span className="tiny sub">Preview</span>
+        </div>
+      </div>
+      <label className="col" style={{ gap: 4 }}>
+        <span className="tiny sub">Name</span>
+        <input className="in" maxLength={32} value={f.name} onChange={(e) => set({ name: e.target.value })} />
+      </label>
+      <div className="row">
+        <label className="col" style={{ gap: 4, width: 90 }}>
+          <span className="tiny sub">Icon</span>
+          <input className="in" maxLength={4} value={f.icon} onChange={(e) => set({ icon: e.target.value })} style={{ textAlign: 'center', fontSize: 20 }} />
+        </label>
+        <label className="col" style={{ gap: 4 }}>
+          <span className="tiny sub">Colour</span>
+          <input type="color" value={f.color} onChange={(e) => set({ color: e.target.value })} style={{ width: 60, height: 42, border: 'none', background: 'none' }} />
+        </label>
+        <label className="col grow" style={{ gap: 4 }}>
+          <span className="tiny sub">Animation</span>
+          <select className="in" value={f.effect} onChange={(e) => set({ effect: e.target.value as RoleDef['effect'] })}>
+            {EFFECTS.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="col" style={{ gap: 4 }}>
+        <span className="tiny sub">What it means (shown when someone taps the badge)</span>
+        <input className="in" maxLength={140} value={f.description} onChange={(e) => set({ description: e.target.value })} />
+      </label>
+      <div>
+        <div className="tiny sub" style={{ marginBottom: 6 }}>
+          Badge art
+        </div>
+        <div className="row wrap" style={{ gap: 6 }}>
+          <button className={'chip' + (!f.image_url ? ' on' : '')} onClick={() => set({ image_url: null })}>
+            None (icon only)
+          </button>
+          {BUILT_IN_ART.map((u) => (
+            <button key={u} className={'iconbtn'} style={{ width: 48, height: 48, padding: 2, outline: f.image_url === u ? '2px solid var(--accent)' : 'none' }} onClick={() => set({ image_url: u })} aria-label={u.split('/').pop()}>
+              <img src={u} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            </button>
+          ))}
+          <label className="btn sm" style={{ cursor: 'pointer' }}>
+            ⬆️ Upload your own
+            <input type="file" accept="image/png,image/webp,image/gif" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+          </label>
+        </div>
+        <div className="tiny sub" style={{ marginTop: 4 }}>
+          Best: a square PNG with a see-through background.
+        </div>
+      </div>
+      <div className="setrow">
+        <span className="grow">Show this badge on people's names and profiles</span>
+        <Toggle on={f.show_badge} onChange={(v) => set({ show_badge: v })} />
+      </div>
+      {!f.system && (
+        <div>
+          <div className="tiny sub" style={{ marginBottom: 6 }}>
+            Permissions {allp ? '' : '(you can only give ones you have)'}
+          </div>
+          <div className="permgrid">
+            {PERMS.map((p) => {
+              const allowed = allp || mineP.has(p.id)
+              return (
+                <label key={p.id} style={{ opacity: allowed ? 1 : 0.45 }}>
+                  <input type="checkbox" disabled={!allowed} checked={f.perms.includes(p.id)} onChange={(e) => set({ perms: e.target.checked ? [...f.perms, p.id] : f.perms.filter((x) => x !== p.id) })} />
+                  <span>
+                    <b className="small">{p.label}</b>
+                    <div className="tiny sub">{p.desc}</div>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      <div className="row">
+        <button className="btn" onClick={onDone}>
+          Cancel
+        </button>
+        {r.id && !r.system && (
+          <button className="btn danger" onClick={remove}>
+            Delete
+          </button>
+        )}
+        <button className="btn primary grow" disabled={busy || !f.name.trim()} onClick={save}>
+          {busy ? 'Saving…' : 'Save role'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ---------------- app settings ----------------
+function AppSettings() {
+  const me = app.use((s) => s.me)!
+  const cur = config.use()
+  const [f, setF] = useState<AppConfig>(cur)
+  const [busy, setBusy] = useState(false)
+  const feat = (k: keyof AppConfig['features'], label: string, desc: string) => (
+    <div className="setrow">
+      <div className="grow">
+        <div style={{ fontWeight: 700 }}>{label}</div>
+        <div className="tiny sub">{desc}</div>
+      </div>
+      <Toggle on={f.features[k]} onChange={(v) => setF({ ...f, features: { ...f.features, [k]: v } })} />
+    </div>
+  )
+  async function save() {
+    setBusy(true)
+    try {
+      await saveConfig(f, me.id)
+      toast('App settings saved. Everyone gets them next time they open ZeeT.', '✅')
+    } catch (e: any) {
+      toast(e.message, '⚠️')
+    }
+    setBusy(false)
+  }
+  return (
+    <div className="col">
+      <div className="card col">
+        <h3 style={{ margin: 0 }}>📣 Announcement banner</h3>
+        <div className="tiny sub">Shows at the top of everyone's screen.</div>
+        <div className="setrow">
+          <span className="grow">Show it</span>
+          <Toggle on={f.announcement.on} onChange={(v) => setF({ ...f, announcement: { ...f.announcement, on: v } })} />
+        </div>
+        <textarea className="in" rows={2} maxLength={240} placeholder="e.g. Movie night Friday at 8 in the Chill room!" value={f.announcement.text} onChange={(e) => setF({ ...f, announcement: { ...f.announcement, text: e.target.value } })} />
+        <div className="row">
+          <input type="color" value={f.announcement.color} onChange={(e) => setF({ ...f, announcement: { ...f.announcement, color: e.target.value } })} style={{ width: 54, height: 40, border: 'none', background: 'none' }} aria-label="Banner colour" />
+          <input className="in grow" type="url" placeholder="Link (optional) https://…" value={f.announcement.link} onChange={(e) => setF({ ...f, announcement: { ...f.announcement, link: e.target.value } })} />
+        </div>
+      </div>
+      <div className="card col">
+        <h3 style={{ margin: 0 }}>👋 Welcome screen</h3>
+        <textarea className="in" rows={2} maxLength={200} value={f.welcome} onChange={(e) => setF({ ...f, welcome: e.target.value })} />
+      </div>
+      <div className="card col">
+        <h3 style={{ margin: 0 }}>🎛️ Features</h3>
+        {feat('shop', 'Flair shop', 'Let people spend points on flair')}
+        {feat('board', 'Board', 'The shared posts and polls wall')}
+        {feat('nowplaying', 'Now playing', 'Music and game status on profiles')}
+        {feat('tour', 'New-user tour', 'Walk new people through the app')}
+        {feat('newcomer_badge', 'Newcomer badge', 'A 🌱 badge for people who just joined')}
+        <div className="setrow">
+          <span className="grow">Newcomer badge lasts (days)</span>
+          <input className="in" type="number" min={1} max={60} style={{ width: 80 }} value={f.newcomer_days} onChange={(e) => setF({ ...f, newcomer_days: Math.max(1, Math.min(60, +e.target.value || 7)) })} />
+        </div>
+      </div>
+      <button className="btn primary" disabled={busy} onClick={save}>
+        {busy ? 'Saving…' : 'Save app settings'}
+      </button>
     </div>
   )
 }

@@ -12,7 +12,11 @@ import UpdateBanner from './ui/UpdateBanner'
 import Progress from './screens/Progress'
 import Shop, { entranceBurst } from './screens/Shop'
 import Admin from './screens/Admin'
-import { appRank } from './lib/supabase'
+import { roles, config, isStaff } from './lib/roles'
+import { HelpButton, HelpBubble, Announcement } from './ui/Help'
+import Tour from './ui/Tour'
+import { RulesGate } from './ui/Legal'
+import { LEGAL_VERSION } from './lib/legal'
 import { item } from './lib/shop'
 import Onboarding from './screens/Onboarding'
 import Home from './screens/Home'
@@ -37,6 +41,9 @@ export default function App() {
   const [splash, setSplash] = useState(true)
   const [err, setErr] = useState('')
   const s = app.use()
+  const cfg = config.use()
+  const accepted = s.me?.terms_version === LEGAL_VERSION
+  roles.use((r) => r.list)
   const [prejoin, setPrejoin] = useState<Room | null>(null)
   const [inCall, setInCall] = useState<{ room: Room; mic: boolean; cam: boolean } | null>(null)
   const doneSplash = useCallback(() => setSplash(false), [])
@@ -181,9 +188,13 @@ export default function App() {
     content = null
   } else if (!s.me) {
     content = <Onboarding />
+  } else if (s.me.terms_version !== LEGAL_VERSION) {
+    content = <RulesGate updated={!!s.me.terms_version} />
   } else {
-    const staff = appRank(s.me.app_role) >= 3
-    const Page = { home: Home, rooms: Rooms, chats: Chats, board: Board, friends: Friends, settings: Settings, progress: Progress, shop: Shop, admin: staff ? Admin : Home }[s.tab]
+    const staff = isStaff(s.me.roles)
+    const f = cfg.features
+    const Page = { home: Home, rooms: Rooms, chats: Chats, board: f.board ? Board : Home, friends: Friends, settings: Settings, progress: Progress, shop: f.shop ? Shop : Home, admin: staff ? Admin : Home }[s.tab]
+    const tabs = TABS.filter((t) => t.id !== 'board' || f.board)
     content = (
       <div className="shell">
         <aside className="side">
@@ -191,8 +202,8 @@ export default function App() {
             <img src="/icon-192.png" alt="" />
             <span className="gradtext">ZeeT</span>
           </div>
-          {[...TABS, { id: 'progress' as Tab, icon: '🏆', label: 'Progress' }, { id: 'shop' as Tab, icon: '🛍️', label: 'Flair shop' }, ...(staff ? [{ id: 'admin' as Tab, icon: '🛠️', label: 'Admin' }] : []), { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
-            <button key={t.id} className={'navbtn' + (s.tab === t.id ? ' on' : '')} onClick={() => go(t.id)}>
+          {[...tabs, { id: 'progress' as Tab, icon: '🏆', label: 'Progress' }, ...(f.shop ? [{ id: 'shop' as Tab, icon: '🛍️', label: 'Flair shop' }] : []), ...(staff ? [{ id: 'admin' as Tab, icon: '🛠️', label: 'Admin' }] : []), { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
+            <button key={t.id} className={'navbtn' + (s.tab === t.id ? ' on' : '')} onClick={() => go(t.id)} data-help={'nav-' + t.id}>
               <span className="ic">{t.icon}</span>
               {t.label}
               {t.id === 'chats' && unread > 0 && <span className="badge" style={{ position: 'static', marginLeft: 'auto' }}>{unread}</span>}
@@ -201,6 +212,7 @@ export default function App() {
           ))}
         </aside>
         <main className="main">
+          <Announcement />
           <AnimatePresence mode="wait">
             <motion.div key={s.tab} className="page" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
               <Page />
@@ -208,8 +220,8 @@ export default function App() {
           </AnimatePresence>
         </main>
         <nav className="nav">
-          {TABS.map((t) => (
-            <button key={t.id} className={s.tab === t.id ? 'on' : ''} onClick={() => go(t.id)}>
+          {tabs.map((t) => (
+            <button key={t.id} className={s.tab === t.id ? 'on' : ''} onClick={() => go(t.id)} data-help={'nav-' + t.id}>
               <span className="ic">{t.icon}</span>
               {t.label}
               {t.id === 'chats' && unread > 0 && <span className="badge">{unread}</span>}
@@ -242,6 +254,9 @@ export default function App() {
       <AnimatePresence>{splash && <Splash onDone={doneSplash} />}</AnimatePresence>
       {s.locked && !splash && <LockScreen />}
       <ProfileCardHost />
+      {s.me && accepted && !s.locked && !splash && <HelpButton inCall={!!inCall} />}
+      <HelpBubble />
+      {s.me && accepted && !s.locked && !splash && !inCall && cfg.features.tour && <Tour />}
       <UpdateBanner />
       <Toasts />
     </>

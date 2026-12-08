@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { sb, APP_ROLES, type Profile } from '../lib/supabase'
+import { sb, type Profile } from '../lib/supabase'
 import { app, toast, sendToUserLive, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, streakMult, titleFor } from '../lib/levels'
-import { Avatar, Name, Sheet, TitleTag, RoleBadge, confetti } from './kit'
+import { Avatar, Name, Sheet, TitleTag, RoleBadges, confetti } from './kit'
 import { item, shortPts, type Flair } from '../lib/shop'
 import { NowPlayingLine } from './NowPlaying'
 import { sfx } from '../lib/sounds'
@@ -145,11 +145,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
             <h2>
               <Name p={p} />
             </h2>
-            {p.app_role && (
-              <div style={{ margin: '4px 0' }} title={APP_ROLES[p.app_role]?.desc}>
-                <RoleBadge role={p.app_role} />
-              </div>
-            )}
+            <RoleBadges p={p} size={58} />
             <TitleTag flair={p.flair} />
             <div className="sub">
               @{p.handle}

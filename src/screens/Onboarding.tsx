@@ -2,10 +2,15 @@ import { useState } from 'react'
 import { motion } from 'motion/react'
 import { createProfile } from '../lib/app'
 import { sb } from '../lib/supabase'
+import { config } from '../lib/roles'
+import { LEGAL_VERSION } from '../lib/legal'
+import { AcceptRules } from '../ui/Legal'
 import { Avatar, COLORS, EMOJIS, confetti } from '../ui/kit'
 
 export default function Onboarding() {
   const [step, setStep] = useState(0)
+  const welcome = config.use((c) => c.welcome)
+  const [agreed, setAgreed] = useState(false)
   const [name, setName] = useState('')
   const [handle, setHandle] = useState('')
   const [avatar, setAvatar] = useState('😎')
@@ -19,7 +24,7 @@ export default function Onboarding() {
     setBusy(true)
     setErr('')
     try {
-      await createProfile({ handle: h, display_name: name.trim(), avatar, color, birthday: bday || null })
+      await createProfile({ handle: h, display_name: name.trim(), avatar, color, birthday: bday || null }, LEGAL_VERSION)
       confetti()
     } catch (e: any) {
       setErr(e.message?.includes('duplicate') ? 'That username is taken. Try another.' : e.message)
@@ -37,14 +42,28 @@ export default function Onboarding() {
             <h1 style={{ marginTop: 14 }}>
               Welcome to <span className="gradtext">ZeeT</span>
             </h1>
-            <p className="sub">Video and voice hangouts for you and your friends: study, work out, game, or just chill.</p>
-            <button className="btn primary block" onClick={() => setStep(1)}>
+            <p className="sub">{welcome}</p>
+            <button className="btn primary block" onClick={() => setStep(agreed ? 1 : 5)}>
               Let's go →
             </button>
             <button className="btn ghost block" onClick={() => setStep(9)}>
               I already have an account · Log in
             </button>
+            <div className="tiny sub" style={{ marginTop: 6 }}>
+              <a href="/conduct" target="_blank">Code of Conduct</a> · <a href="/terms" target="_blank">Terms</a> · <a href="/privacy" target="_blank">Privacy</a>
+            </div>
           </div>
+        )}
+        {step === 5 && (
+          <AcceptRules
+            title="📜 Our rules"
+            intro="ZeeT is for being kind and having fun. Read these, then tick the box to make your account."
+            back={() => setStep(0)}
+            onAccept={() => {
+              setAgreed(true)
+              setStep(1)
+            }}
+          />
         )}
         {step === 9 && <LoginForm onBack={() => setStep(0)} />}
         {step === 1 && (
