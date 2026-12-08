@@ -34,7 +34,8 @@ export const app = createStore({
   installPrompt: null as null | { prompt: () => Promise<void> },
   pendingJoin: null as string | null,
   pendingFriend: null as string | null,
-  pendingGroup: null as string | null
+  pendingGroup: null as string | null,
+  typing: {} as Record<string, number> // friend id -> typing until (ms)
 })
 
 export function toast(text: string, icon?: string, action?: Toast['action']) {
@@ -312,6 +313,11 @@ async function joinUserChannel() {
   myChan = await privateChannel('zt-user-' + app.get().userId)
   myChan
     .on('broadcast', { event: 'mail' }, () => pullMail())
+    .on('broadcast', { event: 'typing' }, ({ payload }) => {
+      if (app.get().blocked.includes(payload.from)) return
+      app.set((s) => ({ typing: { ...s.typing, [payload.from]: Date.now() + 4000 } }))
+      setTimeout(() => app.set((s) => ({ typing: { ...s.typing } })), 4100)
+    })
     .on('broadcast', { event: 'friend' }, () => {
       loadFriends()
       sfx('message')
@@ -380,19 +386,67 @@ export async function sendToUserLive(userId: string, event: string, payload: Rec
 }
 
 // ---------- DMs (device-stored, relayed through zt_mailbox) ----------
-export async function sendDM(to: string, m: Pick<LocalMsg, 'text' | 'kind' | 'data'> & { ttl?: number }) {
+export async function sendDM(to: string, m: Pick<LocalMsg, 'text' | 'kind' | 'data' | 'poll'> & { ttl?: number }) {
   const me = app.get()
-  const msg: LocalMsg = { id: uid(), thread: 'dm:' + to, from: me.userId, text: m.text, kind: m.kind, data: m.data, ts: Date.now(), ttl: m.ttl, mine: true }
+  const msg: LocalMsg = { id: uid(), thread: 'dm:' + to, from: me.userId, text: m.text, kind: m.kind, data: m.data, poll: m.poll, ts: Date.now(), ttl: m.ttl, mine: true }
   if (m.ttl) msg.expiresAt = Date.now() + m.ttl * 1000
   await saveMsg(msg)
-  const { error } = await sb.from('zt_mailbox').insert({ to_id: to, from_id: me.userId, payload: { id: msg.id, text: m.text, kind: m.kind, data: m.data, ts: msg.ts, ttl: m.ttl } })
-  if (error) toast('Could not send: ' + error.message, '⚠️')
-  else {
+  const { error } = await sb.from('zt_mailbox').insert({ to_id: to, from_id: me.userId, payload: { id: msg.id, text: m.text, kind: m.kind, data: m.data, poll: m.poll, ts: msg.ts, ttl: m.ttl } })
+  if (error) {
+    await db.msgs.delete(msg.id)
+    toast(/row-level security/.test(error.message) && (me.me?.muted_until || me.me?.timeout_until || me.me?.banned_at) ? "You can't send messages right now" : 'Could not send: ' + error.message, '⚠️')
+  } else {
     sendToUserLive(to, 'mail', {})
     chatXp()
   }
   window.dispatchEvent(new CustomEvent('zeet:msgs'))
 }
+/** small DM signals (reactions, poll votes, read receipts) travel through the mailbox so they arrive even when the friend was offline */
+type Signal = { kind: 'react'; target: string; emoji: string | null } | { kind: 'vote'; target: string; choice: number } | { kind: 'read'; upTo: number }
+export async function sendSignal(to: string, sig: Signal) {
+  const { error } = await sb.from('zt_mailbox').insert({ to_id: to, from_id: app.get().userId, payload: { ...sig, signal: true } })
+  if (!error) sendToUserLive(to, 'mail', {})
+}
+/** apply a reaction / vote locally (my own) and send it to the friend */
+export async function reactTo(friendId: string, msgId: string, emoji: string | null) {
+  await applySignal(app.get().userId, 'dm:' + friendId, { kind: 'react', target: msgId, emoji })
+  await sendSignal(friendId, { kind: 'react', target: msgId, emoji })
+}
+export async function votePoll(friendId: string, msgId: string, choice: number) {
+  await applySignal(app.get().userId, 'dm:' + friendId, { kind: 'vote', target: msgId, choice })
+  await sendSignal(friendId, { kind: 'vote', target: msgId, choice })
+}
+let lastRead: Record<string, number> = {}
+/** tell a friend I've read their messages up to now (only if read receipts are on) */
+export async function markRead(friendId: string, upTo: number) {
+  if (!settings.get().readReceipts || (lastRead[friendId] || 0) >= upTo) return
+  lastRead[friendId] = upTo
+  await sendSignal(friendId, { kind: 'read', upTo })
+}
+let lastTyping = 0
+export function sendTyping(friendId: string) {
+  if (Date.now() - lastTyping < 2500) return
+  lastTyping = Date.now()
+  sendToUserLive(friendId, 'typing', {}).catch(() => {})
+}
+async function applySignal(from: string, thread: string, sig: Signal) {
+  if (sig.kind === 'read') {
+    await db.msgs.where('thread').equals(thread).filter((m) => !!m.mine && m.ts <= sig.upTo && !m.readAt).modify({ readAt: Date.now() })
+    return
+  }
+  const m = await db.msgs.get(sig.target)
+  if (!m || m.thread !== thread) return
+  if (sig.kind === 'react') {
+    const r = { ...(m.reactions || {}) }
+    if (sig.emoji) r[from] = sig.emoji
+    else delete r[from]
+    await db.msgs.update(m.id, { reactions: r })
+  } else if (sig.kind === 'vote' && m.poll && sig.choice >= 0 && sig.choice < m.poll.options.length) {
+    await db.msgs.update(m.id, { poll: { ...m.poll, votes: { ...m.poll.votes, [from]: sig.choice } } })
+  }
+  window.dispatchEvent(new CustomEvent('zeet:msgs'))
+}
+
 let pulling = false
 let pullAgain = false
 /** Fetch new DMs. A ping that arrives while a pull is running triggers one more pull afterwards. */
@@ -418,12 +472,16 @@ async function pullMailOnce() {
     if (data.length === 200) pullAgain = true
     const blocked = app.get().blocked
     const unread: Record<string, number> = {}
+    let gotMsg = false
     for (const row of data) {
       const p = row.payload as any
-      if (!blocked.includes(row.from_id)) {
-        const m: LocalMsg = { id: p.id || uid(), thread: 'dm:' + row.from_id, from: row.from_id, text: p.text || '', kind: p.kind || 'text', data: p.data, ts: p.ts || Date.parse(row.created_at), ttl: p.ttl }
+      if (!blocked.includes(row.from_id) && p.signal) {
+        await applySignal(row.from_id, 'dm:' + row.from_id, p as Signal)
+      } else if (!blocked.includes(row.from_id)) {
+        const m: LocalMsg = { id: p.id || uid(), thread: 'dm:' + row.from_id, from: row.from_id, text: p.text || '', kind: p.kind || 'text', data: p.data, poll: p.poll, ts: p.ts || Date.parse(row.created_at), ttl: p.ttl }
         if (p.ttl) m.expiresAt = Date.now() + p.ttl * 1000
         await saveMsg(m)
+        gotMsg = true
         if (app.get().openDM !== row.from_id) unread[row.from_id] = (unread[row.from_id] || 0) + 1
       }
     }
@@ -434,8 +492,9 @@ async function pullMailOnce() {
       for (const [k, n] of Object.entries(unread)) if (s.openDM !== k) next[k] = (next[k] || 0) + n
       return { unread: next }
     })
-    sfx('message')
     window.dispatchEvent(new CustomEvent('zeet:msgs'))
+    if (!gotMsg) return
+    sfx('message')
     if (document.hidden && settings.get().notifyDMs && 'Notification' in window && Notification.permission === 'granted') {
       new Notification('ZeeT', { body: 'New message', icon: '/icon-192.png', tag: 'zeet-dm' })
     }

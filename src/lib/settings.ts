@@ -29,6 +29,11 @@ export type Settings = {
   notifyFriends: boolean
   notifyDMs: boolean
   notifyEvents: boolean
+  notifyCalls: boolean
+  pushOn: boolean
+  holoShine: boolean
+  particles: boolean
+  showBug: boolean
   // privacy
   disappearingDefault: number // seconds, 0 = off
   readReceipts: boolean
@@ -49,7 +54,7 @@ export type Settings = {
 export const defaultSettings: Settings = {
   palette: 'royal',
   style: 'rounded',
-  background: 'network',
+  background: 'blobs',
   modeThemes: true,
   animations: true,
   textScale: 1,
@@ -73,6 +78,11 @@ export const defaultSettings: Settings = {
   notifyFriends: true,
   notifyDMs: true,
   notifyEvents: true,
+  notifyCalls: true,
+  pushOn: false,
+  holoShine: true,
+  particles: true,
+  showBug: true,
   disappearingDefault: 0,
   readReceipts: true,
   captions: false,

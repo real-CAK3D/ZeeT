@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { COPYRIGHT } from '../lib/brand'
 import { motion } from 'motion/react'
 import { sb } from '../lib/supabase'
 import { refreshMe, toast } from '../lib/app'
@@ -63,6 +64,8 @@ export function AcceptRules({ onAccept, busy, title, intro, back, changes }: { o
         ))}
         <div className="center small sub" style={{ padding: '16px 0 4px' }}>
           ✅ That's everything. Thanks for reading!
+        
+          <div className="tiny" style={{ marginTop: 6 }}>{COPYRIGHT}</div>
         </div>
       </div>
       <div className="legalprogress" aria-hidden>
@@ -126,7 +129,7 @@ export function LegalSheet({ id, onClose }: { id: DocId | null; onClose: () => v
     <Sheet open={!!id} onClose={onClose} title={id ? DOC_TITLES[id] : ''}>
       {id && (
         <div className="legal">
-          <div className="tiny sub">Last updated {LEGAL_UPDATED}</div>
+          <div className="tiny sub">Last updated {LEGAL_UPDATED} · {COPYRIGHT}</div>
           {(() => {
             const D = DOCS[id]
             return <D />

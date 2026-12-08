@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { COPYRIGHT, OWNER } from '../lib/brand'
 import { motion } from 'motion/react'
 import { app, go, updateProfile, toast, unblockUser, refreshMe } from '../lib/app'
 import { APP_URL, sb, uploadImage, type Profile } from '../lib/supabase'
@@ -13,6 +14,7 @@ import { PALETTES, STYLES, BACKGROUNDS, levelFor } from '../lib/theme'
 import { JOIN_SOUNDS, sfx } from '../lib/sounds'
 import { alerts, toggleAlert } from '../lib/alerts'
 import { db } from '../lib/db'
+import { pushSupported, enablePush, disablePush, syncPush } from '../lib/push'
 import { VERSION, BUILD, COMMIT, updates, applyUpdate, checkForUpdate } from '../lib/updates'
 import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
 import { listDevices, getCam, levelMeter } from '../call/media'
@@ -383,6 +385,9 @@ function LookSec() {
           </button>
         ))}
       </div>
+      <Row title="Particle network" desc="Connected dots drawn over your background that follow your finger or mouse">
+        <Toggle on={s.particles !== false} onChange={(v) => settings.set({ particles: v })} />
+      </Row>
       <Row title="Room mode themes" desc="Study, workout, gaming and chill rooms each get their own colors and background">
         <Toggle on={s.modeThemes} onChange={(v) => settings.set({ modeThemes: v })} />
       </Row>
@@ -416,8 +421,14 @@ function LookSec() {
         <Toggle on={s.xpToasts} onChange={(v) => settings.set({ xpToasts: v })} />
       </Row>
       <Row title="Levels on video tiles"><Toggle on={s.showLevelsOnTiles} onChange={(v) => settings.set({ showLevelsOnTiles: v })} /></Row>
+      <Row title="Holo shine" desc="The rainbow foil on profile cards. Turn it off if it's distracting">
+        <Toggle on={s.holoShine !== false} onChange={(v) => settings.set({ holoShine: v })} />
+      </Row>
       <Row title="Tap sparks" desc="A little burst of sparks wherever you tap">
         <Toggle on={s.clickSparks !== false} onChange={(v) => settings.set({ clickSparks: v })} />
+      </Row>
+      <Row title="Bug button" desc="The 🐞 in the corner for reporting problems (also in Support)">
+        <Toggle on={s.showBug !== false} onChange={(v) => settings.set({ showBug: v })} />
       </Row>
       <Row title="Help button" desc="The ❓ in the corner that explains what things do">
         <Toggle on={s.showHelp !== false} onChange={(v) => settings.set({ showHelp: v })} />
@@ -528,6 +539,33 @@ function AVSec() {
   )
 }
 
+function PushRow() {
+  const set = settings.use()
+  const [busy, setBusy] = useState(false)
+  if (!pushSupported())
+    return <div className="tiny sub">📵 Phone notifications aren't available in this browser. On iPhone, add ZeeT to your Home Screen, then open it from there.</div>
+  return (
+    <Row title="📲 Phone notifications" desc="Get DMs and calls on this device even when ZeeT is closed. Message text is never sent, just who it's from.">
+      <Toggle
+        on={set.pushOn}
+        onChange={async (v) => {
+          if (busy) return
+          setBusy(true)
+          try {
+            if (v) {
+              await enablePush()
+              toast('Phone notifications on', '📲')
+            } else await disablePush()
+          } catch (e: any) {
+            toast(e.message, '⚠️')
+          }
+          setBusy(false)
+        }}
+      />
+    </Row>
+  )
+}
+
 function AlertsSec() {
   const a = alerts.use()
   const s = app.use()
@@ -540,8 +578,10 @@ function AlertsSec() {
         <button className="btn primary" onClick={() => Notification.requestPermission().then(setPerm)}>Allow notifications</button>
       )}
       <Row title="Friend & room alerts"><Toggle on={set.notifyFriends} onChange={(v) => settings.set({ notifyFriends: v })} /></Row>
-      <Row title="Message alerts"><Toggle on={set.notifyDMs} onChange={(v) => settings.set({ notifyDMs: v })} /></Row>
-      <Row title="Event reminders"><Toggle on={set.notifyEvents} onChange={(v) => settings.set({ notifyEvents: v })} /></Row>
+      <PushRow />
+      <Row title="Message alerts"><Toggle on={set.notifyDMs} onChange={(v) => { settings.set({ notifyDMs: v }); syncPush() }} /></Row>
+      <Row title="Call alerts" desc="When a friend rings you into a room"><Toggle on={set.notifyCalls} onChange={(v) => { settings.set({ notifyCalls: v }); syncPush() }} /></Row>
+      <Row title="Event reminders"><Toggle on={set.notifyEvents} onChange={(v) => { settings.set({ notifyEvents: v }); syncPush() }} /></Row>
       <h3>People</h3>
       {s.friends.filter((f) => f.status === 'accepted').map((f) => (
         <Row key={f.profile.id} title={`${f.profile.avatar} ${f.profile.display_name}`}>
@@ -787,12 +827,46 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
         </button>
       </div>
 
+      <DataExport />
+
       <button className="btn danger" style={{ marginTop: 12 }} onClick={logout}>
         Log out
       </button>
 
       <button className="btn ghost" style={{ color: 'var(--danger)' }} onClick={onDanger}>
         ⚠️ Danger zone: delete account and more →
+      </button>
+    </div>
+  )
+}
+
+function DataExport() {
+  const [msgs, setMsgs] = useState(true)
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="col" style={{ gap: 6, marginTop: 10 }}>
+      <h3 style={{ margin: 0 }}>📦 Your data</h3>
+      <div className="tiny sub">Download everything ZeeT keeps about you as a file: profile, friends, rooms, points, badges, stats, tickets and more.</div>
+      <label className="row small" style={{ gap: 8 }}>
+        <input type="checkbox" checked={msgs} onChange={(e) => setMsgs(e.target.checked)} />
+        Include the messages saved on this device
+      </label>
+      <button
+        className="btn"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          try {
+            const { exportMyData } = await import('../lib/export')
+            const size = await exportMyData(msgs)
+            toast(`Downloaded (${Math.max(1, Math.round(size / 1024))} KB)`, '📦')
+          } catch (e: any) {
+            toast(e.message || 'Export failed', '⚠️')
+          }
+          setBusy(false)
+        }}
+      >
+        {busy ? 'Packing…' : '⬇️ Download my data'}
       </button>
     </div>
   )
@@ -980,6 +1054,11 @@ function AboutSec() {
         </div>
       </Sheet>
       <p className="tiny sub">Calls connect directly between friends (peer-to-peer), so they're private and free. Best with up to about 6 people with cameras on at once.</p>
+      <div className="tiny sub about-credits">
+        <b>{COPYRIGHT}</b> ZeeT and its name, logo and design belong to {OWNER}.
+        <br />
+        Open-source parts used with thanks: React Bits by David Haz (MIT + Commons Clause), interactive-particle-network by LeonKohli (MIT), React, Supabase, Dexie and Motion.
+      </div>
     </div>
   )
 }

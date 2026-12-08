@@ -27,6 +27,7 @@ export const PERMS: { id: string; label: string; desc: string }[] = [
   { id: 'manage_badges', label: 'Manage badges', desc: 'Make badges, set limited runs and rules, give and take them' },
   { id: 'view_transcripts', label: 'Read transcripts', desc: 'Search the saved chat history and download daily transcripts (every search is logged)' },
   { id: 'manage_services', label: 'Services & keys', desc: 'See and edit the API keys and service logins' },
+  { id: 'moderate_users', label: 'Mute, timeout & ban', desc: 'Restrict people ranked below you across the whole app (logged)' },
   { id: 'view_audit', label: 'Staff audit log', desc: 'See what every staff member did, including transcript searches' }
 ]
 export const EFFECTS: { id: RoleDef['effect']; label: string }[] = [
@@ -76,6 +77,7 @@ export type AppConfig = {
   launch_date: string
   badge_votes: number
   market_fee: number
+  daily_reward_mult: number
 }
 export const DEFAULT_CONFIG: AppConfig = {
   announcement: { on: false, text: '', color: '#b026ff', link: '' },
@@ -84,7 +86,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   newcomer_days: 7,
   launch_date: '',
   badge_votes: 5,
-  market_fee: 5
+  market_fee: 5,
+  daily_reward_mult: 1
 }
 export const config = createStore<AppConfig>(DEFAULT_CONFIG)
 

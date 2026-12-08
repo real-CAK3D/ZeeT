@@ -26,6 +26,7 @@ export type Shared = {
   focus: boolean
   recording: string[]
   activity: string | null // what the room is doing: 'whiteboard' | 'watch' | 'timer' ...
+  stage: { speakers: string[] } | null // stage mode: only hosts + invited speakers can talk
 }
 
 export const emptyShared = (): Shared => ({
@@ -42,7 +43,8 @@ export const emptyShared = (): Shared => ({
   spotlight: null,
   focus: false,
   recording: [],
-  activity: null
+  activity: null,
+  stage: null
 })
 
 export type Action =
@@ -68,6 +70,8 @@ export type Action =
   | { t: 'focus/set'; on: boolean }
   | { t: 'recording/set'; uid: string; on: boolean }
   | { t: 'activity/set'; activity: string | null }
+  | { t: 'stage/set'; on: boolean }
+  | { t: 'stage/speaker'; uid: string; on: boolean }
 
 export function reduce(s: Shared, a: Action): Shared {
   switch (a.t) {
@@ -117,6 +121,11 @@ export function reduce(s: Shared, a: Action): Shared {
       return { ...s, recording: a.on ? [...new Set([...s.recording, a.uid])] : s.recording.filter((x) => x !== a.uid) }
     case 'activity/set':
       return { ...s, activity: a.activity }
+    case 'stage/set':
+      return { ...s, stage: a.on ? s.stage || { speakers: [] } : null }
+    case 'stage/speaker':
+      if (!s.stage) return s
+      return { ...s, stage: { speakers: a.on ? [...new Set([...s.stage.speakers, a.uid])] : s.stage.speakers.filter((x) => x !== a.uid) } }
   }
   return s
 }

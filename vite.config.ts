@@ -63,7 +63,8 @@ export default defineConfig({
         runtimeCaching: [
           { urlPattern: /\/badges\/.*\.png$/, handler: 'CacheFirst', options: { cacheName: 'zeet-badges', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 } } }
         ],
-        cleanupOutdatedCaches: true
+        cleanupOutdatedCaches: true,
+        importScripts: ['/push-sw.js']
       }
     })
   ],

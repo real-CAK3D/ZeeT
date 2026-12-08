@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { app, boot, go, toast, joinGroup, type Tab } from './lib/app'
+import { app, boot, go, toast, joinGroup, refreshMe, type Tab } from './lib/app'
 import { sb, type Room } from './lib/supabase'
 import { hasPasscode, lockAfterMinutes } from './lib/passcode'
 import { finishSpotifyLogin, startNowPlaying } from './lib/nowplaying'
@@ -14,6 +14,9 @@ import Shop, { entranceBurst } from './screens/Shop'
 import Admin from './screens/Admin'
 import { roles, config, isStaff } from './lib/roles'
 import { HelpButton, HelpBubble, Announcement } from './ui/Help'
+import { syncPush, wirePushClicks } from './lib/push'
+import { BugButton, BugSheet } from './ui/BugReport'
+import { BannedScreen, RestrictionBanner, restrictionOf } from './ui/Moderation'
 import { DockNav } from './ui/DockNav'
 import { Sparks } from './fx/Sparks'
 import Tour from './ui/Tour'
@@ -39,12 +42,23 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'friends', icon: '👯', label: 'Friends' }
 ]
 
+/** links from push notifications: /?dm=<friend id> or /?join=<room code> */
+function openFromUrl(href: string) {
+  const u = new URL(href, location.origin)
+  const dm = u.searchParams.get('dm')
+  const join = u.searchParams.get('join')
+  if (dm) app.set((s) => ({ tab: 'chats', openDM: dm, unread: { ...s.unread, [dm]: 0 } }))
+  if (join) app.set({ pendingJoin: join.toUpperCase() })
+  if ((dm || join) && location.search) history.replaceState(null, '', '/')
+}
+
 export default function App() {
   const [splash, setSplash] = useState(true)
   const [err, setErr] = useState('')
   const s = app.use()
   const cfg = config.use()
   const showHelp = settings.use((x) => x.showHelp)
+  const showBug = settings.use((x) => x.showBug)
   const accepted = s.me?.terms_version === LEGAL_VERSION
   roles.use((r) => r.list)
   const [prejoin, setPrejoin] = useState<Room | null>(null)
@@ -55,6 +69,8 @@ export default function App() {
   useEffect(() => {
     if (hasPasscode()) app.set({ locked: true })
     const path = location.pathname
+    openFromUrl(location.href)
+    wirePushClicks(openFromUrl)
     const m = path.match(/^\/(j|f|g)\/([A-Za-z0-9_]+)/)
     if (m) {
       if (m[1] === 'j') app.set({ pendingJoin: m[2].toUpperCase() })
@@ -70,6 +86,7 @@ export default function App() {
       .then(boot)
       .then(() => {
         if (app.get().me) startNowPlaying()
+        if (app.get().me) syncPush()
       })
       .catch((e) => setErr(e.message || String(e)))
     const bip = (e: Event) => {
@@ -105,6 +122,13 @@ export default function App() {
       const code = s.pendingFriend
       app.set({ pendingFriend: null })
       import('./lib/app').then((m) => m.addFriend(code))
+      // new accounts: count who invited them (welcome bonus); quietly ignored otherwise
+      sb.rpc('zt_claim_invite', { p_code: code }).then(({ data }) => {
+        if (data?.ok) {
+          toast(`Welcome bonus: +${data.bonus} points for joining with a friend's link`, '🎉')
+          refreshMe()
+        }
+      })
     }
     if (s.pendingGroup) {
       const code = s.pendingGroup
@@ -191,6 +215,8 @@ export default function App() {
     content = null
   } else if (!s.me) {
     content = <Onboarding />
+  } else if (s.me.banned_at) {
+    content = <BannedScreen />
   } else if (s.me.terms_version !== LEGAL_VERSION) {
     content = <RulesGate updated={!!s.me.terms_version} />
   } else {
@@ -216,6 +242,7 @@ export default function App() {
         </aside>
         <main className="main">
           <Announcement />
+          <RestrictionBanner me={s.me} />
           <AnimatePresence mode="wait">
             <motion.div key={s.tab} className="page" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
               <Page />
@@ -249,6 +276,11 @@ export default function App() {
             room={prejoin}
             onCancel={() => setPrejoin(null)}
             onJoin={(mic, cam) => {
+              if (restrictionOf(s.me) === 'timeout') {
+                toast("You're in a timeout and can't join calls", '⏳')
+                setPrejoin(null)
+                return
+              }
               setInCall({ room: prejoin, mic, cam })
               setPrejoin(null)
             }}
@@ -262,6 +294,8 @@ export default function App() {
       <ProfileCardHost />
       {s.me && accepted && !s.locked && !splash && showHelp !== false && <HelpButton inCall={!!inCall} />}
       <HelpBubble />
+      {s.me && accepted && !s.locked && !splash && showBug !== false && <BugButton inCall={!!inCall} />}
+      {s.me && <BugSheet />}
       {s.me && accepted && !s.locked && !splash && !inCall && cfg.features.tour && <Tour />}
       <UpdateBanner />
       <Toasts />

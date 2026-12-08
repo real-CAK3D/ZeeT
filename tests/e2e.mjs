@@ -134,8 +134,8 @@ try {
 
   // daily check-in paid points
   await B.waitForTimeout(1500)
-  const pts = await B.evaluate(() => document.querySelector('.hero .points')?.textContent || '')
-  ok('check-in points shown', /🪙\s*\d+/.test(pts) && !/🪙\s*0$/.test(pts.trim()), pts)
+  const pts = await B.evaluate(() => Number(document.querySelector('.hero .points .pcount')?.getAttribute('data-value') || 0))
+  ok('check-in points shown', pts > 0, String(pts))
 
   // A edits profile: about + gamertag
   await nav(A, 'Settings')
@@ -228,7 +228,7 @@ try {
   // the runner credits points to this user through SQL, then the test continues
   console.log('GRANT_ME=' + ids[0])
   // the balance updates live (realtime on my own profile row), no reload needed
-  const rich = await A.waitForFunction(() => Number((document.querySelector('h1 + .points')?.textContent || '').replace(/\D/g, '')) >= 2000000, null, { timeout: 120000 }).then(() => true, () => false)
+  const rich = await A.waitForFunction(() => Number(document.querySelector('h1 + .points .pcount')?.getAttribute('data-value') || 0) >= 2000000, null, { timeout: 120000 }).then(() => true, () => false)
   ok('points credited live', rich)
   const buy = async (tab, name) => {
     await A.getByRole('button', { name: new RegExp(tab) }).first().click()

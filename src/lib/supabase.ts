@@ -57,6 +57,13 @@ export type Profile = {
   /** all app role keys, highest first (cached by the server); see lib/roles.ts */
   roles: string[]
   has_login: boolean
+  muted_until?: string | null
+  timeout_until?: string | null
+  banned_at?: string | null
+  invites_count?: number
+  invited_by?: string | null
+  reward_day?: string | null
+  reward_step?: number
   discord_id: string | null
   created_at: string
   /** which version of the Terms / Privacy / Code of Conduct they accepted */

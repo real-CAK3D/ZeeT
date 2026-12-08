@@ -9,12 +9,14 @@ export type LocalMsg = {
   avatar?: string
   bubble?: string
   text: string
-  kind: 'text' | 'image' | 'gif' | 'voice' | 'system'
+  kind: 'text' | 'image' | 'gif' | 'voice' | 'system' | 'sticker' | 'poll'
   data?: string // dataURL for image / voice
   ts: number
   expiresAt?: number // disappearing
   ttl?: number
   readAt?: number
+  reactions?: Record<string, string> // user id -> emoji
+  poll?: { q: string; options: string[]; votes: Record<string, number> }
   mine?: boolean
 }
 

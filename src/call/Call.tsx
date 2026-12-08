@@ -320,7 +320,12 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
     tiles.push({ key: 'me', p: st.me, stream: st.localCam, isScreen: false, isMe: true })
     if (st.localScreen) tiles.push({ key: 'me-screen', p: st.me, stream: st.localScreen, isScreen: true, isMe: true })
   }
+  const stage = shared.stage
+  const isListenerP = (p: Participant) => !!stage && roleRank(p.role) < 2 && !stage.speakers.includes(p.uid)
+  const audience = stage ? [st.me, ...visiblePeers].filter((p): p is Participant => !!p && isListenerP(p)) : []
+  if (stage && st.me && isListenerP(st.me)) tiles.length = 0
   for (const p of visiblePeers) {
+    if (isListenerP(p)) continue
     const m = st.media[p.peerId]
     tiles.push({ key: p.peerId, p, stream: camOf(p, m), isScreen: false, isMe: false, state: m?.state })
     const sc = screenOf(p, m)
@@ -341,6 +346,17 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
   const activity = shared.activity
   const th = MODE_THEMES[room.mode]
   const deadline = liveRoom.join_deadline ? Date.parse(liveRoom.join_deadline) : null
+  // stage mode: listeners are muted with cameras off; tell people when they're invited up
+  const listening = ses.isListener(me.id, st.role)
+  const wasListening = useRef(listening)
+  useEffect(() => {
+    if (listening) {
+      if (st.me?.mic) ses.setMic(false)
+      if (st.me?.cam) ses.setCam(false)
+      if (st.localScreen) ses.shareScreen(false)
+    } else if (wasListening.current && shared.stage) toast("You're invited to speak! Unmute when you're ready.", '🎤')
+    wasListening.current = listening
+  }, [listening])
   const hands = [st.me, ...visiblePeers].filter((p) => p?.hand).sort((a, b) => a!.hand! - b!.hand!) as Participant[]
   const recorders = [st.me, ...Object.values(st.peers)].filter((p) => p?.recording) as Participant[]
 
@@ -457,6 +473,22 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
               ))}
             </AnimatePresence>
           </div>
+          {stage && (
+            <div className="stage-audience">
+              <div className="tiny sub">
+                🎤 Stage · {tiles.filter((t) => !t.isScreen).length} speaking · {audience.length} listening
+                {st.me && isListenerP(st.me) && " · you're listening, raise your hand ✋ to ask to speak"}
+              </div>
+              <div className="row" style={{ gap: 6, overflowX: 'auto' }}>
+                {audience.map((p) => (
+                  <div key={p.peerId} className="aud" title={p.name}>
+                    <Avatar emoji={p.avatar} color={p.color} size={34} url={p.photo} />
+                    {p.hand && <span className="aud-hand">✋</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {visiblePeers.length === 0 && st.status === 'live' && !activity && (
             <div className="center sub small" style={{ padding: 6 }}>
               Waiting for friends… share code <b className="code">{liveRoom.code}</b> or tap 📨
@@ -708,6 +740,7 @@ function PeoplePanel({ ses, hands, myRank }: { ses: RoomSession; hands: Particip
       {myRank >= 2 && (
         <div className="row wrap">
           <button className="btn sm" onClick={() => ses.force('*', 'mute')}>🔇 Mute everyone</button>
+          <button className={'btn sm' + (shared.stage ? ' primary' : '')} onClick={() => ses.dispatch({ t: 'stage/set', on: !shared.stage })}>{shared.stage ? '🎤 End stage' : '🎤 Stage mode'}</button>
           {shared.spotlight && <button className="btn sm" onClick={() => ses.dispatch({ t: 'spotlight/set', uid: null })}>Clear spotlight</button>}
         </div>
       )}
@@ -732,6 +765,11 @@ function PeoplePanel({ ses, hands, myRank }: { ses: RoomSession; hands: Particip
                 <button className="chip" onClick={() => mod(p.uid, 'mute', '5')}>🔇 Mute 5m</button>
                 <button className="chip" onClick={() => ses.force(p.uid, 'cam-off')}>🚫 Cam off</button>
                 <button className="chip" onClick={() => ses.dispatch({ t: 'spotlight/set', uid: p.uid })}>🔦 Spotlight</button>
+                {shared.stage && roleRank(p.role) < 2 && (shared.stage.speakers.includes(p.uid) ? (
+                  <button className="chip" onClick={() => ses.dispatch({ t: 'stage/speaker', uid: p.uid, on: false })}>⬇️ Move to audience</button>
+                ) : (
+                  <button className="chip" onClick={() => { ses.dispatch({ t: 'stage/speaker', uid: p.uid, on: true }); ses.force(p.uid, 'lower-hand') }}>🎤 Invite to speak</button>
+                ))}
                 {myRank >= 3 && p.role !== 'mod' && <button className="chip" onClick={() => mod(p.uid, 'role', 'mod')}>🛡️ Make mod</button>}
                 {myRank >= 3 && p.role === 'mod' && <button className="chip" onClick={() => mod(p.uid, 'role', 'member')}>Remove mod</button>}
                 {myRank >= 4 && p.role !== 'admin' && <button className="chip" onClick={() => mod(p.uid, 'role', 'admin')}>⭐ Make admin</button>}

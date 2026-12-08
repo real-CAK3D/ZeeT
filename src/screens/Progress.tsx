@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { sb, type Profile } from '../lib/supabase'
+import { sb, APP_URL, type Profile } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, MODE_MULT, QUESTS, STREAK_STEPS, TIER_COLOR, streakMult, titleFor } from '../lib/levels'
 import { Avatar, confetti, Name, TitleTag, PointsCounter } from '../ui/kit'
 import { GiftSheet } from '../ui/ProfileCard'
+import { StatsPanel } from '../ui/Stats'
+import { DailyReward } from '../ui/DailyReward'
+
+type Invitee = { id: string; display_name: string; avatar: string; color: string; paid: boolean; joined: string }
 
 type Daily = { day: string; mins_workout: number; mins_study: number; mins_any: number; chat_xp: number; gifts: number; claimed: string[]; checked_in: boolean }
 
@@ -15,6 +19,10 @@ export default function Progress() {
   const [daily, setDaily] = useState<Daily | null>(null)
   const [board, setBoard] = useState<'xp' | 'streak' | 'workout' | 'study' | 'flex'>('xp')
   const [giftTo, setGiftTo] = useState<Profile | null>(null)
+  const [view, setView] = useState<'progress' | 'stats'>('progress')
+  const [scope, setScope] = useState<'friends' | 'everyone'>('friends')
+  const [everyone, setEveryone] = useState<Profile[]>([])
+  const [invites, setInvites] = useState<Invitee[]>([])
   const today = new Date().toISOString().slice(0, 10)
 
   const loadDaily = () =>
@@ -25,7 +33,13 @@ export default function Progress() {
   useEffect(() => {
     loadDaily()
     refreshMe()
+    sb.rpc('zt_my_invites').then(({ data }) => setInvites((data as Invitee[]) || []))
   }, [])
+  const col = { xp: 'xp', streak: 'active_streak', workout: 'mins_workout', study: 'mins_study', flex: 'flair_value' }[board]
+  useEffect(() => {
+    if (scope !== 'everyone') return
+    sb.from('zt_profiles').select('*').is('banned_at', null).eq('ghost', false).order(col, { ascending: false }).limit(50).then(({ data }) => setEveryone((data as Profile[]) || []))
+  }, [scope, col])
 
   const lvl = levelFor(me.xp)
   const lo = xpForLevel(lvl)
@@ -46,11 +60,19 @@ export default function Progress() {
 
   const crew: Profile[] = [me, ...s.friends.filter((f) => f.status === 'accepted').map((f) => f.profile)]
   const key = { xp: (p: Profile) => p.xp, streak: (p: Profile) => p.active_streak, workout: (p: Profile) => p.mins_workout, study: (p: Profile) => p.mins_study, flex: (p: Profile) => p.flair_value || 0 }[board]
-  const ranked = [...crew].sort((a, b) => key(b) - key(a))
+  const ranked = scope === 'everyone' ? everyone : [...crew].sort((a, b) => key(b) - key(a))
+  const inviteLink = `${APP_URL}/f/${me.friend_code}`
 
   return (
     <div className="col" style={{ gap: 14 }}>
-      <h1 style={{ margin: 0 }}>Progress</h1>
+      <div className="row between">
+        <h1 style={{ margin: 0 }}>Progress</h1>
+        <div className="seg">
+          <button className={view === 'progress' ? 'on' : ''} onClick={() => setView('progress')}>🏆 Progress</button>
+          <button className={view === 'stats' ? 'on' : ''} onClick={() => setView('stats')}>📈 My stats</button>
+        </div>
+      </div>
+      {view === 'stats' ? <StatsPanel me={me} /> : <>
 
       <motion.div className="card hero prog-hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
         <div className="row">
@@ -71,6 +93,8 @@ export default function Progress() {
           <div><b>🏅 {BADGES.filter((b) => b.has(me)).length}</b><i>badges</i></div>
         </div>
       </motion.div>
+
+      <DailyReward />
 
       <div className="card">
         <h3>🔥 Streak multiplier</h3>
@@ -138,7 +162,13 @@ export default function Progress() {
 
       <div className="card">
         <div className="row between">
-          <h3 style={{ margin: 0 }}>🏆 Friends leaderboard</h3>
+          <h3 style={{ margin: 0 }}>🏆 Leaderboard</h3>
+          <div className="seg">
+            <button className={scope === 'friends' ? 'on' : ''} onClick={() => setScope('friends')}>Friends</button>
+            <button className={scope === 'everyone' ? 'on' : ''} onClick={() => setScope('everyone')}>Everyone</button>
+          </div>
+        </div>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
           <div className="seg">
             {(['xp', 'streak', 'workout', 'study', 'flex'] as const).map((b) => (
               <button key={b} className={board === b ? 'on' : ''} onClick={() => setBoard(b)}>
@@ -161,8 +191,45 @@ export default function Progress() {
               )}
             </motion.div>
           ))}
-          {ranked.length === 1 && <div className="small sub">Add friends to compete!</div>}
+          {scope === 'friends' && ranked.length === 1 && <div className="small sub">Add friends to compete!</div>}
+          {scope === 'everyone' && !ranked.some((p) => p.id === me.id) && <div className="tiny sub">You're not in the top 50 yet. Keep going!</div>}
         </div>
+      </div>
+
+      <div className="card invite-card">
+        <h3 style={{ marginTop: 0 }}>💌 Invite friends, earn points</h3>
+        <p className="small sub" style={{ marginTop: 0 }}>
+          Share your link. New people who join with it get <b>250 points</b>. You get <b>1,000 points</b> once they've earned 1,000 points of their own, so it only counts for real friends.
+        </p>
+        <div className="row">
+          <input className="in grow" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
+          <button
+            className="btn primary"
+            onClick={async () => {
+              if (navigator.share) await navigator.share({ title: 'Join me on ZeeT', url: inviteLink }).catch(() => {})
+              else {
+                await navigator.clipboard.writeText(inviteLink)
+                toast('Invite link copied', '📋')
+              }
+            }}
+          >
+            Share
+          </button>
+        </div>
+        {invites.length > 0 && (
+          <div className="col" style={{ gap: 4, marginTop: 10 }}>
+            <div className="tiny sub">
+              {invites.filter((i) => i.paid).length} rewarded · {invites.filter((i) => !i.paid).length} still earning
+            </div>
+            {invites.slice(0, 10).map((i) => (
+              <div key={i.id} className="row small" style={{ gap: 8 }}>
+                <Avatar emoji={i.avatar} color={i.color} size={26} />
+                <span className="grow">{i.display_name}</span>
+                <span>{i.paid ? '✅ +1,000' : '⏳'}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="card">
@@ -186,6 +253,7 @@ export default function Progress() {
           })}
         </div>
       </div>
+      </>}
       {giftTo && <GiftSheet open={!!giftTo} onClose={() => setGiftTo(null)} to={giftTo} />}
     </div>
   )

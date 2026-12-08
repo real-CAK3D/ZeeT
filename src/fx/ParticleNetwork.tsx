@@ -190,8 +190,7 @@ export function ParticleNetwork() {
     }
   }, [])
   return (
-    <div className="bgfx">
-      <div className="blob a" style={{ opacity: 0.12 }} />
+    <div className="pnet-layer" aria-hidden="true">
       <canvas ref={ref} className="pnet" />
     </div>
   )

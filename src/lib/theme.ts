@@ -27,7 +27,6 @@ export const STYLES = [
 ]
 
 export const BACKGROUNDS = [
-  { id: 'network', name: 'Particle network' },
   { id: 'blobs', name: 'Lava blobs' },
   { id: 'stars', name: 'Starfield' },
   { id: 'waves', name: 'Waves' },
@@ -60,7 +59,8 @@ export function setModeTheme(mode: string | null) {
 export function currentBackground() {
   const s = settings.get()
   if (modeOverride && s.modeThemes && MODE_THEMES[modeOverride]?.bg && s.background !== 'none') return MODE_THEMES[modeOverride].bg!
-  return s.background
+  // the particle network used to be a background choice; it's now a layer over every background
+  return s.background === 'network' ? 'blobs' : s.background
 }
 
 export function applyTheme() {

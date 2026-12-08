@@ -3,12 +3,24 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 
-// ZeeT: adapted from React Bits HoloCard (MIT + Commons Clause, (c) David Haz) so the foil
-// shines over live card content instead of an image, and flips between two faces.
+// ZeeT: adapted from React Bits HoloCard (MIT + Commons Clause, (c) David Haz).
+// Same shader and motion as the original. The "image" is the card's own art (header picture,
+// colour glow, card style) painted into a texture, so the foil sits IN the art exactly like the
+// original; the card's text and buttons are live HTML drawn on top. The two faces flip.
 
 export type HoloPreset = 'bursts' | 'stars' | 'shards' | 'cosmos' | 'rainbow' | 'swirl' | 'glitter' | 'gold';
 
+/** what the original HoloCard would get as its image: painted from these */
+export interface HoloArt {
+  image?: string | null; // header picture (covers the top of the card, fading down)
+  glow?: string; // the person's colour
+  glow2?: string; // second glow (theme accent2)
+  base?: string; // card background colour
+  galaxy?: boolean; // the Galaxy card style
+}
+
 export interface HoloFlipProps {
+  art?: HoloArt;
   front: ReactNode;
   back: ReactNode;
   flipped?: boolean;
@@ -343,6 +355,7 @@ const compile = (gl: WebGL2RenderingContext, type: number, source: string): WebG
 export default function HoloFlip({
   front,
   back,
+  art,
   flipped = false,
   preset = 'bursts',
   intensity = 0.85,
@@ -367,6 +380,10 @@ export default function HoloFlip({
   const pointerRef = useRef({ x: 0.5, y: 0.5, inside: false });
   const wakeRef = useRef<(() => void) | null>(null);
   const flipRef = useRef(false);
+  const artRef = useRef<HoloArt | undefined>(art);
+  const repaintRef = useRef<(() => void) | null>(null);
+  artRef.current = art;
+  const artKey = JSON.stringify(art || {});
 
   settingsRef.current = {
     preset: Math.max(0, PRESETS.indexOf(preset)),
@@ -386,6 +403,9 @@ export default function HoloFlip({
   useEffect(() => {
     wakeRef.current?.();
   });
+  useEffect(() => {
+    repaintRef.current?.();
+  }, [artKey]);
 
 
   useEffect(() => {
@@ -400,7 +420,9 @@ export default function HoloFlip({
     let texture: WebGLTexture | null = null;
     let buffer: WebGLBuffer | null = null;
     const uniforms: Record<string, WebGLUniformLocation | null> = {};
-    const textureReady = true; // flat black 'art', so only the foil light is drawn (screen-blended over the card)
+    let textureReady = false;
+    let artImg: HTMLImageElement | null = null;
+    let artImgSrc = '';
 
     if (gl) {
       const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
@@ -430,7 +452,7 @@ export default function HoloFlip({
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
         for (const name of [
           'uArt',
           'uSize',
@@ -581,13 +603,107 @@ export default function HoloFlip({
     };
     wakeRef.current = wake;
 
+    // paint the card art (what the original gets as `image`) into the texture
+    const paintArt = () => {
+      if (!gl || !program) return;
+      const a = artRef.current || {};
+      const W = Math.min(720, Math.max(64, Math.round(canvas.clientWidth * Math.min(window.devicePixelRatio || 1, 2))));
+      const H = Math.max(64, Math.round(W * (canvas.clientHeight / Math.max(1, canvas.clientWidth))));
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const x = c.getContext('2d');
+      if (!x) return;
+      const css = getComputedStyle(document.documentElement);
+      const base = a.base || css.getPropertyValue('--bg2').trim() || '#14102a';
+      const glow = a.glow || css.getPropertyValue('--accent').trim() || '#a78bfa';
+      const glow2 = a.glow2 || css.getPropertyValue('--accent2').trim() || '#22d3ee';
+      const blob = (cx: number, cy: number, r: number, col: string, alpha: number) => {
+        const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+        x.globalAlpha = alpha;
+        g.addColorStop(0, col);
+        g.addColorStop(1, 'transparent');
+        x.fillStyle = g;
+        x.fillRect(0, 0, W, H);
+        x.globalAlpha = 1;
+      };
+      x.fillStyle = a.galaxy ? '#070418' : base;
+      x.fillRect(0, 0, W, H);
+      if (a.galaxy) {
+        blob(W * 0.3, H * 0.2, W * 0.75, '#3b1d7a', 1);
+        blob(W * 0.8, H * 0.8, W * 0.75, '#0e3a6b', 1);
+      } else {
+        blob(W * 0.2, H * 0.12, W * 0.9, glow, 0.55);
+        blob(W * 0.85, H * 0.32, W * 0.7, glow2, 0.35);
+        blob(W * 0.5, H * 1.05, W * 0.9, glow, 0.18);
+      }
+      if (artImg && artImg.complete && artImg.naturalWidth) {
+        // header picture: cover the top ~38% of the card and fade into the background
+        const hh = H * 0.38;
+        const t = document.createElement('canvas');
+        t.width = W;
+        t.height = Math.round(hh);
+        const tx = t.getContext('2d')!;
+        const sc = Math.max(W / artImg.naturalWidth, hh / artImg.naturalHeight);
+        const dw = artImg.naturalWidth * sc;
+        const dh = artImg.naturalHeight * sc;
+        tx.drawImage(artImg, (W - dw) / 2, (hh - dh) / 2, dw, dh);
+        tx.globalCompositeOperation = 'destination-in';
+        const fade = tx.createLinearGradient(0, 0, 0, hh);
+        fade.addColorStop(0, '#000');
+        fade.addColorStop(0.7, '#000');
+        fade.addColorStop(1, 'transparent');
+        tx.fillStyle = fade;
+        tx.fillRect(0, 0, W, hh);
+        x.drawImage(t, 0, 0);
+      }
+      try {
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        textureReady = true;
+        root.setAttribute('data-ready', '');
+      } catch {
+        textureReady = false;
+      }
+      draw();
+      wake();
+    };
+    repaintRef.current = () => {
+      const src = artRef.current?.image || '';
+      if (src && src !== artImgSrc) {
+        artImgSrc = src;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.decoding = 'async';
+        img.onload = () => {
+          if (!alive || artImgSrc !== src) return;
+          artImg = img;
+          paintArt();
+        };
+        img.onerror = () => {
+          artImg = null;
+          paintArt();
+        };
+        img.src = src;
+      } else if (!src) {
+        artImgSrc = '';
+        artImg = null;
+      }
+      paintArt();
+    };
+
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
+        const reshaped = Math.abs(canvas.height / Math.max(1, canvas.width) - h / w) > 0.02;
         canvas.width = w;
         canvas.height = h;
+        if (reshaped || !textureReady) repaintRef.current?.();
       }
       draw();
       wake();
@@ -608,6 +724,7 @@ export default function HoloFlip({
       alive = false;
       cancelAnimationFrame(raf);
       wakeRef.current = null;
+      repaintRef.current = null;
       resizeObserver.disconnect();
       visibility.disconnect();
       if (gl) {
@@ -649,8 +766,8 @@ export default function HoloFlip({
       {shadow ? <span ref={shadowRef} className="holo-flip__shadow" aria-hidden="true" /> : null}
       <div ref={rotorRef} className="holo-flip__rotor">
         <div className="holo-flip__face holo-flip__face--front" aria-hidden={flipped || undefined} inert={flipped || undefined}>
+          <canvas ref={canvasRef} className="holo-flip__art" aria-hidden="true" />
           {front}
-          <canvas ref={canvasRef} className="holo-flip__foil" aria-hidden="true" />
         </div>
         <div className="holo-flip__face holo-flip__face--back" aria-hidden={!flipped || undefined} inert={!flipped || undefined}>
           {back}

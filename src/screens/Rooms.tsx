@@ -448,6 +448,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                         className="btn sm"
                         onClick={async () => {
                           await sendToUserLive(f.profile.id, 'ring', { code: room.code, roomName: room.name })
+                          sb.rpc('zt_push_ring', { p_to: f.profile.id, p_room_name: room.name, p_code: room.code }).then(() => {})
                           toast(`Ringing ${f.profile.display_name}…`, '📞')
                         }}
                       >

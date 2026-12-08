@@ -473,7 +473,17 @@ export class RoomSession {
     }
   }
 
+  /** in stage mode, people who aren't hosts or invited speakers just listen */
+  isListener(uid = this.meProfile.id, role = this.store.get().role) {
+    const stage = this.shared.get().stage
+    return !!stage && roleRank(role) < 2 && !stage.speakers.includes(uid)
+  }
+
   async setMic(on: boolean) {
+    if (on && this.isListener()) {
+      window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: 'This is a stage. Raise your hand ✋ to ask to speak.', icon: '🎤' } }))
+      return
+    }
     if (on && this.store.get().mutedUntil) {
       window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: 'A mod muted you for a bit', icon: '🔇' } }))
       return
@@ -492,6 +502,10 @@ export class RoomSession {
   }
 
   async setCam(on: boolean) {
+    if (on && this.isListener()) {
+      window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: 'Only speakers can turn their camera on during a stage.', icon: '🎤' } }))
+      return
+    }
     if (on) {
       if (!this.rawCam || this.rawCam.readyState === 'ended') {
         try {

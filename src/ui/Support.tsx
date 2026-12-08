@@ -4,6 +4,9 @@ import { app, toast, sendToUserLive } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
 import { db } from '../lib/db'
 import { Sheet, timeAgo, openProfile } from './kit'
+import { can } from '../lib/roles'
+import { ModPanel } from './Moderation'
+import { openBugReport } from './BugReport'
 
 export type Ticket = {
   id: number
@@ -16,7 +19,7 @@ export type Ticket = {
   target_id: string | null
   target_name: string | null
   assignee_id: string | null
-  evidence: { messages?: { from: string; text: string; ts: number }[]; room_id?: string } | null
+  evidence: { messages?: { from: string; text: string; ts: number }[]; room_id?: string; bug?: Record<string, unknown> & { screenshot?: string | null; errors?: string[] } } | null
   created_at: string
   updated_at: string
 }
@@ -97,6 +100,13 @@ export function TicketThread({ t, staff, onChanged }: { t: Ticket; staff: boolea
   const [note, setNote] = useState(false)
   const [busy, setBusy] = useState(false)
   const end = useRef<HTMLDivElement>(null)
+  const modId = staff && can(me.roles, 'moderate_users') ? t.target_id || (t.kind === 'appeal' ? t.opener_id : null) : null
+  const [modP, setModP] = useState<Profile | null>(null)
+  const openMod = async () => {
+    if (modP) return setModP(null)
+    const { data } = await sb.from('zt_profiles').select('*').eq('id', modId!).maybeSingle()
+    if (data) setModP(data as Profile)
+  }
   const load = () =>
     sb
       .from('zt_ticket_msgs')
@@ -147,6 +157,12 @@ export function TicketThread({ t, staff, onChanged }: { t: Ticket; staff: boolea
             👤 {t.target_name || 'Reported person'}
           </button>
         )}
+        {modId && modId !== me.id && (
+          <button className="btn sm ghost" style={{ marginTop: 6, marginLeft: 6 }} onClick={openMod}>
+            🛡️ {modP ? 'Hide' : t.kind === 'appeal' ? 'Review restriction' : 'Mute / timeout / ban'}
+          </button>
+        )}
+        {modP && <ModPanel p={modP} onDone={() => setModP(null)} />}
       </div>
       {staff && t.evidence?.messages?.length ? (
         <details className="card tiny">
@@ -158,6 +174,31 @@ export function TicketThread({ t, staff, onChanged }: { t: Ticket; staff: boolea
                 <b>{m.from === 'me' ? t.opener_name || 'Reporter' : t.target_name || 'Them'}:</b> {m.text}
               </div>
             ))}
+          </div>
+        </details>
+      ) : null}
+      {staff && t.evidence?.bug ? (
+        <details className="card tiny" open>
+          <summary>🐞 Bug details (attached automatically)</summary>
+          <div className="col" style={{ gap: 2, marginTop: 6 }}>
+            {Object.entries(t.evidence.bug)
+              .filter(([k, v]) => k !== 'screenshot' && k !== 'errors' && v !== null && v !== '' && v !== false)
+              .map(([k, v]) => (
+                <div key={k}>
+                  <span className="sub">{k.replace(/_/g, ' ')}:</span> {String(v)}
+                </div>
+              ))}
+            {!!t.evidence.bug.errors?.length && (
+              <div>
+                <span className="sub">recent errors:</span>
+                <pre className="bug-errors">{t.evidence.bug.errors.join(String.fromCharCode(10))}</pre>
+              </div>
+            )}
+            {t.evidence.bug.screenshot && (
+              <a href={t.evidence.bug.screenshot} target="_blank" rel="noreferrer">
+                <img src={t.evidence.bug.screenshot} alt="Screenshot" style={{ maxWidth: '100%', borderRadius: 10, marginTop: 4 }} />
+              </a>
+            )}
           </div>
         </details>
       ) : null}
@@ -269,6 +310,7 @@ export function SupportCenter() {
   return (
     <div className="col">
       <div className="card col">
+        <button className="btn" onClick={openBugReport}>🐞 Report a bug (attaches the version and screen)</button>
         <h3 style={{ margin: 0 }}>🛟 Contact the ZeeT team</h3>
         <div className="tiny sub">Messages go to support, moderators and admins. If they can't sort it, they pass it up to the creators. To report a person, you can also tap 🚩 Report on their profile.</div>
         <div className="row wrap" style={{ gap: 6 }}>

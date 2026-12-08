@@ -236,13 +236,23 @@ export function Splash({ onDone }: { onDone: () => void }) {
 
 /** Animated page background (follows the settings + room mode). */
 export function Background({ tick }: { tick?: unknown }) {
+  const particles = settings.use((s) => s.particles !== false && s.animations !== false)
+  return (
+    <>
+      <BackgroundBase tick={tick} />
+      {particles && <ParticleNetwork />}
+    </>
+  )
+}
+
+/** the chosen background; the particle network is drawn over it */
+function BackgroundBase({ tick }: { tick?: unknown }) {
   settings.use((s) => s.background + s.palette + s.modeThemes)
   const kind = currentBackground()
   void tick
   const bubbles = useMemo(() => Array.from({ length: 16 }, (_, i) => ({ left: Math.random() * 100, size: 14 + Math.random() * 50, dur: 12 + Math.random() * 18, delay: -Math.random() * 20, i })), [])
   if (kind === 'none') return null
   if (kind === 'stars') return <Stars />
-  if (kind === 'network') return <ParticleNetwork />
   return (
     <div className={'bgfx ' + kind}>
       {kind === 'blobs' && (
@@ -537,5 +547,9 @@ export const COLORS = ['#8b5cf6', '#ec4899', '#d946ef', '#f97316', '#eab308', '#
 
 /** a points balance that rolls its digits when it changes (React Bits Counter) */
 export function PointsCounter({ value }: { value: number }) {
-  return <Counter value={value} fontSize="1em" fontWeight="inherit" textColor="inherit" duration={0.7} bounce={0.2} stagger={0.04} motionBlur tabular />
+  return (
+    <span className="pcount" data-value={value} role="text" aria-label={value.toLocaleString()}>
+      <span aria-hidden="true"><Counter value={value} fontSize="1em" fontWeight="inherit" textColor="inherit" duration={0.7} bounce={0.2} stagger={0.04} motionBlur tabular /></span>
+    </span>
+  )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DailyReward } from '../ui/DailyReward'
 import { motion } from 'motion/react'
 import { app, go, toast, sendToUserLive } from '../lib/app'
 import { sb, type Room } from '../lib/supabase'
@@ -86,6 +87,8 @@ export default function Home() {
           ⚙️
         </button>
       </div>
+
+      <DailyReward compact />
 
       <motion.div className="hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} data-help="hero">
         <div className="row" style={{ position: 'relative', zIndex: 1 }}>

@@ -4,6 +4,7 @@ import { app, go, toast, refreshMe } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
 import { roles, can, loadRoles, topPosition, PERMS, EFFECTS, config, saveConfig, permsOf, type RoleDef, type AppConfig } from '../lib/roles'
 import { Avatar, Name, RoleBadge, RoleArt, RoleBadges, Toggle, openProfile, timeAgo } from '../ui/kit'
+import { ModPanel, restrictionOf } from '../ui/Moderation'
 import { Tickets, BadgesAdmin, Transcripts, AuditLog, ShopAdmin, ROLE_ART_EXTRA } from './AdminExtra'
 
 const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`).concat(ROLE_ART_EXTRA)
@@ -184,7 +185,10 @@ function Users() {
   const [rows, setRows] = useState<Profile[]>([])
   const [staffOnly, setStaffOnly] = useState(true)
   const [open, setOpen] = useState<string | null>(null)
+  const [modOpen, setModOpen] = useState<string | null>(null)
   const manage = can(me.roles, 'manage_roles')
+  const moderate = can(me.roles, 'moderate_users')
+  const allp = permsOf(me.roles).has('all')
   const mine = topPosition(me.roles)
   async function load() {
     let req = sb.from('zt_profiles').select('*').order('last_seen', { ascending: false }).limit(50)
@@ -233,16 +237,23 @@ function Users() {
                   <div className="tiny sub">
                     @{p.handle} · seen {timeAgo(p.last_seen)}
                     {p.has_login ? ' · 🔑' : ''}
+                    {restrictionOf(p) === 'ban' ? ' · ⛔ banned' : restrictionOf(p) === 'timeout' ? ' · ⏳ timeout' : restrictionOf(p) === 'mute' ? ' · 🔇 muted' : ''}
                   </div>
                 </div>
               </button>
               <RoleBadges p={{ roles: p.roles }} size={30} />
+              {moderate && p.id !== me.id && (allp || topPosition(p.roles) < mine) && (
+                <button className="btn sm ghost" onClick={() => setModOpen(modOpen === p.id ? null : p.id)} aria-label="Moderate">
+                  🛡️
+                </button>
+              )}
               {editable && (
                 <button className="btn sm" onClick={() => setOpen(open === p.id ? null : p.id)}>
                   {open === p.id ? 'Done' : 'Roles'}
                 </button>
               )}
             </div>
+            {modOpen === p.id && <ModPanel p={p} onDone={load} />}
             {open === p.id && (
               <div className="row wrap" style={{ gap: 6 }}>
                 {list
@@ -539,6 +550,13 @@ function AppSettings() {
             <div className="tiny sub">Kept from each sale so points don't pile up</div>
           </div>
           <input className="in" type="number" min={0} max={50} style={{ width: 80 }} value={f.market_fee} onChange={(e) => setF({ ...f, market_fee: Math.max(0, Math.min(50, Math.round(+e.target.value) || 0)) })} />
+        </div>
+        <div className="setrow">
+          <div className="grow">
+            <span>Daily reward boost (×)</span>
+            <div className="tiny sub">Multiplies the daily login reward (2K → 25K over 7 days). Raise it while people are testing the shop, e.g. ×10</div>
+          </div>
+          <input className="in" type="number" min={0} max={100} step={0.5} style={{ width: 80 }} value={f.daily_reward_mult ?? 1} onChange={(e) => setF({ ...f, daily_reward_mult: Math.max(0, Math.min(100, +e.target.value || 0)) })} />
         </div>
         <div className="setrow">
           <div className="grow">

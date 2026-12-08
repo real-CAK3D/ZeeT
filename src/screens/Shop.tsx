@@ -103,6 +103,7 @@ function FlairShop() {
           <div className="shop-holo">
             <HoloFlip
               key={preview.holo_fx}
+              art={{ image: me.header_url, glow: me.color }}
               preset={preview.holo_fx.replace('ho_', '') as HoloPreset}
               intensity={0.85}
               glare={0.5}
@@ -110,7 +111,6 @@ function FlairShop() {
               tiltMax={14}
               radius={18}
               shadow={false}
-              className="holo-strong"
               front={
                 <div className="mini-holo" style={{ ['--pc' as string]: me.color }}>
                   <Avatar emoji={me.avatar} color={me.color} size={64} url={me.avatar_url} flair={preview} />

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { app, sendDM, clearThread, sendToUserLive, toast } from '../lib/app'
+import { app, sendDM, clearThread, sendToUserLive, toast, reactTo, votePoll, markRead, sendTyping } from '../lib/app'
+import { sb } from '../lib/supabase'
 import { db, threadMsgs, type LocalMsg } from '../lib/db'
 import { settings } from '../lib/settings'
-import { Avatar, Sheet, timeAgo, useNow, Name, TitleTag } from '../ui/kit'
+import { Avatar, Sheet, timeAgo, useNow, Name, TitleTag, PollView } from '../ui/kit'
 import { NowPlayingLine } from '../ui/NowPlaying'
 
 export async function fileToDataURL(file: Blob, maxSide = 900, quality = 0.75): Promise<string> {
@@ -18,6 +19,28 @@ export async function fileToDataURL(file: Blob, maxSide = 900, quality = 0.75): 
 const blobToDataURL = (b: Blob) => new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(b) })
 
 const STICKERS = ['😂', '🔥', '💀', '😭', '🥳', '👀', '💜', '🙏', '😤', '🤝', '👑', '🎮', '📚', '💪', '🍕', '✨']
+const REACTS = ['❤️', '😂', '😮', '😢', '🔥', '👍', '💀', '🙏']
+
+/** stickers keep transparency: small PNG/GIF/WebP go up as-is, bigger ones are shrunk to a 320px PNG */
+async function stickerBlob(file: File): Promise<Blob> {
+  if (file.size < 400_000 && /png|gif|webp/.test(file.type)) return file
+  const img = await createImageBitmap(file)
+  const scale = Math.min(1, 320 / Math.max(img.width, img.height))
+  const c = document.createElement('canvas')
+  c.width = Math.round(img.width * scale)
+  c.height = Math.round(img.height * scale)
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+  return new Promise((res) => c.toBlob((b) => res(b!), 'image/png'))
+}
+async function myStickers(): Promise<string[]> {
+  const { data } = await sb.from('zt_stickers').select('url').order('created_at', { ascending: false })
+  return (data || []).map((r: any) => r.url)
+}
+async function saveSticker(url: string) {
+  const { error } = await sb.from('zt_stickers').insert({ owner_id: app.get().userId, url })
+  if (error && !/duplicate/.test(error.message)) throw error
+}
+
 const TTLS = [
   [0, 'Off'],
   [10, '10s'],
@@ -76,7 +99,7 @@ export default function Chats() {
                 {m && <span className="tiny sub">{timeAgo(m.ts)}</span>}
               </div>
               <div className="small sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {m ? (m.mine ? 'You: ' : '') + (m.kind === 'image' ? '📷 Photo' : m.kind === 'voice' ? '🎤 Voice note' : m.text) : <NowPlayingLine p={f.profile} compact />}
+                {m ? (m.mine ? 'You: ' : '') + (m.kind === 'image' ? '📷 Photo' : m.kind === 'voice' ? '🎤 Voice note' : m.kind === 'sticker' ? '🖼️ Sticker' : m.kind === 'poll' ? '📊 ' + (m.poll?.q || 'Poll') : m.text) : <NowPlayingLine p={f.profile} compact />}
               </div>
             </div>
             {unread > 0 && <span className="badge" style={{ position: 'static' }}>{unread}</span>}
@@ -94,6 +117,14 @@ function Thread({ friendId }: { friendId: string }) {
   const [text, setText] = useState('')
   const [ttl, setTtl] = useState(settings.get().disappearingDefault)
   const [opts, setOpts] = useState(false)
+  const [reactFor, setReactFor] = useState<LocalMsg | null>(null)
+  const [pollOpen, setPollOpen] = useState(false)
+  const [pollQ, setPollQ] = useState('')
+  const [pollOpts, setPollOpts] = useState(['', ''])
+  const [stickOpen, setStickOpen] = useState(false)
+  const [stickers, setStickers] = useState<string[]>([])
+  const stickIn = useRef<HTMLInputElement>(null)
+  const press = useRef<number>(0)
   const [rec, setRec] = useState<MediaRecorder | null>(null)
   const [recSecs, setRecSecs] = useState(0)
   const recRef = useRef<MediaRecorder | null>(null)
@@ -128,6 +159,13 @@ function Thread({ friendId }: { friendId: string }) {
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: 'smooth' })
   }, [msgs.length])
+  useEffect(() => {
+    const theirs = msgs.filter((m) => !m.mine)
+    if (theirs.length && !document.hidden) markRead(friendId, theirs[theirs.length - 1].ts)
+  }, [msgs, friendId])
+  useEffect(() => {
+    if (stickOpen) myStickers().then(setStickers)
+  }, [stickOpen])
 
   if (!f)
     return (
@@ -171,6 +209,37 @@ function Thread({ friendId }: { friendId: string }) {
     }
   }
 
+  const sendPoll = async () => {
+    const options = pollOpts.map((o) => o.trim()).filter(Boolean)
+    if (!pollQ.trim() || options.length < 2) return toast('Add a question and at least 2 options', '📊')
+    await sendDM(friendId, { text: '', kind: 'poll', poll: { q: pollQ.trim().slice(0, 140), options: options.slice(0, 6).map((o) => o.slice(0, 60)), votes: {} }, ttl: ttl || undefined })
+    setPollOpen(false)
+    setPollQ('')
+    setPollOpts(['', ''])
+  }
+  const addSticker = async (file: File) => {
+    try {
+      const blob = await stickerBlob(file)
+      if (blob.size > 1_000_000) return toast('That picture is too big for a sticker', '⚠️')
+      const ext = blob.type.includes('gif') ? 'gif' : blob.type.includes('webp') ? 'webp' : 'png'
+      const path = `${s.userId}/sticker-${Date.now()}.${ext}`
+      const { error } = await sb.storage.from('zeet-media').upload(path, blob, { contentType: blob.type || 'image/png' })
+      if (error) throw error
+      await saveSticker(sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl)
+      setStickers(await myStickers())
+      toast('Sticker added', '🖼️')
+    } catch (e: any) {
+      toast(e.message || 'Could not add that sticker', '⚠️')
+    }
+  }
+  const holdStart = (m: LocalMsg) => {
+    clearTimeout(press.current)
+    press.current = window.setTimeout(() => setReactFor(m), 450)
+  }
+  const holdEnd = () => clearTimeout(press.current)
+  const typing = (s.typing[friendId] || 0) > Date.now()
+  const lastMine = [...msgs].reverse().find((m) => m.mine)
+
   return (
     <div className="col" style={{ height: 'calc(100dvh - 116px - var(--safe-t) - var(--safe-b))', gap: 0 }}>
       <div className="row" style={{ paddingBottom: 10, borderBottom: '1px solid var(--line)' }}>
@@ -194,20 +263,104 @@ function Thread({ friendId }: { friendId: string }) {
         <AnimatePresence initial={false}>
           {msgs.map((m) => (
             <motion.div key={m.id} className={'msg' + (m.mine ? ' mine' : '')} initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
-              <div className="bubble" style={m.kind === 'text' && /^\p{Extended_Pictographic}{1,3}$/u.test(m.text) ? { fontSize: 42, background: 'none', border: 0, padding: 0 } : undefined}>
+              <div
+                className={'bubble' + (m.kind === 'poll' ? ' bubble-poll' : '')}
+                data-msg={m.kind}
+                onPointerDown={() => holdStart(m)}
+                onPointerUp={holdEnd}
+                onPointerLeave={holdEnd}
+                onPointerCancel={holdEnd}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  setReactFor(m)
+                }}
+                onDoubleClick={() => reactTo(friendId, m.id, m.reactions?.[s.userId] === '❤️' ? null : '❤️')}
+                style={(m.kind === 'text' && /^\p{Extended_Pictographic}{1,3}$/u.test(m.text)) || m.kind === 'sticker' ? { fontSize: 42, background: 'none', border: 0, padding: 0 } : undefined}
+              >
                 {m.kind === 'image' && m.data && <img src={m.data} alt="" />}
+                {m.kind === 'sticker' && m.data && (
+                  <img
+                    className="sticker-img"
+                    src={m.data}
+                    alt="sticker"
+                    onClick={() => !m.mine && saveSticker(m.data!).then(() => toast('Saved to your stickers', '🖼️'), (e) => toast(e.message, '⚠️'))}
+                  />
+                )}
+                {m.kind === 'poll' && m.poll && (
+                  <PollView
+                    q={m.poll.q}
+                    options={m.poll.options}
+                    counts={m.poll.options.map((_, i) => Object.values(m.poll!.votes).filter((v) => v === i).length)}
+                    myChoice={m.poll.votes[s.userId] ?? null}
+                    closed={false}
+                    reveal={!!m.mine}
+                    onVote={(i) => votePoll(friendId, m.id, i)}
+                  />
+                )}
                 {m.kind === 'voice' && m.data && <audio controls src={m.data} style={{ maxWidth: 220 }} />}
                 {m.text}
                 <div className="tiny" style={{ opacity: 0.65, marginTop: 2 }}>
                   {new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   {m.expiresAt && ` · 💨 ${Math.max(0, Math.round((m.expiresAt - Date.now()) / 1000))}s`}
+                  {m === lastMine && m.readAt && ' · Seen'}
                 </div>
+                {m.reactions && Object.keys(m.reactions).length > 0 && (
+                  <div className="reacts">
+                    {Object.entries(
+                      Object.values(m.reactions).reduce((a, e) => ({ ...a, [e]: (a[e] || 0) + 1 }), {} as Record<string, number>)
+                    ).map(([e, n]) => (
+                      <span key={e} className={'react' + (m.reactions![s.userId] === e ? ' mine' : '')}>
+                        {e}
+                        {n > 1 && <small>{n}</small>}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </motion.div>
           ))}
         </AnimatePresence>
+        {typing && (
+          <div className="typing-line tiny sub">
+            <span className="typing-dots"><i /><i /><i /></span> {f.display_name} is typing…
+          </div>
+        )}
         <div ref={bottom} />
       </div>
+      {stickOpen && (
+        <div className="sticker-tray">
+          <button className="sticker-add" onClick={() => stickIn.current?.click()} aria-label="Add a sticker">
+            ＋
+          </button>
+          {stickers.map((u) => (
+            <button
+              key={u}
+              className="sticker-pick"
+              onClick={() => sendDM(friendId, { text: '', kind: 'sticker', data: u, ttl: ttl || undefined })}
+              onContextMenu={async (e) => {
+                e.preventDefault()
+                if (!confirm('Remove this sticker from your library?')) return
+                await sb.from('zt_stickers').delete().eq('url', u)
+                setStickers(await myStickers())
+              }}
+            >
+              <img src={u} alt="sticker" />
+            </button>
+          ))}
+          {stickers.length === 0 && <span className="tiny sub">Tap ＋ to make a sticker from a picture. Tap a friend's sticker to save it.</span>}
+          <input
+            ref={stickIn}
+            type="file"
+            accept="image/png,image/gif,image/webp,image/jpeg"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) addSticker(file)
+            }}
+          />
+        </div>
+      )}
       <div className="tabs" style={{ padding: '6px 0' }}>
         {STICKERS.map((e) => (
           <button key={e} className="chip" style={{ fontSize: 18 }} onClick={() => send(e)}>
@@ -218,6 +371,12 @@ function Thread({ friendId }: { friendId: string }) {
       <div className="composer" style={{ padding: '8px 0 0' }}>
         <button className="iconbtn" onClick={() => fileIn.current?.click()} aria-label="Send photo">
           📷
+        </button>
+        <button className={'iconbtn' + (stickOpen ? ' on' : '')} onClick={() => setStickOpen((x) => !x)} aria-label="Stickers">
+          🖼️
+        </button>
+        <button className="iconbtn" onClick={() => setPollOpen(true)} aria-label="Make a poll">
+          📊
         </button>
         <input
           ref={fileIn}
@@ -231,7 +390,7 @@ function Thread({ friendId }: { friendId: string }) {
             await sendDM(friendId, { text: '', kind: 'image', data: await fileToDataURL(file), ttl: ttl || undefined })
           }}
         />
-        <input className="in" placeholder={ttl ? `💨 Disappears after ${TTLS.find((t) => t[0] === ttl)?.[1]}` : 'Message'} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} />
+        <input className="in" placeholder={ttl ? `💨 Disappears after ${TTLS.find((t) => t[0] === ttl)?.[1]}` : 'Message'} value={text} onChange={(e) => { setText(e.target.value); if (e.target.value) sendTyping(friendId) }} onKeyDown={(e) => e.key === 'Enter' && send()} />
         {text.trim() ? (
           <button className="iconbtn" style={{ background: 'var(--grad)' }} onClick={() => send()} aria-label="Send">
             ➤
@@ -246,6 +405,44 @@ function Thread({ friendId }: { friendId: string }) {
           </button>
         )}
       </div>
+      <Sheet open={!!reactFor} onClose={() => setReactFor(null)} title="React">
+        <div className="row wrap" style={{ justifyContent: 'center' }}>
+          {REACTS.map((e) => (
+            <button
+              key={e}
+              className={'chip' + (reactFor?.reactions?.[s.userId] === e ? ' on' : '')}
+              style={{ fontSize: 26 }}
+              onClick={() => {
+                if (reactFor) reactTo(friendId, reactFor.id, reactFor.reactions?.[s.userId] === e ? null : e)
+                setReactFor(null)
+              }}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+        {reactFor?.text && (
+          <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => { navigator.clipboard?.writeText(reactFor.text); setReactFor(null); toast('Copied', '📋') }}>
+            📋 Copy text
+          </button>
+        )}
+      </Sheet>
+      <Sheet open={pollOpen} onClose={() => setPollOpen(false)} title="📊 New poll">
+        <div className="col">
+          <input className="in" placeholder="Ask something…" value={pollQ} maxLength={140} onChange={(e) => setPollQ(e.target.value)} />
+          {pollOpts.map((o, i) => (
+            <input key={i} className="in" placeholder={'Option ' + (i + 1)} value={o} maxLength={60} onChange={(e) => setPollOpts(pollOpts.map((x, j) => (j === i ? e.target.value : x)))} />
+          ))}
+          {pollOpts.length < 6 && (
+            <button className="btn ghost sm" onClick={() => setPollOpts([...pollOpts, ''])}>
+              ＋ Add option
+            </button>
+          )}
+          <button className="btn" onClick={sendPoll}>
+            Send poll
+          </button>
+        </div>
+      </Sheet>
       <Sheet open={opts} onClose={() => setOpts(false)} title="Chat options">
         <div className="col">
           <b>💨 Disappearing messages</b>

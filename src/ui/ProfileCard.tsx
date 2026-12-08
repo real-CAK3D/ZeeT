@@ -81,6 +81,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const online = s.online[uid]
   const nameOf = (id: string) => (id === s.userId ? 'You' : s.friends.find((f) => f.profile.id === id)?.profile.display_name || 'Someone')
 
+  const shineSetting = settings.use((x) => x.holoShine)
   const giftCounts = useMemo(() => {
     const c: Record<string, number> = {}
     for (const g of gifts) c[g.gift] = (c[g.gift] || 0) + 1
@@ -107,9 +108,9 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const ring = 2 * Math.PI * 52
   const style = p.card_style || 'default'
 
-  // a bought holo style runs at React Bits' demo strength; otherwise a soft default shine
+  // the holo card runs with React Bits HoloCard's own defaults; a bought holo style picks the foil pattern
   const holoKey = p.flair?.holo_fx?.replace('ho_', '') as HoloPreset | undefined
-  const fancyHolo = !!holoKey || style === 'holo' || p.flair?.card_fx === 'cf_holo'
+  const shine = shineSetting !== false
   const flipBtn = (label: string) => (
     <button className="btn sm pc-flip" data-help="flip-card" onClick={() => { sfx('tick'); setFlipped((v) => !v) }}>
       ↻ {label}
@@ -127,6 +128,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         <div className={'pc-header' + (p.flair?.header_fx ? ' has-fx' : '')} style={p.header_url && !p.flair?.header_fx ? { backgroundImage: `url(${p.header_url})` } : undefined}>
           {!p.flair?.header_fx && !p.header_url && <div className="pc-header-art" />}
           <button className="iconbtn pc-close" onClick={onClose} aria-label="Close">✕</button>
+          <button className={'iconbtn pc-shine' + (shine ? ' on' : '')} onClick={() => settings.set({ holoShine: !shine })} aria-label={shine ? 'Turn holo shine off' : 'Turn holo shine on'} title="Holo shine">✨</button>
           {p.active_streak > 1 && (
             <motion.div className="pc-streak" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.35, type: 'spring' }}>
               🔥 {p.active_streak}
@@ -428,18 +430,19 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
           front={front}
           back={back}
           flipped={flipped}
-          preset={holoKey || (fancyHolo ? 'rainbow' : 'bursts')}
-          intensity={fancyHolo ? 0.85 : 0.3}
-          glare={fancyHolo ? 0.5 : 0.2}
-          edgeSparkle={fancyHolo ? 0.8 : 0.25}
-          frame={4}
+          art={{ image: !p.flair?.header_fx ? p.header_url : null, glow: p.color, galaxy: style === 'galaxy' }}
+          preset={holoKey || 'rainbow'}
+          intensity={shine ? 0.55 : 0}
+          glare={shine ? 0.4 : 0}
+          edgeSparkle={shine ? 0.25 : 0}
+          frame={3}
           foilColor="#e2e6ec"
-          tiltMax={fancyHolo ? 10 : 5}
+          scale={1}
           hoverScale={1}
           radius={28}
           shadow={false}
-          idle={anim && !flipped}
-          className={fancyHolo ? 'holo-strong' : ''}
+          idle={false}
+          tiltMax={anim && shine ? 14 : 4}
         />
       </motion.div>
       {!isMe && <GiftSheet open={giftOpen} onClose={() => setGiftOpen(false)} to={p} onSent={load} />}
