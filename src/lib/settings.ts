@@ -1,0 +1,75 @@
+import { createStore, saved } from './store'
+
+export type Settings = {
+  palette: string
+  style: string
+  background: string
+  modeThemes: boolean
+  animations: boolean
+  textScale: number
+  // audio / video
+  camId: string
+  micId: string
+  speakerId: string
+  noiseSuppression: boolean
+  echoCancellation: boolean
+  autoGain: boolean
+  mirrorSelf: boolean
+  videoQuality: 'low' | 'medium' | 'high'
+  dataSaver: boolean
+  batteryAuto: boolean
+  joinMuted: boolean
+  joinCamOff: boolean
+  pushToTalk: boolean
+  bgEffect: 'none' | 'blur' | 'strong-blur' | 'color'
+  bgColor: string
+  voiceFx: 'none' | 'robot' | 'radio' | 'cave' | 'alien'
+  // notifications
+  sounds: boolean
+  notifyFriends: boolean
+  notifyDMs: boolean
+  notifyEvents: boolean
+  // privacy
+  disappearingDefault: number // seconds, 0 = off
+  readReceipts: boolean
+  // accessibility
+  captions: boolean
+  highContrast: boolean
+}
+
+export const defaultSettings: Settings = {
+  palette: 'royal',
+  style: 'rounded',
+  background: 'blobs',
+  modeThemes: true,
+  animations: true,
+  textScale: 1,
+  camId: '',
+  micId: '',
+  speakerId: '',
+  noiseSuppression: true,
+  echoCancellation: true,
+  autoGain: true,
+  mirrorSelf: true,
+  videoQuality: 'medium',
+  dataSaver: false,
+  batteryAuto: true,
+  joinMuted: false,
+  joinCamOff: false,
+  pushToTalk: false,
+  bgEffect: 'none',
+  bgColor: '#1d1640',
+  voiceFx: 'none',
+  sounds: true,
+  notifyFriends: true,
+  notifyDMs: true,
+  notifyEvents: true,
+  disappearingDefault: 0,
+  readReceipts: true,
+  captions: false,
+  highContrast: false
+}
+
+const persisted = saved<Settings>('settings', defaultSettings)
+export const settings = createStore<Settings>(persisted.get())
+settings.subscribe(() => persisted.set(settings.get()))

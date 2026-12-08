@@ -1,0 +1,716 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { motion, AnimatePresence } from 'motion/react'
+import type { Profile, Room } from '../lib/supabase'
+import { sb, roleRank, APP_URL } from '../lib/supabase'
+import { app, setLobbyRoom, toast, report } from '../lib/app'
+import { settings } from '../lib/settings'
+import { setModeTheme, MODE_THEMES, levelFor } from '../lib/theme'
+import { audioCtx, sfx } from '../lib/sounds'
+import { RoomSession, camOf, screenOf, type Participant } from './session'
+import { ActivitiesPanel, PollsPanel, TimerView, Whiteboard, WatchTogether } from './Activities'
+import { Avatar, QR, confetti, useNow } from '../ui/kit'
+import { fmt } from './PreJoin'
+import { fileToDataURL } from '../screens/Chats'
+import { NowPlayingLine } from '../ui/NowPlaying'
+
+const QUICK = ['👍', '😂', '❤️', '🔥', '👏', '😮', '🎉', '💀', '🙌', '😭', '💯', '🤯']
+
+function Video({ stream, mirror, contain, peer, muted = true }: { stream: MediaStream | null; mirror?: boolean; contain?: boolean; peer?: string; muted?: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream
+  }, [stream, stream?.getTracks().length])
+  return <video ref={ref} data-peer={peer} autoPlay playsInline muted={muted} className={(mirror ? 'mirror ' : '') + (contain ? 'contain' : '')} />
+}
+
+/** plays a remote participant's audio (video tags stay muted so audio keeps going with camera off) */
+function AudioSink({ stream }: { stream: MediaStream | null }) {
+  const ref = useRef<HTMLAudioElement>(null)
+  const speaker = settings.use((s) => s.speakerId)
+  useEffect(() => {
+    const a = ref.current
+    if (!a) return
+    if (a.srcObject !== stream) a.srcObject = stream
+    a.play().catch(() => {})
+    if (speaker && 'setSinkId' in a) (a as any).setSinkId(speaker).catch(() => {})
+  }, [stream, stream?.getAudioTracks().length, speaker])
+  return <audio ref={ref} autoPlay />
+}
+
+type TileInfo = { key: string; p: Participant; stream: MediaStream | null; isScreen: boolean; isMe: boolean; state?: string }
+
+function Tile({ t, level, onPin, pinned, ses, myRank }: { t: TileInfo; level: number; onPin: () => void; pinned: boolean; ses: RoomSession; myRank: number }) {
+  const mirror = t.isMe && !t.isScreen && settings.get().mirrorSelf
+  const speaking = !t.isScreen && t.p.mic && level > 0.04
+  const showVideo = t.isScreen || (t.p.cam && t.stream && t.stream.getVideoTracks().length > 0)
+  const bday = t.p.bday && t.p.bday === new Date().toISOString().slice(5, 10)
+  const ring = 72 + Math.min(40, level * 300)
+  return (
+    <motion.div layout className={'tile' + (speaking ? ' speaking' : '')} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ type: 'spring', stiffness: 260, damping: 24 }}>
+      {showVideo ? (
+        <Video stream={t.stream} mirror={mirror} contain={t.isScreen} peer={t.p.peerId} />
+      ) : (
+        <div className="face" style={{ background: `radial-gradient(circle at 50% 40%, ${t.p.color}55, transparent 70%)` }}>
+          <div className="ring" style={{ width: ring, height: ring, fontSize: 40, background: t.p.color, boxShadow: speaking ? `0 0 0 6px ${t.p.color}55, 0 0 30px ${t.p.color}` : 'none' }}>
+            {t.p.avatar}
+          </div>
+        </div>
+      )}
+      {t.p.hand && !t.isScreen && <div className="hand">✋</div>}
+      {bday && !t.isScreen && <div className="bday" title="Birthday!">🎂</div>}
+      {t.state && t.state !== 'connected' && t.state !== 'new' && !t.isMe && <div className="poor">{t.state === 'connecting' ? 'Connecting…' : t.state === 'failed' ? 'Connection failed' : 'Reconnecting…'}</div>}
+      <div className="who">
+        {!t.isScreen && <span>{t.p.mic ? (speaking ? '🔊' : '🎙️') : '🔇'}</span>}
+        <span>
+          {t.isScreen ? `🖥️ ${t.p.name}'s screen` : t.isMe ? `${t.p.name} (you)` : t.p.name}
+        </span>
+        {t.p.role !== 'member' && !t.isScreen && <span>{t.p.role === 'owner' ? '👑' : t.p.role === 'admin' ? '⭐' : '🛡️'}</span>}
+        {t.p.recording && <span title="Recording">⏺️</span>}
+      </div>
+      <div className="tbtns">
+        <button onClick={onPin} title={pinned ? 'Unpin' : 'Pin'}>{pinned ? '📌' : '📍'}</button>
+        <button
+          title="Full screen"
+          onClick={(e) => {
+            const tile = (e.currentTarget as HTMLElement).closest('.tile') as HTMLElement
+            tile.requestFullscreen?.().catch(() => {})
+          }}
+        >
+          ⛶
+        </button>
+        {!t.isMe && !t.isScreen && myRank >= 2 && roleRank(t.p.role) < myRank && (
+          <button title="Mute them" onClick={() => ses.force(t.p.uid, 'mute')}>
+            🔇
+          </button>
+        )}
+      </div>
+    </motion.div>
+  )
+}
+
+export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: Profile; mic: boolean; cam: boolean; onLeave: () => void }) {
+  const ses = useMemo(() => new RoomSession(room, me), [room.id])
+  const st = ses.store.use()
+  const shared = ses.shared.use()
+  const set = settings.use()
+  const [panel, setPanel] = useState<null | 'chat' | 'people' | 'activities' | 'polls' | 'invite'>(null)
+  const [pinned, setPinned] = useState<string | null>(null)
+  const [layout, setLayout] = useState<'grid' | 'speaker'>('grid')
+  const [reactOpen, setReactOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [chatText, setChatText] = useState('')
+  const [knocks, setKnocks] = useState<{ id: number; user_id: string; name: string; avatar: string }[]>([])
+  const [rec, setRec] = useState<MediaRecorder | null>(null)
+  const [speaker, setSpeaker] = useState<string | null>(null)
+  const [hideUI, setHideUI] = useState(false)
+  const now = useNow(1000)
+  const chatEnd = useRef<HTMLDivElement>(null)
+  const lastEsc = useRef(0)
+  const myRank = roleRank(st.role)
+  const rooms = app.use((s) => s.rooms)
+  const liveRoom = rooms.find((r) => r.id === room.id) || room
+
+  // join / leave
+  useEffect(() => {
+    setModeTheme(room.mode)
+    app.set({ activeRoom: room })
+    setLobbyRoom(room)
+    audioCtx()
+    ses.join({ mic, cam }).catch((e) => {
+      toast(e.message, '⚠️')
+      onLeave()
+    })
+    const bye = () => ses.leave()
+    window.addEventListener('pagehide', bye)
+    return () => {
+      window.removeEventListener('pagehide', bye)
+      ses.leave()
+      setModeTheme(null)
+      app.set({ activeRoom: null })
+      setLobbyRoom(null)
+    }
+  }, [ses])
+
+  // settings that change the media pipeline mid-call
+  useEffect(() => {
+    if (st.status === 'live') ses.applyVideoPipeline()
+  }, [set.bgEffect, set.bgColor])
+  useEffect(() => {
+    if (st.status === 'live') ses.applyAudioPipeline()
+  }, [set.voiceFx])
+  useEffect(() => {
+    if (st.status === 'live') ses.applyBitrate()
+  }, [set.dataSaver, set.videoQuality, Object.keys(st.peers).length])
+  useEffect(() => {
+    if (st.status === 'live') ses.setCaptions(set.captions)
+  }, [set.captions, st.status])
+
+  // active speaker (sticky)
+  useEffect(() => {
+    let best: string | null = null
+    let max = 0.05
+    for (const [k, v] of Object.entries(st.levels)) {
+      if (k === 'me') continue
+      if (v > max && st.peers[k]?.mic) {
+        max = v
+        best = k
+      }
+    }
+    if (best && best !== speaker) setSpeaker(best)
+  }, [st.levels])
+
+  // chat badge + scroll
+  useEffect(() => {
+    ses.chatOpen = panel === 'chat'
+    if (panel === 'chat') ses.store.set({ unreadChat: 0 })
+  }, [panel])
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [st.chat.length, panel])
+
+  // birthday confetti for anyone here today
+  useEffect(() => {
+    const today = new Date().toISOString().slice(5, 10)
+    const b = [st.me, ...Object.values(st.peers)].find((p) => p?.bday === today)
+    if (b && !sessionStorage.getItem('zeet:bday:' + b.uid + room.id)) {
+      sessionStorage.setItem('zeet:bday:' + b.uid + room.id, '1')
+      setTimeout(() => confetti({ count: 120, emoji: '🎂' }), 800)
+    }
+  }, [Object.keys(st.peers).length, st.me?.uid])
+
+  // knocks (mods+)
+  useEffect(() => {
+    if (myRank < 2) return
+    const load = async () => {
+      const { data } = await sb.from('zt_knocks').select('id,user_id,zt_profiles(display_name,avatar)').eq('room_id', room.id).eq('status', 'pending')
+      setKnocks((data || []).map((k: any) => ({ id: k.id, user_id: k.user_id, name: k.zt_profiles?.display_name, avatar: k.zt_profiles?.avatar })))
+    }
+    load()
+    const t = setInterval(load, 6000)
+    const k = () => load()
+    window.addEventListener('zeet:knock', k)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('zeet:knock', k)
+    }
+  }, [myRank])
+
+  // keyboard shortcuts
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).matches('input, textarea, select')) return
+      const k = e.key.toLowerCase()
+      if (e.key === 'Escape') {
+        if (Date.now() - lastEsc.current < 600) panic()
+        lastEsc.current = Date.now()
+      }
+      if (e.code === 'Space' && set.pushToTalk) {
+        e.preventDefault()
+        if (!e.repeat) ses.setPTT(true)
+      }
+      if (k === 'm') ses.setMic(!st.me?.mic)
+      if (k === 'v') ses.setCam(!st.me?.cam)
+      if (k === 's') ses.shareScreen(!st.localScreen)
+      if (k === 'h') ses.setHand(!st.me?.hand)
+      if (k === 'c') setPanel((p) => (p === 'chat' ? null : 'chat'))
+      if (k === 'l') leave()
+      if (/^[1-6]$/.test(e.key)) ses.react(QUICK[+e.key - 1])
+    }
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && set.pushToTalk) ses.setPTT(false)
+    }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+    }
+  }, [st.me, st.localScreen, set.pushToTalk])
+
+  function leave() {
+    if (rec) rec.stop()
+    ses.leave()
+    onLeave()
+  }
+  function panic() {
+    ses.setMic(false)
+    ses.setCam(false)
+    if (st.localScreen) ses.shareScreen(false)
+    app.set({ locked: !!localStorage.getItem('zeet:passcode') })
+    setHideUI(true)
+    toast('Hidden. Camera and mic are off.', '🫣')
+  }
+
+  async function toggleRecord() {
+    if (rec) {
+      rec.stop()
+      return
+    }
+    if (!confirm('Record this hangout? Everyone will see a ⏺️ next to your name. The video saves to your device only.')) return
+    try {
+      const display = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false, preferCurrentTab: true } as any)
+      const ctx = audioCtx()
+      const dest = ctx.createMediaStreamDestination()
+      for (const s of ses.allStreamsForRecording()) ctx.createMediaStreamSource(s).connect(dest)
+      const mixed = new MediaStream([...display.getVideoTracks(), ...dest.stream.getAudioTracks()])
+      const mr = new MediaRecorder(mixed, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : undefined })
+      const chunks: Blob[] = []
+      mr.ondataavailable = (e) => chunks.push(e.data)
+      mr.onstop = () => {
+        display.getTracks().forEach((t) => t.stop())
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(new Blob(chunks, { type: mr.mimeType || 'video/webm' }))
+        a.download = `zeet-${room.name.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 16).replace(':', '')}.webm`
+        a.click()
+        setRec(null)
+        ses.updateMe({ recording: false })
+        ses.dispatch({ t: 'recording/set', uid: me.id, on: false })
+        toast('Recording saved to your device', '💾')
+      }
+      display.getVideoTracks()[0].onended = () => mr.state === 'recording' && mr.stop()
+      mr.start(1000)
+      setRec(mr)
+      ses.updateMe({ recording: true })
+      ses.dispatch({ t: 'recording/set', uid: me.id, on: true })
+    } catch {
+      /* cancelled */
+    }
+  }
+
+  async function pip() {
+    const id = pinned || speaker || Object.keys(st.peers)[0]
+    const v = document.querySelector(`video[data-peer="${id}"]`) as HTMLVideoElement | null
+    if (!v) return toast('Nobody has their camera on to pop out', '🪟')
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture()
+      else await v.requestPictureInPicture()
+    } catch {
+      toast("Picture-in-picture isn't supported here", '🪟')
+    }
+  }
+
+  // ---------- build tiles ----------
+  const groups = shared.groups
+  const myGroup = groups?.[me.id] ?? ''
+  const visiblePeers = Object.values(st.peers).filter((p) => (groups?.[p.uid] ?? '') === myGroup)
+  const tiles: TileInfo[] = []
+  if (st.me) {
+    tiles.push({ key: 'me', p: st.me, stream: st.localCam, isScreen: false, isMe: true })
+    if (st.localScreen) tiles.push({ key: 'me-screen', p: st.me, stream: st.localScreen, isScreen: true, isMe: true })
+  }
+  for (const p of visiblePeers) {
+    const m = st.media[p.peerId]
+    tiles.push({ key: p.peerId, p, stream: camOf(p, m), isScreen: false, isMe: false, state: m?.state })
+    const sc = screenOf(p, m)
+    if (sc) tiles.push({ key: p.peerId + '-screen', p, stream: sc, isScreen: true, isMe: false })
+  }
+  const spotlightUid = shared.spotlight
+  const featuredKey =
+    pinned ||
+    tiles.find((t) => t.isScreen && !t.isMe)?.key ||
+    (spotlightUid ? tiles.find((t) => t.p.uid === spotlightUid && !t.isScreen)?.key : null) ||
+    (layout === 'speaker' ? speaker || tiles.find((t) => !t.isMe)?.key : null) ||
+    null
+  const featured = featuredKey ? tiles.find((t) => t.key === featuredKey) : null
+  const rest = featured ? tiles.filter((t) => t !== featured) : tiles
+  const n = rest.length
+  const narrow = typeof innerWidth !== 'undefined' && innerWidth < 600
+  const cols = featured ? Math.min(n, 6) : narrow ? (n <= 2 ? 1 : 2) : n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4
+  const activity = shared.activity
+  const th = MODE_THEMES[room.mode]
+  const deadline = liveRoom.join_deadline ? Date.parse(liveRoom.join_deadline) : null
+  const hands = [st.me, ...visiblePeers].filter((p) => p?.hand).sort((a, b) => a!.hand! - b!.hand!) as Participant[]
+  const recorders = [st.me, ...Object.values(st.peers)].filter((p) => p?.recording) as Participant[]
+
+  if (hideUI) {
+    return (
+      <div className="call" style={{ display: 'grid', placeItems: 'center' }}>
+        <div className="center">
+          <div style={{ fontSize: 60 }}>🫣</div>
+          <p className="sub">Camera and mic are off.</p>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <button className="btn" onClick={() => setHideUI(false)}>Back to call</button>
+            <button className="btn danger" onClick={leave}>Leave</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <motion.div className="call" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      {/* remote audio */}
+      {visiblePeers.map((p) => {
+        const m = st.media[p.peerId]
+        return (
+          <span key={'a' + p.peerId}>
+            <AudioSink stream={camOf(p, m)} />
+            {screenOf(p, m) && <AudioSink stream={screenOf(p, m)} />}
+          </span>
+        )
+      })}
+
+      <div className="call-top">
+        <div style={{ fontSize: 26 }}>{room.emoji}</div>
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{liveRoom.name}</div>
+          <div className="tiny sub">
+            {th.icon} {th.label} · {visiblePeers.length + 1} here {groups && `· ${myGroup}`} {liveRoom.locked && '· 🔒'}
+            {st.status === 'joining' && ' · connecting…'}
+          </div>
+        </div>
+        {shared.timer && activity !== 'timer' && (
+          <button className="chip" onClick={() => setPanel('activities')}>
+            <MiniTimer ses={ses} />
+          </button>
+        )}
+        {deadline && now < deadline && <span className="chip" title="Join deadline">⏰ {fmt(deadline - now)}</span>}
+        {recorders.length > 0 && <span className="chip" style={{ background: '#ef444433', borderColor: '#ef4444' }}>⏺️ REC</span>}
+        <button className="iconbtn" title="Switch layout" onClick={() => setLayout(layout === 'grid' ? 'speaker' : 'grid')}>
+          {layout === 'grid' ? '🔲' : '🗣️'}
+        </button>
+        <button className="iconbtn" title="Panic: hide everything (Esc Esc)" onClick={panic}>
+          🫣
+        </button>
+      </div>
+
+      {liveRoom.rules && <div className="banner">📋 <span className="grow" style={{ whiteSpace: 'pre-wrap' }}>{liveRoom.rules}</span></div>}
+      {shared.focus && <div className="banner">🎯 Focus mode is on: sounds and pings are muted. Do your thing.</div>}
+      {st.error && <div className="banner" style={{ borderColor: 'var(--warn)' }}>⚠️ {st.error} <button className="chip" onClick={() => ses.store.set({ error: null })}>OK</button></div>}
+      {st.mutedUntil && <div className="banner">🔇 A mod muted you until {new Date(st.mutedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>}
+      {knocks.map((k) => (
+        <motion.div key={k.id} className="banner" initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} style={{ borderColor: 'var(--accent)' }}>
+          🚪 <b>{k.avatar} {k.name}</b> <span className="grow">is knocking</span>
+          <button className="btn primary sm" onClick={async () => { await sb.rpc('zt_answer_knock', { p_knock: k.id, p_approve: true }); setKnocks((x) => x.filter((y) => y.id !== k.id)) }}>Let in</button>
+          <button className="btn sm" onClick={async () => { await sb.rpc('zt_answer_knock', { p_knock: k.id, p_approve: false }); setKnocks((x) => x.filter((y) => y.id !== k.id)) }}>No</button>
+        </motion.div>
+      ))}
+
+      <div className="call-body">
+        <div className="stage">
+          {activity && (
+            <div style={{ flex: activity === 'timer' ? '0 0 auto' : '1 1 60%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              {activity === 'whiteboard' && <Whiteboard ses={ses} />}
+              {activity === 'watch' && <WatchTogether ses={ses} />}
+              {activity === 'timer' && (
+                <div className="card" style={{ display: 'grid', placeItems: 'center' }}>
+                  <TimerView ses={ses} big />
+                </div>
+              )}
+            </div>
+          )}
+          {featured && !activity && (
+            <div style={{ flex: '1 1 70%', minHeight: 0, display: 'flex' }}>
+              <div style={{ flex: 1, display: 'grid' }}>
+                <Tile t={featured} level={st.levels[featured.isMe ? 'me' : featured.p.peerId] || 0} pinned={pinned === featured.key} onPin={() => setPinned(pinned === featured.key ? null : featured.key)} ses={ses} myRank={myRank} />
+              </div>
+            </div>
+          )}
+          <div
+            className="tiles"
+            style={{
+              gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))`,
+              flex: featured || activity ? '0 0 auto' : 1,
+              maxHeight: featured || activity ? 150 : undefined,
+              overflowX: featured || activity ? 'auto' : undefined,
+              gridAutoFlow: featured || activity ? 'column' : undefined,
+              gridAutoColumns: featured || activity ? 'minmax(150px, 200px)' : undefined
+            }}
+          >
+            <AnimatePresence>
+              {rest.map((t) => (
+                <Tile key={t.key} t={t} level={st.levels[t.isMe ? 'me' : t.p.peerId] || 0} pinned={pinned === t.key} onPin={() => setPinned(pinned === t.key ? null : t.key)} ses={ses} myRank={myRank} />
+              ))}
+            </AnimatePresence>
+          </div>
+          {visiblePeers.length === 0 && st.status === 'live' && !activity && (
+            <div className="center sub small" style={{ padding: 6 }}>
+              Waiting for friends… share code <b className="code">{liveRoom.code}</b> or tap 📨
+            </div>
+          )}
+
+          {/* floating reactions */}
+          <div className="reactions">
+            <AnimatePresence>
+              {!shared.focus &&
+                st.reactions.map((r) => (
+                  <motion.div key={r.id} className="floater" style={{ left: r.x + '%' }} initial={{ y: 0, opacity: 0, scale: 0.4 }} animate={{ y: -320, opacity: [0, 1, 1, 0], scale: [0.4, 1.3, 1, 1], x: [0, 15, -10, 5] }} transition={{ duration: 3.2, ease: 'easeOut' }}>
+                    {r.emoji}
+                    <small>{r.name}</small>
+                  </motion.div>
+                ))}
+            </AnimatePresence>
+          </div>
+          {/* captions */}
+          {set.captions && (
+            <div className="captions">
+              {Object.values(st.captions)
+                .filter((c) => now - c.at < 5000)
+                .map((c) => (
+                  <div key={c.from}>
+                    <b>{c.name}:</b> {c.text}
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+
+        <AnimatePresence>
+          {panel && (
+            <motion.aside className="panel" initial={{ x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 60, opacity: 0 }} transition={{ type: 'spring', damping: 26, stiffness: 300 }}>
+              <div className="panel-head">
+                <div className="tabs grow">
+                  {(
+                    [
+                      ['chat', '💬'],
+                      ['people', '👥'],
+                      ['activities', '🎲'],
+                      ['polls', '📊'],
+                      ['invite', '📨']
+                    ] as const
+                  ).map(([id, ic]) => (
+                    <button key={id} className={'chip' + (panel === id ? ' on' : '')} onClick={() => setPanel(id)}>
+                      {ic} {id === 'chat' ? 'Chat' : id === 'people' ? `People ${visiblePeers.length + 1}` : id === 'activities' ? 'Do stuff' : id === 'polls' ? 'Polls' : 'Invite'}
+                    </button>
+                  ))}
+                </div>
+                <button className="iconbtn" onClick={() => setPanel(null)} aria-label="Close panel">✕</button>
+              </div>
+              {panel === 'chat' ? (
+                <>
+                  <div className="panel-body">
+                    {st.chat.length === 0 && <div className="empty">Room chat is saved on each device. Say something!</div>}
+                    {st.chat.map((m) => (
+                      <div key={m.id} className={'msg' + (m.mine ? ' mine' : '')}>
+                        {!m.mine && <span style={{ fontSize: 22 }}>{m.avatar}</span>}
+                        <div className="bubble">
+                          {!m.mine && <div className="tiny" style={{ fontWeight: 800, opacity: 0.8 }}>{m.name}</div>}
+                          {m.kind === 'image' && m.data && <img src={m.data} alt="" />}
+                          {m.text}
+                        </div>
+                      </div>
+                    ))}
+                    <div ref={chatEnd} />
+                  </div>
+                  <div className="composer">
+                    <label className="iconbtn" style={{ cursor: 'pointer' }} aria-label="Send photo">
+                      📷
+                      <input type="file" accept="image/*" hidden onChange={async (e) => {
+                        const f = e.target.files?.[0]
+                        e.target.value = ''
+                        if (f) ses.sendChat('', 'image', await fileToDataURL(f, 700, 0.7))
+                      }} />
+                    </label>
+                    <input className="in" placeholder="Message the room" value={chatText} onChange={(e) => setChatText(e.target.value)} onKeyDown={(e) => {
+                      if (e.key === 'Enter' && chatText.trim()) {
+                        ses.sendChat(chatText.trim())
+                        setChatText('')
+                      }
+                    }} />
+                    <button className="iconbtn" style={{ background: 'var(--grad)' }} onClick={() => { if (chatText.trim()) { ses.sendChat(chatText.trim()); setChatText('') } }}>➤</button>
+                  </div>
+                </>
+              ) : (
+                <div className="panel-body">
+                  {panel === 'people' && <PeoplePanel ses={ses} hands={hands} myRank={myRank} />}
+                  {panel === 'activities' && <ActivitiesPanel ses={ses} />}
+                  {panel === 'polls' && <PollsPanel ses={ses} />}
+                  {panel === 'invite' && (
+                    <div className="col center" style={{ alignItems: 'center' }}>
+                      <QR text={`${APP_URL}/j/${liveRoom.code}`} size={200} />
+                      <div className="code" style={{ fontSize: 28 }}>{liveRoom.code}</div>
+                      <button className="btn" onClick={() => { navigator.clipboard.writeText(`${APP_URL}/j/${liveRoom.code}`); toast('Link copied', '📋') }}>📋 Copy invite link</button>
+                      {myRank >= 3 && (
+                        <button className="btn" onClick={async () => { await sb.from('zt_rooms').update({ locked: !liveRoom.locked }).eq('id', room.id); const { loadRooms } = await import('../lib/app'); loadRooms() }}>
+                          {liveRoom.locked ? '🔓 Unlock room' : '🔒 Lock room'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </motion.aside>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* reaction picker */}
+      <AnimatePresence>
+        {reactOpen && (
+          <motion.div className="card row wrap" style={{ position: 'absolute', bottom: 96, left: '50%', translate: '-50% 0', zIndex: 6, justifyContent: 'center', maxWidth: 360 }} initial={{ y: 20, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }}>
+            {QUICK.map((e) => (
+              <motion.button key={e} whileTap={{ scale: 1.6 }} whileHover={{ scale: 1.25 }} style={{ fontSize: 28, padding: 4 }} onClick={() => ses.react(e)}>
+                {e}
+              </motion.button>
+            ))}
+          </motion.div>
+        )}
+        {moreOpen && (
+          <motion.div className="card col" style={{ position: 'absolute', bottom: 96, right: 12, zIndex: 6, width: 270, gap: 4 }} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}>
+            <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={() => ses.flipCamera()}>🔄 Flip camera</button>
+            <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={pip}>🪟 Pop out video</button>
+            <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={() => ses.shareScreen(!st.localScreen, true)}>🎮 Share game (60fps)</button>
+            <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={toggleRecord}>{rec ? '⏹️ Stop recording' : '⏺️ Record (saves to device)'}</button>
+            <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={() => settings.set({ captions: !set.captions })}>💬 Captions {set.captions ? 'on' : 'off'}</button>
+            <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={() => settings.set({ bgEffect: set.bgEffect === 'none' ? 'blur' : 'none' })}>🌫️ Blur background {set.bgEffect !== 'none' ? 'on' : 'off'}</button>
+            <select className="in" value={set.voiceFx} onChange={(e) => settings.set({ voiceFx: e.target.value as never })}>
+              <option value="none">🎙️ Normal voice</option>
+              <option value="robot">🤖 Robot</option>
+              <option value="alien">👽 Alien</option>
+              <option value="radio">📻 Radio</option>
+              <option value="cave">🕳️ Cave</option>
+            </select>
+            <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={() => settings.set({ dataSaver: !set.dataSaver })}>📶 Data saver {set.dataSaver ? 'on' : 'off'}</button>
+            <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={() => settings.set({ pushToTalk: !set.pushToTalk })}>🎤 Push to talk {set.pushToTalk ? 'on' : 'off'}</button>
+            <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={async () => { const r = prompt('Report a problem in this room:'); if (r) await report(null, r, room.id) }}>🛡️ Report</button>
+            <Stats ses={ses} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="controls" onClick={() => { setReactOpen(false); setMoreOpen(false) }}>
+        {set.pushToTalk ? (
+          <button
+            className={'cbtn' + (st.pttDown ? ' on' : ' off')}
+            onPointerDown={() => ses.setPTT(true)}
+            onPointerUp={() => ses.setPTT(false)}
+            onPointerLeave={() => st.pttDown && ses.setPTT(false)}
+            aria-label="Hold to talk"
+          >
+            {st.pttDown ? '🎙️' : '🤫'}
+            <small>hold to talk</small>
+          </button>
+        ) : (
+          <button className={'cbtn' + (st.me?.mic ? '' : ' off')} onClick={() => ses.setMic(!st.me?.mic)} aria-label="Toggle mic">
+            {st.me?.mic ? '🎙️' : '🔇'}
+          </button>
+        )}
+        <button className={'cbtn' + (st.me?.cam ? '' : ' off')} onClick={() => ses.setCam(!st.me?.cam)} aria-label="Toggle camera">
+          {st.me?.cam ? '📹' : '🚫'}
+        </button>
+        <button className={'cbtn' + (st.localScreen ? ' on' : '')} onClick={() => ses.shareScreen(!st.localScreen)} aria-label="Share screen">
+          🖥️
+        </button>
+        <button className={'cbtn' + (st.me?.hand ? ' on' : '')} onClick={() => ses.setHand(!st.me?.hand)} aria-label="Raise hand">
+          ✋
+        </button>
+        <button className="cbtn" onClick={(e) => { e.stopPropagation(); setReactOpen(!reactOpen); setMoreOpen(false) }} aria-label="React">
+          😀
+        </button>
+        <button className={'cbtn' + (panel === 'chat' ? ' on' : '')} onClick={() => setPanel(panel === 'chat' ? null : 'chat')} aria-label="Chat">
+          💬{st.unreadChat > 0 && <span className="badge">{st.unreadChat}</span>}
+        </button>
+        <button className={'cbtn' + (panel === 'activities' ? ' on' : '')} onClick={() => setPanel(panel === 'activities' ? null : 'activities')} aria-label="Activities">
+          🎲
+        </button>
+        <button className={'cbtn' + (panel === 'people' ? ' on' : '')} onClick={() => setPanel(panel === 'people' ? null : 'people')} aria-label="People">
+          👥{hands.length > 0 && <span className="badge">✋{hands.length}</span>}
+        </button>
+        <button className="cbtn" onClick={(e) => { e.stopPropagation(); setMoreOpen(!moreOpen); setReactOpen(false) }} aria-label="More">
+          ⋯
+        </button>
+        <button className="cbtn red" onClick={leave} aria-label="Leave">
+          📞
+        </button>
+      </div>
+    </motion.div>
+  )
+}
+
+function MiniTimer({ ses }: { ses: RoomSession }) {
+  return (
+    <span style={{ display: 'inline-block', transform: 'scale(.5)', margin: '-30px -28px' }}>
+      <TimerView ses={ses} />
+    </span>
+  )
+}
+
+function Stats({ ses }: { ses: RoomSession }) {
+  const [s, setS] = useState<Record<string, { rtt?: number; kbpsIn?: number; state: string }>>({})
+  useEffect(() => {
+    const t = setInterval(() => ses.engine.stats().then(setS), 2000)
+    return () => clearInterval(t)
+  }, [])
+  const peers = ses.store.get().peers
+  const vals = Object.entries(s)
+  if (!vals.length) return null
+  return (
+    <div className="tiny sub" style={{ marginTop: 4 }}>
+      {vals.map(([id, v]) => (
+        <div key={id}>
+          📶 {peers[id]?.name || '…'}: {v.state} {v.rtt != null && `· ${Math.round(v.rtt)}ms`} {v.kbpsIn != null && `· ${Math.round(v.kbpsIn)}kbps`}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function PeoplePanel({ ses, hands, myRank }: { ses: RoomSession; hands: Participant[]; myRank: number }) {
+  const st = ses.store.use()
+  const shared = ses.shared.use()
+  const friends = app.use((s) => s.friends)
+  const all = [st.me!, ...Object.values(st.peers)].filter(Boolean)
+  const mod = async (uid: string, action: string, arg?: string) => {
+    const { error } = await sb.rpc('zt_moderate', { p_room: ses.room.id, p_target: uid, p_action: action, p_arg: arg ?? null })
+    if (error) return toast(error.message, '⚠️')
+    if (action === 'kick' || action === 'ban') ses.force(uid, 'kick')
+    if (action === 'mute') ses.force(uid, 'mute')
+    if (action === 'role') ses.force(uid, 'role', { role: arg })
+    toast('Done', '🛡️')
+  }
+  return (
+    <div className="col">
+      {hands.length > 0 && (
+        <div className="card">
+          <b>✋ Hands up</b>
+          {hands.map((h, i) => (
+            <div key={h.peerId} className="row between small" style={{ marginTop: 6 }}>
+              <span>{i + 1}. {h.avatar} {h.name}</span>
+              {(myRank >= 2 || h.uid === ses.meProfile.id) && <button className="chip" onClick={() => (h.uid === ses.meProfile.id ? ses.setHand(false) : ses.force(h.uid, 'lower-hand'))}>Lower</button>}
+            </div>
+          ))}
+        </div>
+      )}
+      {myRank >= 2 && (
+        <div className="row wrap">
+          <button className="btn sm" onClick={() => ses.force('*', 'mute')}>🔇 Mute everyone</button>
+          {shared.spotlight && <button className="btn sm" onClick={() => ses.dispatch({ t: 'spotlight/set', uid: null })}>Clear spotlight</button>}
+        </div>
+      )}
+      {all.map((p) => {
+        const isMe = p.uid === ses.meProfile.id
+        const f = friends.find((x) => x.profile.id === p.uid)?.profile
+        return (
+          <div key={p.peerId} className="card" style={{ padding: 10 }}>
+            <div className="row">
+              <Avatar emoji={p.avatar} color={p.color} size={36} />
+              <div className="grow" style={{ minWidth: 0 }}>
+                <b>{p.name}{isMe && ' (you)'}</b>
+                <div className="tiny sub">
+                  {p.role === 'owner' ? '👑 Owner' : p.role === 'admin' ? '⭐ Admin' : p.role === 'mod' ? '🛡️ Mod' : 'Member'} {p.mic ? '🎙️' : '🔇'} {p.cam ? '📹' : ''} {p.screenId ? '🖥️' : ''}
+                  {p.playing && ` · 🎮 ${p.playing}`}
+                </div>
+                {f && <NowPlayingLine p={f} compact />}
+              </div>
+            </div>
+            {!isMe && myRank >= 2 && roleRank(p.role) < myRank && (
+              <div className="row wrap" style={{ marginTop: 8, gap: 4 }}>
+                <button className="chip" onClick={() => mod(p.uid, 'mute', '5')}>🔇 Mute 5m</button>
+                <button className="chip" onClick={() => ses.force(p.uid, 'cam-off')}>🚫 Cam off</button>
+                <button className="chip" onClick={() => ses.dispatch({ t: 'spotlight/set', uid: p.uid })}>🔦 Spotlight</button>
+                {myRank >= 3 && p.role !== 'mod' && <button className="chip" onClick={() => mod(p.uid, 'role', 'mod')}>🛡️ Make mod</button>}
+                {myRank >= 3 && p.role === 'mod' && <button className="chip" onClick={() => mod(p.uid, 'role', 'member')}>Remove mod</button>}
+                {myRank >= 4 && p.role !== 'admin' && <button className="chip" onClick={() => mod(p.uid, 'role', 'admin')}>⭐ Make admin</button>}
+                <button className="chip" onClick={() => confirm(`Kick ${p.name}?`) && mod(p.uid, 'kick')}>👢 Kick</button>
+                <button className="chip" style={{ borderColor: 'var(--danger)' }} onClick={() => confirm(`Ban ${p.name} from this room?`) && mod(p.uid, 'ban')}>🚫 Ban</button>
+              </div>
+            )}
+          </div>
+        )
+      })}
+      <div className="tiny sub">Level {levelFor(ses.meProfile.xp)} · you earn 1 XP per minute here</div>
+    </div>
+  )
+}
+
+void sfx

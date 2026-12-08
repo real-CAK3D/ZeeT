@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import { motion } from 'motion/react'
+import { createProfile } from '../lib/app'
+import { Avatar, COLORS, EMOJIS, confetti } from '../ui/kit'
+
+export default function Onboarding() {
+  const [step, setStep] = useState(0)
+  const [name, setName] = useState('')
+  const [handle, setHandle] = useState('')
+  const [avatar, setAvatar] = useState('😎')
+  const [color, setColor] = useState(COLORS[0])
+  const [bday, setBday] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const h = (handle || name).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)
+
+  async function finish() {
+    setBusy(true)
+    setErr('')
+    try {
+      await createProfile({ handle: h, display_name: name.trim(), avatar, color, birthday: bday || null })
+      confetti()
+    } catch (e: any) {
+      setErr(e.message?.includes('duplicate') ? 'That username is taken. Try another.' : e.message)
+      setStep(1)
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="main" style={{ display: 'grid', placeItems: 'center', minHeight: '100%', position: 'relative', zIndex: 1 }}>
+      <motion.div key={step} className="card" style={{ width: 'min(440px, 100%)', padding: 26 }} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }}>
+        {step === 0 && (
+          <div className="col center" style={{ alignItems: 'center' }}>
+            <img src="/icon-192.png" alt="ZeeT" style={{ width: 110, borderRadius: 26, boxShadow: '0 0 40px #b026ff88' }} />
+            <h1 style={{ marginTop: 14 }}>
+              Welcome to <span className="gradtext">ZeeT</span>
+            </h1>
+            <p className="sub">Video and voice hangouts for you and your friends: study, work out, game, or just chill.</p>
+            <button className="btn primary block" onClick={() => setStep(1)}>
+              Let's go →
+            </button>
+          </div>
+        )}
+        {step === 1 && (
+          <div className="col">
+            <h2 style={{ marginTop: 0 }}>What should friends call you?</h2>
+            <input className="in" placeholder="Your name" maxLength={32} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            <label className="sub small">Username (friends can add you with it)</label>
+            <input className="in" placeholder={h || 'username'} value={handle} onChange={(e) => setHandle(e.target.value)} />
+            <div className="tiny sub">@{h || '...'} · 3–20 letters, numbers or _</div>
+            {err && <div style={{ color: 'var(--danger)' }}>{err}</div>}
+            <button className="btn primary block" disabled={!name.trim() || h.length < 3} onClick={() => setStep(2)}>
+              Next
+            </button>
+          </div>
+        )}
+        {step === 2 && (
+          <div className="col">
+            <h2 style={{ marginTop: 0 }}>Pick your look</h2>
+            <div className="row" style={{ justifyContent: 'center', margin: '6px 0' }}>
+              <motion.div key={avatar + color} initial={{ scale: 0.6, rotate: -20 }} animate={{ scale: 1, rotate: 0 }}>
+                <Avatar emoji={avatar} color={color} size={96} />
+              </motion.div>
+            </div>
+            <div className="grid3" style={{ gridTemplateColumns: 'repeat(8, 1fr)', gap: 6 }}>
+              {EMOJIS.map((e) => (
+                <button key={e} className="iconbtn" style={{ width: '100%', aspectRatio: '1', height: 'auto', outline: e === avatar ? '2px solid var(--accent)' : 'none' }} onClick={() => setAvatar(e)}>
+                  {e}
+                </button>
+              ))}
+            </div>
+            <div className="row wrap" style={{ gap: 8 }}>
+              {COLORS.map((c) => (
+                <button key={c} onClick={() => setColor(c)} style={{ width: 32, height: 32, borderRadius: '50%', background: c, outline: c === color ? '3px solid var(--text)' : 'none', outlineOffset: 2 }} aria-label={c} />
+              ))}
+            </div>
+            <label className="sub small">Birthday (optional, for birthday confetti 🎂)</label>
+            <input className="in" type="date" value={bday} onChange={(e) => setBday(e.target.value)} />
+            <div className="row">
+              <button className="btn" onClick={() => setStep(1)}>
+                Back
+              </button>
+              <button className="btn primary grow" disabled={busy} onClick={finish}>
+                {busy ? 'Setting up…' : 'Start hanging out'}
+              </button>
+            </div>
+          </div>
+        )}
+      </motion.div>
+    </div>
+  )
+}

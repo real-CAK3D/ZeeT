@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { app, boot, go, toast, type Tab } from './lib/app'
+import { sb, type Room } from './lib/supabase'
+import { hasPasscode, lockAfterMinutes } from './lib/passcode'
+import { finishSpotifyLogin, startNowPlaying } from './lib/nowplaying'
+import { Background, Splash, Toasts } from './ui/kit'
+import Onboarding from './screens/Onboarding'
+import Home from './screens/Home'
+import Rooms, { joinByCode, RoomDetail } from './screens/Rooms'
+import Chats from './screens/Chats'
+import Board from './screens/Board'
+import Friends from './screens/Friends'
+import Settings from './screens/Settings'
+import LockScreen from './screens/LockScreen'
+import Call from './call/Call'
+import PreJoin from './call/PreJoin'
+
+const TABS: { id: Tab; icon: string; label: string }[] = [
+  { id: 'home', icon: '🏠', label: 'Home' },
+  { id: 'rooms', icon: '🚪', label: 'Rooms' },
+  { id: 'chats', icon: '💬', label: 'Chats' },
+  { id: 'board', icon: '📌', label: 'Board' },
+  { id: 'friends', icon: '👯', label: 'Friends' }
+]
+
+export default function App() {
+  const [splash, setSplash] = useState(true)
+  const [err, setErr] = useState('')
+  const s = app.use()
+  const [prejoin, setPrejoin] = useState<Room | null>(null)
+  const [inCall, setInCall] = useState<{ room: Room; mic: boolean; cam: boolean } | null>(null)
+  const doneSplash = useCallback(() => setSplash(false), [])
+
+  // boot + deep links
+  useEffect(() => {
+    if (hasPasscode()) app.set({ locked: true })
+    const path = location.pathname
+    const m = path.match(/^\/(j|f)\/([A-Za-z0-9_]+)/)
+    if (m) {
+      if (m[1] === 'j') app.set({ pendingJoin: m[2].toUpperCase() })
+      else app.set({ pendingFriend: m[2] })
+      history.replaceState(null, '', '/')
+    }
+    finishSpotifyLogin()
+      .then(boot)
+      .then(() => {
+        if (app.get().me) startNowPlaying()
+      })
+      .catch((e) => setErr(e.message || String(e)))
+    const bip = (e: Event) => {
+      e.preventDefault()
+      app.set({ installPrompt: e as unknown as { prompt: () => Promise<void> } })
+    }
+    window.addEventListener('beforeinstallprompt', bip)
+    const t = (e: Event) => toast((e as CustomEvent).detail.text, (e as CustomEvent).detail.icon)
+    window.addEventListener('zeet:toast', t)
+    // re-lock after being in the background
+    let hiddenAt = 0
+    const vis = () => {
+      if (document.hidden) hiddenAt = Date.now()
+      else if (hasPasscode() && hiddenAt && Date.now() - hiddenAt > lockAfterMinutes() * 60000) app.set({ locked: true })
+    }
+    document.addEventListener('visibilitychange', vis)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', bip)
+      window.removeEventListener('zeet:toast', t)
+      document.removeEventListener('visibilitychange', vis)
+    }
+  }, [])
+
+  // handle pending join / friend links once signed in
+  useEffect(() => {
+    if (!s.me || s.locked) return
+    if (s.pendingJoin) {
+      const code = s.pendingJoin
+      app.set({ pendingJoin: null })
+      joinByCode(code).then((room) => room && setPrejoin(room))
+    }
+    if (s.pendingFriend) {
+      const code = s.pendingFriend
+      app.set({ pendingFriend: null })
+      import('./lib/app').then((m) => m.addFriend(code))
+    }
+  }, [s.me, s.locked, s.pendingJoin, s.pendingFriend])
+
+  // open a room (from anywhere): window event 'zeet:open-room'
+  const [roomDetail, setRoomDetail] = useState<string | null>(null)
+  useEffect(() => {
+    const open = (e: Event) => setPrejoin((e as CustomEvent).detail as Room)
+    window.addEventListener('zeet:open-room', open)
+    const det = (e: Event) => setRoomDetail((e as CustomEvent).detail)
+    window.addEventListener('zeet:room-detail', det)
+    const kicked = async (e: Event) => {
+      const d = (e as CustomEvent).detail
+      toast(`You were removed from the room${d?.by ? ' by ' + d.by : ''}`, '🚪')
+      setInCall(null)
+      const { loadRooms } = await import('./lib/app')
+      loadRooms()
+    }
+    window.addEventListener('zeet:kicked', kicked)
+    return () => {
+      window.removeEventListener('zeet:open-room', open)
+      window.removeEventListener('zeet:room-detail', det)
+      window.removeEventListener('zeet:kicked', kicked)
+    }
+  }, [])
+
+  const unread = Object.values(s.unread).reduce((a, b) => a + b, 0)
+  const incoming = s.friends.filter((f) => f.incoming && f.status === 'pending').length
+
+  let content: React.ReactNode
+  if (err) {
+    content = (
+      <div className="empty" style={{ paddingTop: 120 }}>
+        <div className="big">📡</div>
+        <h2>Can't connect</h2>
+        <p>{err}</p>
+        <button className="btn primary" onClick={() => location.reload()}>
+          Try again
+        </button>
+      </div>
+    )
+  } else if (!s.ready) {
+    content = null
+  } else if (!s.me) {
+    content = <Onboarding />
+  } else {
+    const Page = { home: Home, rooms: Rooms, chats: Chats, board: Board, friends: Friends, settings: Settings }[s.tab]
+    content = (
+      <div className="shell">
+        <aside className="side">
+          <div className="brand" style={{ padding: '4px 10px 16px' }}>
+            <img src="/icon-192.png" alt="" />
+            <span className="gradtext">ZeeT</span>
+          </div>
+          {[...TABS, { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
+            <button key={t.id} className={'navbtn' + (s.tab === t.id ? ' on' : '')} onClick={() => go(t.id)}>
+              <span className="ic">{t.icon}</span>
+              {t.label}
+              {t.id === 'chats' && unread > 0 && <span className="badge" style={{ position: 'static', marginLeft: 'auto' }}>{unread}</span>}
+              {t.id === 'friends' && incoming > 0 && <span className="badge" style={{ position: 'static', marginLeft: 'auto' }}>{incoming}</span>}
+            </button>
+          ))}
+        </aside>
+        <main className="main">
+          <AnimatePresence mode="wait">
+            <motion.div key={s.tab} className="page" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
+              <Page />
+            </motion.div>
+          </AnimatePresence>
+        </main>
+        <nav className="nav">
+          {TABS.map((t) => (
+            <button key={t.id} className={s.tab === t.id ? 'on' : ''} onClick={() => go(t.id)}>
+              <span className="ic">{t.icon}</span>
+              {t.label}
+              {t.id === 'chats' && unread > 0 && <span className="badge">{unread}</span>}
+              {t.id === 'friends' && incoming > 0 && <span className="badge">{incoming}</span>}
+            </button>
+          ))}
+        </nav>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <Background tick={s.activeRoom?.mode} />
+      {content}
+      <AnimatePresence>
+        {prejoin && !inCall && (
+          <PreJoin
+            room={prejoin}
+            onCancel={() => setPrejoin(null)}
+            onJoin={(mic, cam) => {
+              setInCall({ room: prejoin, mic, cam })
+              setPrejoin(null)
+            }}
+          />
+        )}
+      </AnimatePresence>
+      {roomDetail && s.me && <RoomDetail roomId={roomDetail} onClose={() => setRoomDetail(null)} />}
+      {inCall && s.me && <Call room={inCall.room} me={s.me} mic={inCall.mic} cam={inCall.cam} onLeave={() => setInCall(null)} />}
+      <AnimatePresence>{splash && <Splash onDone={doneSplash} />}</AnimatePresence>
+      {s.locked && !splash && <LockScreen />}
+      <Toasts />
+    </>
+  )
+}
+
+// keep auth fresh when the app comes back
+sb.auth.onAuthStateChange(() => {})

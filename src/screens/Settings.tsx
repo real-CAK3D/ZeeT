@@ -1,0 +1,489 @@
+import { useEffect, useRef, useState } from 'react'
+import { motion } from 'motion/react'
+import { app, go, updateProfile, toast, unblockUser } from '../lib/app'
+import { APP_URL, sb, type Profile } from '../lib/supabase'
+import { settings, defaultSettings } from '../lib/settings'
+import { PALETTES, STYLES, BACKGROUNDS, levelFor } from '../lib/theme'
+import { JOIN_SOUNDS, sfx } from '../lib/sounds'
+import { alerts, toggleAlert } from '../lib/alerts'
+import { db } from '../lib/db'
+import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
+import { listDevices, getCam, levelMeter } from '../call/media'
+import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti } from '../ui/kit'
+import { NowPlayingEditor } from '../ui/NowPlaying'
+
+type Sec = 'profile' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about'
+const SECS: [Sec, string][] = [
+  ['profile', '🙂 Profile'],
+  ['look', '🎨 Look & feel'],
+  ['av', '🎥 Audio & video'],
+  ['alerts', '🔔 Alerts'],
+  ['privacy', '🔒 Privacy & lock'],
+  ['data', '📶 Data & storage'],
+  ['access', '♿ Accessibility'],
+  ['keys', '⌨️ Shortcuts'],
+  ['about', '📲 Install & about']
+]
+
+function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
+  return (
+    <div className="setrow">
+      <div className="grow">
+        <div style={{ fontWeight: 700 }}>{title}</div>
+        {desc && <div className="tiny sub">{desc}</div>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export default function Settings() {
+  const [sec, setSec] = useState<Sec>('profile')
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="row">
+        <button className="iconbtn" onClick={() => go('home')} aria-label="Back">
+          ←
+        </button>
+        <h1 style={{ margin: 0 }}>Settings</h1>
+      </div>
+      <div className="tabs">
+        {SECS.map(([id, l]) => (
+          <button key={id} className={'chip' + (sec === id ? ' on' : '')} onClick={() => setSec(id)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <motion.div key={sec} className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+        {sec === 'profile' && <ProfileSec />}
+        {sec === 'look' && <LookSec />}
+        {sec === 'av' && <AVSec />}
+        {sec === 'alerts' && <AlertsSec />}
+        {sec === 'privacy' && <PrivacySec />}
+        {sec === 'data' && <DataSec />}
+        {sec === 'access' && <AccessSec />}
+        {sec === 'keys' && <KeysSec />}
+        {sec === 'about' && <AboutSec />}
+      </motion.div>
+    </div>
+  )
+}
+
+function ProfileSec() {
+  const me = app.use((s) => s.me)!
+  const [name, setName] = useState(me.display_name)
+  const [status, setStatus] = useState(me.status_text)
+  const [np, setNp] = useState(false)
+  const lvl = levelFor(me.xp)
+  return (
+    <div className="col">
+      <div className="row">
+        <Avatar emoji={me.avatar} color={me.color} size={72} />
+        <div>
+          <div style={{ fontWeight: 900, fontSize: '1.2em' }}>{me.display_name}</div>
+          <div className="sub small">@{me.handle} · <span className="lvl">LVL {lvl}</span> · {me.xp} XP</div>
+        </div>
+      </div>
+      <label className="small sub">Name</label>
+      <div className="row">
+        <input className="in grow" value={name} maxLength={32} onChange={(e) => setName(e.target.value)} />
+        <button className="btn" onClick={() => updateProfile({ display_name: name.trim() || me.display_name })}>Save</button>
+      </div>
+      <label className="small sub">Status</label>
+      <div className="row">
+        <input className="in grow" placeholder="e.g. cramming for finals 😵" value={status} maxLength={80} onChange={(e) => setStatus(e.target.value)} />
+        <button className="btn" onClick={() => updateProfile({ status_text: status })}>Save</button>
+      </div>
+      <button className="btn" onClick={() => setNp(true)}>🎮🎵 Now playing (games & music)</button>
+      <label className="small sub">Avatar</label>
+      <div className="tabs">
+        {EMOJIS.map((e) => (
+          <button key={e} className={'chip' + (me.avatar === e ? ' on' : '')} style={{ fontSize: 20 }} onClick={() => updateProfile({ avatar: e })}>
+            {e}
+          </button>
+        ))}
+      </div>
+      <div className="row wrap" style={{ gap: 8 }}>
+        {COLORS.map((c) => (
+          <button key={c} onClick={() => updateProfile({ color: c })} style={{ width: 30, height: 30, borderRadius: '50%', background: c, outline: me.color === c ? '3px solid var(--text)' : 'none', outlineOffset: 2 }} aria-label={c} />
+        ))}
+      </div>
+      <Row title="Join sound" desc="Everyone hears this when you join a room">
+        <select className="in" style={{ width: 'auto' }} value={me.join_sound} onChange={(e) => { updateProfile({ join_sound: e.target.value }); JOIN_SOUNDS[e.target.value]?.play() }}>
+          {Object.entries(JOIN_SOUNDS).map(([k, v]) => (
+            <option key={k} value={k}>{v.name}</option>
+          ))}
+        </select>
+      </Row>
+      <Row title="Birthday" desc="Friends get a confetti banner on your day">
+        <input className="in" type="date" style={{ width: 'auto' }} value={me.birthday || ''} onChange={(e) => updateProfile({ birthday: e.target.value || null })} />
+      </Row>
+      <NowPlayingEditor open={np} onClose={() => setNp(false)} />
+    </div>
+  )
+}
+
+function LookSec() {
+  const s = settings.use()
+  const xp = app.use((a) => a.me?.xp || 0)
+  const lvl = levelFor(xp)
+  return (
+    <div className="col">
+      <h3>Color theme</h3>
+      <div className="grid3">
+        {PALETTES.map((p) => {
+          const locked = (p.level || 0) > lvl
+          return (
+            <motion.button
+              key={p.id}
+              whileTap={{ scale: 0.94 }}
+              disabled={locked}
+              onClick={() => { settings.set({ palette: p.id }); sfx('tick') }}
+              style={{ borderRadius: 16, padding: 10, background: p.bg, border: `2px solid ${s.palette === p.id ? p.accent : 'transparent'}`, color: p.text, textAlign: 'left', opacity: locked ? 0.5 : 1 }}
+            >
+              <div style={{ height: 34, borderRadius: 10, background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})` }} />
+              <div className="small" style={{ marginTop: 6, fontWeight: 700 }}>{p.name}</div>
+              {locked && <div className="tiny">🔒 Level {p.level}</div>}
+            </motion.button>
+          )
+        })}
+      </div>
+      <h3 style={{ marginTop: 10 }}>Style</h3>
+      <div className="row wrap">
+        {STYLES.map((x) => (
+          <button key={x.id} className={'chip' + (s.style === x.id ? ' on' : '')} onClick={() => settings.set({ style: x.id })} title={x.desc}>
+            {x.name}
+          </button>
+        ))}
+      </div>
+      <h3 style={{ marginTop: 10 }}>Animated background</h3>
+      <div className="row wrap">
+        {BACKGROUNDS.map((x) => (
+          <button key={x.id} className={'chip' + (s.background === x.id ? ' on' : '')} onClick={() => settings.set({ background: x.id })}>
+            {x.name}
+          </button>
+        ))}
+      </div>
+      <Row title="Room mode themes" desc="Study, workout, gaming and chill rooms each get their own colors and background">
+        <Toggle on={s.modeThemes} onChange={(v) => settings.set({ modeThemes: v })} />
+      </Row>
+      <Row title="Animations" desc="Turn off for a calmer, faster app">
+        <Toggle on={s.animations} onChange={(v) => settings.set({ animations: v })} />
+      </Row>
+      <Row title="Sounds" desc="Join sounds, message pings, soundboard">
+        <Toggle on={s.sounds} onChange={(v) => settings.set({ sounds: v })} />
+      </Row>
+      <button className="btn" onClick={() => confetti()}>🎉 Test confetti</button>
+    </div>
+  )
+}
+
+function AVSec() {
+  const s = settings.use()
+  const [devs, setDevs] = useState<{ cams: MediaDeviceInfo[]; mics: MediaDeviceInfo[]; speakers: MediaDeviceInfo[] }>({ cams: [], mics: [], speakers: [] })
+  const [testing, setTesting] = useState(false)
+  const [lvl, setLvl] = useState(0)
+  const vid = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    listDevices().then(setDevs)
+  }, [testing])
+  useEffect(() => {
+    if (!testing) return
+    let stream: MediaStream | null = null
+    let t = 0
+    let meter: ReturnType<typeof levelMeter> | null = null
+    ;(async () => {
+      try {
+        const cam = await getCam()
+        const mic = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: s.micId ? { ideal: s.micId } : undefined, noiseSuppression: s.noiseSuppression } })
+        stream = new MediaStream([cam, ...mic.getAudioTracks()])
+        if (vid.current) vid.current.srcObject = new MediaStream([cam])
+        meter = levelMeter(stream)
+        t = window.setInterval(() => setLvl(meter!.read()), 100)
+        listDevices().then(setDevs)
+      } catch {
+        toast('Camera or mic blocked. Allow them in your browser settings.', '🎥')
+        setTesting(false)
+      }
+    })()
+    return () => {
+      clearInterval(t)
+      meter?.stop()
+      stream?.getTracks().forEach((x) => x.stop())
+    }
+  }, [testing, s.camId, s.micId, s.videoQuality, s.noiseSuppression])
+  const pick = (list: MediaDeviceInfo[], val: string, key: 'camId' | 'micId' | 'speakerId', label: string) => (
+    <Row title={label}>
+      <select className="in" style={{ width: 170 }} value={val} onChange={(e) => settings.set({ [key]: e.target.value } as never)}>
+        <option value="">Default</option>
+        {list.map((d, i) => (
+          <option key={d.deviceId || i} value={d.deviceId}>{d.label || `${label} ${i + 1}`}</option>
+        ))}
+      </select>
+    </Row>
+  )
+  return (
+    <div className="col">
+      {testing ? (
+        <div className="col">
+          <video ref={vid} autoPlay muted playsInline style={{ width: '100%', borderRadius: 16, background: '#000', transform: s.mirrorSelf ? 'scaleX(-1)' : undefined }} />
+          <div className="xpbar" style={{ background: 'var(--soft)', height: 10 }}>
+            <div style={{ width: Math.min(100, lvl * 400) + '%', background: 'var(--grad)', transition: 'width .1s' }} />
+          </div>
+          <div className="tiny sub">Talk to see your mic level</div>
+          <button className="btn" onClick={() => setTesting(false)}>Stop test</button>
+        </div>
+      ) : (
+        <button className="btn primary" onClick={() => setTesting(true)}>🎥 Test camera & mic</button>
+      )}
+      {pick(devs.cams, s.camId, 'camId', 'Camera')}
+      {pick(devs.mics, s.micId, 'micId', 'Microphone')}
+      {devs.speakers.length > 0 && pick(devs.speakers, s.speakerId, 'speakerId', 'Speaker')}
+      <Row title="Video quality">
+        <select className="in" style={{ width: 'auto' }} value={s.videoQuality} onChange={(e) => settings.set({ videoQuality: e.target.value as never })}>
+          <option value="low">Low (saves data)</option>
+          <option value="medium">Medium</option>
+          <option value="high">HD</option>
+        </select>
+      </Row>
+      <Row title="Background" desc="Blur or replace what's behind you">
+        <select className="in" style={{ width: 'auto' }} value={s.bgEffect} onChange={(e) => settings.set({ bgEffect: e.target.value as never })}>
+          <option value="none">None</option>
+          <option value="blur">Blur</option>
+          <option value="strong-blur">Strong blur</option>
+          <option value="color">Solid color</option>
+        </select>
+      </Row>
+      {s.bgEffect === 'color' && (
+        <Row title="Background color">
+          <input type="color" value={s.bgColor} onChange={(e) => settings.set({ bgColor: e.target.value })} />
+        </Row>
+      )}
+      <Row title="Voice changer" desc="Fun for gaming nights">
+        <select className="in" style={{ width: 'auto' }} value={s.voiceFx} onChange={(e) => settings.set({ voiceFx: e.target.value as never })}>
+          <option value="none">Normal</option>
+          <option value="robot">🤖 Robot</option>
+          <option value="alien">👽 Alien</option>
+          <option value="radio">📻 Radio</option>
+          <option value="cave">🕳️ Cave echo</option>
+        </select>
+      </Row>
+      <Row title="Noise suppression" desc="Filters out fans, typing and background noise"><Toggle on={s.noiseSuppression} onChange={(v) => settings.set({ noiseSuppression: v })} /></Row>
+      <Row title="Echo cancellation"><Toggle on={s.echoCancellation} onChange={(v) => settings.set({ echoCancellation: v })} /></Row>
+      <Row title="Auto volume"><Toggle on={s.autoGain} onChange={(v) => settings.set({ autoGain: v })} /></Row>
+      <Row title="Mirror my video"><Toggle on={s.mirrorSelf} onChange={(v) => settings.set({ mirrorSelf: v })} /></Row>
+      <Row title="Join with mic off"><Toggle on={s.joinMuted} onChange={(v) => settings.set({ joinMuted: v })} /></Row>
+      <Row title="Join with camera off"><Toggle on={s.joinCamOff} onChange={(v) => settings.set({ joinCamOff: v })} /></Row>
+      <Row title="Push to talk" desc="Hold Space (or the mic button) to talk"><Toggle on={s.pushToTalk} onChange={(v) => settings.set({ pushToTalk: v })} /></Row>
+    </div>
+  )
+}
+
+function AlertsSec() {
+  const a = alerts.use()
+  const s = app.use()
+  const set = settings.use()
+  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied')
+  return (
+    <div className="col">
+      <p className="small sub">Pick people and groups. ZeeT pings you when they come online or a group opens.</p>
+      {perm !== 'granted' && typeof Notification !== 'undefined' && (
+        <button className="btn primary" onClick={() => Notification.requestPermission().then(setPerm)}>Allow notifications</button>
+      )}
+      <Row title="Friend & room alerts"><Toggle on={set.notifyFriends} onChange={(v) => settings.set({ notifyFriends: v })} /></Row>
+      <Row title="Message alerts"><Toggle on={set.notifyDMs} onChange={(v) => settings.set({ notifyDMs: v })} /></Row>
+      <Row title="Event reminders"><Toggle on={set.notifyEvents} onChange={(v) => settings.set({ notifyEvents: v })} /></Row>
+      <h3>People</h3>
+      {s.friends.filter((f) => f.status === 'accepted').map((f) => (
+        <Row key={f.profile.id} title={`${f.profile.avatar} ${f.profile.display_name}`}>
+          <Toggle on={a.people.includes(f.profile.id)} onChange={() => toggleAlert('people', f.profile.id)} />
+        </Row>
+      ))}
+      <h3>Groups</h3>
+      {s.rooms.map((r) => (
+        <Row key={r.id} title={`${r.emoji} ${r.name}`} desc="Alert when someone opens it">
+          <Toggle on={a.rooms.includes(r.id)} onChange={() => toggleAlert('rooms', r.id)} />
+        </Row>
+      ))}
+      <h3>Quiet hours</h3>
+      <div className="row">
+        <input className="in" type="time" value={a.quietStart} onChange={(e) => alerts.set({ quietStart: e.target.value })} />
+        <span>to</span>
+        <input className="in" type="time" value={a.quietEnd} onChange={(e) => alerts.set({ quietEnd: e.target.value })} />
+      </div>
+      <p className="tiny sub">Alerts arrive while ZeeT is open (or in the background on desktop). Lock-screen push alerts are coming in a later update.</p>
+    </div>
+  )
+}
+
+function PrivacySec() {
+  const me = app.use((s) => s.me)!
+  const s = app.use()
+  const set = settings.use()
+  const [pin, setPin] = useState('')
+  const [has, setHas] = useState(hasPasscode())
+  const [after, setAfter] = useState(lockAfterMinutes())
+  const [blocked, setBlocked] = useState<Profile[]>([])
+  useEffect(() => {
+    if (s.blocked.length) sb.from('zt_profiles').select('*').in('id', s.blocked).then(({ data }) => setBlocked((data as Profile[]) || []))
+    else setBlocked([])
+  }, [s.blocked])
+  return (
+    <div className="col">
+      <h3>🔢 Passcode on this device</h3>
+      <p className="tiny sub">Asks for a code when ZeeT opens. Stored only on this device.</p>
+      {has ? (
+        <>
+          <Row title="Lock after" desc="How long ZeeT can be in the background before it locks">
+            <select className="in" style={{ width: 'auto' }} value={after} onChange={(e) => { setAfter(+e.target.value); setLockAfterMinutes(+e.target.value) }}>
+              <option value={0}>Immediately</option>
+              <option value={1}>1 minute</option>
+              <option value={5}>5 minutes</option>
+              <option value={30}>30 minutes</option>
+            </select>
+          </Row>
+          <div className="row">
+            <button className="btn" onClick={() => app.set({ locked: true })}>🔒 Lock now</button>
+            <button className="btn danger" onClick={() => { clearPasscode(); setHas(false); toast('Passcode removed', '🔓') }}>Remove passcode</button>
+          </div>
+        </>
+      ) : (
+        <div className="row">
+          <input className="in grow code" inputMode="numeric" maxLength={6} placeholder="4–6 digits" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
+          <button className="btn primary" disabled={pin.length < 4} onClick={async () => { await setPasscode(pin); setPin(''); setHas(true); toast('Passcode set', '🔒') }}>Set</button>
+        </div>
+      )}
+      <div className="sep" />
+      <Row title="👻 Ghost mode" desc="Look offline to everyone while you use ZeeT">
+        <Toggle on={me.ghost} onChange={(v) => updateProfile({ ghost: v })} />
+      </Row>
+      <Row title="💨 Disappearing messages by default">
+        <select className="in" style={{ width: 'auto' }} value={set.disappearingDefault} onChange={(e) => settings.set({ disappearingDefault: +e.target.value })}>
+          <option value={0}>Off</option>
+          <option value={60}>1 minute</option>
+          <option value={3600}>1 hour</option>
+          <option value={86400}>1 day</option>
+        </select>
+      </Row>
+      <Row title="🚨 Panic button" desc="In a call, tap 🫣 (or press Esc twice) to cut your camera and mic and lock ZeeT instantly">
+        <span className="chip">🫣</span>
+      </Row>
+      <h3>🚫 Blocked</h3>
+      {blocked.length === 0 && <div className="small sub">Nobody blocked.</div>}
+      {blocked.map((b) => (
+        <Row key={b.id} title={`${b.avatar} ${b.display_name}`}>
+          <button className="btn sm" onClick={() => unblockUser(b.id)}>Unblock</button>
+        </Row>
+      ))}
+    </div>
+  )
+}
+
+function DataSec() {
+  const s = settings.use()
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    db.msgs.count().then(setCount)
+  }, [])
+  return (
+    <div className="col">
+      <Row title="Data saver" desc="Lower video quality and bandwidth"><Toggle on={s.dataSaver} onChange={(v) => settings.set({ dataSaver: v })} /></Row>
+      <Row title="Battery saver auto mode" desc="Switch on data saver when your battery drops below 20%"><Toggle on={s.batteryAuto} onChange={(v) => settings.set({ batteryAuto: v })} /></Row>
+      <div className="sep" />
+      <Row title="Messages on this device" desc="Chats are stored here, not on a server">
+        <b>{count}</b>
+      </Row>
+      <button
+        className="btn"
+        onClick={async () => {
+          const all = await db.msgs.toArray()
+          const blob = new Blob([JSON.stringify(all, null, 1)], { type: 'application/json' })
+          const a = document.createElement('a')
+          a.href = URL.createObjectURL(blob)
+          a.download = `zeet-messages-${new Date().toISOString().slice(0, 10)}.json`
+          a.click()
+        }}
+      >
+        💾 Export my messages
+      </button>
+      <button className="btn danger" onClick={async () => { if (confirm('Delete every message saved on this device?')) { await db.msgs.clear(); setCount(0); toast('Cleared', '🧹') } }}>
+        🧹 Clear all messages on this device
+      </button>
+      <button className="btn" onClick={() => { if (confirm('Reset all settings to default?')) settings.set(defaultSettings) }}>
+        ↺ Reset settings
+      </button>
+    </div>
+  )
+}
+
+function AccessSec() {
+  const s = settings.use()
+  return (
+    <div className="col">
+      <Row title="Text size">
+        <input type="range" min={0.85} max={1.4} step={0.05} value={s.textScale} onChange={(e) => settings.set({ textScale: +e.target.value })} />
+      </Row>
+      <Row title="Live captions" desc="Shows what people say as text (Chrome, Edge, Safari)"><Toggle on={s.captions} onChange={(v) => settings.set({ captions: v })} /></Row>
+      <Row title="High contrast"><Toggle on={s.highContrast} onChange={(v) => settings.set({ highContrast: v })} /></Row>
+      <Row title="Reduce motion"><Toggle on={!s.animations} onChange={(v) => settings.set({ animations: !v })} /></Row>
+    </div>
+  )
+}
+
+function KeysSec() {
+  const keys = [
+    ['M', 'Mute / unmute'],
+    ['V', 'Camera on / off'],
+    ['S', 'Share screen'],
+    ['H', 'Raise / lower hand'],
+    ['C', 'Open chat'],
+    ['Space (hold)', 'Push to talk'],
+    ['1–6', 'Quick reactions'],
+    ['Esc Esc', 'Panic: hide everything'],
+    ['L', 'Leave room']
+  ]
+  return (
+    <div className="col">
+      {keys.map(([k, d]) => (
+        <Row key={k} title={d}>
+          <span className="kbd">{k}</span>
+        </Row>
+      ))}
+    </div>
+  )
+}
+
+function AboutSec() {
+  const s = app.use()
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+  const standalone = matchMedia('(display-mode: standalone)').matches
+  const [qr, setQr] = useState(false)
+  return (
+    <div className="col">
+      <div className="row">
+        <img src="/icon-192.png" alt="" style={{ width: 64, borderRadius: 16 }} />
+        <div>
+          <b style={{ fontSize: '1.2em' }}>ZeeT</b>
+          <div className="small sub">Version 0.1.0 · made for friends</div>
+        </div>
+      </div>
+      {standalone ? (
+        <div className="small">✅ You're using the installed app.</div>
+      ) : s.installPrompt ? (
+        <button className="btn primary" onClick={() => s.installPrompt!.prompt()}>📲 Install ZeeT</button>
+      ) : isIOS ? (
+        <div className="card small">On iPhone/iPad: tap <b>Share</b> <span className="kbd">⬆️</span> in Safari, then <b>Add to Home Screen</b>.</div>
+      ) : (
+        <div className="card small">Use your browser menu → <b>Install app</b> or <b>Add to Home screen</b>. On Mac Safari: File → Add to Dock.</div>
+      )}
+      <button className="btn" onClick={() => setQr(true)}>🔳 QR to get the app on another device</button>
+      <Sheet open={qr} onClose={() => setQr(false)} title="Get ZeeT">
+        <div className="col center" style={{ alignItems: 'center' }}>
+          <QR text={APP_URL} />
+          <div className="small sub">{APP_URL.replace('https://', '')}</div>
+        </div>
+      </Sheet>
+      <p className="tiny sub">Calls connect directly between friends (peer-to-peer), so they're private and free. Best with up to about 6 people with cameras on at once.</p>
+    </div>
+  )
+}

@@ -1,0 +1,47 @@
+import Dexie, { type Table } from 'dexie'
+
+// Messages live on the device. Supabase only relays them.
+export type LocalMsg = {
+  id: string
+  thread: string // 'dm:<friendId>' or 'room:<roomId>'
+  from: string
+  name?: string
+  avatar?: string
+  text: string
+  kind: 'text' | 'image' | 'gif' | 'voice' | 'system'
+  data?: string // dataURL for image / voice
+  ts: number
+  expiresAt?: number // disappearing
+  ttl?: number
+  readAt?: number
+  mine?: boolean
+}
+
+export type Todo = { id: string; room: string; text: string; done: boolean; by: string; ts: number }
+
+class ZeetDB extends Dexie {
+  msgs!: Table<LocalMsg, string>
+  todos!: Table<Todo, string>
+  kv!: Table<{ k: string; v: unknown }, string>
+  constructor() {
+    super('zeet')
+    this.version(1).stores({
+      msgs: 'id, thread, ts, [thread+ts], expiresAt',
+      todos: 'id, room, ts',
+      kv: 'k'
+    })
+  }
+}
+export const db = new ZeetDB()
+
+export async function saveMsg(m: LocalMsg) {
+  await db.msgs.put(m)
+}
+export async function threadMsgs(thread: string, limit = 200) {
+  const rows = await db.msgs.where('[thread+ts]').between([thread, 0], [thread, Infinity]).reverse().limit(limit).toArray()
+  return rows.reverse()
+}
+export async function purgeExpired() {
+  await db.msgs.where('expiresAt').below(Date.now()).delete()
+}
+export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36))

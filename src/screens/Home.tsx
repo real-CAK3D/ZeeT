@@ -1,0 +1,249 @@
+import { useEffect, useState } from 'react'
+import { motion } from 'motion/react'
+import { app, go, toast, sendToUserLive } from '../lib/app'
+import { sb, type Room } from '../lib/supabase'
+import { levelFor, xpForLevel, MODE_THEMES } from '../lib/theme'
+import { Avatar, Sheet, Scanner, useNow } from '../ui/kit'
+import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
+import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
+
+type Ev = { id: number; title: string; starts_at: string; room_id: string }
+
+export async function myStreak(userId: string) {
+  const { data } = await sb.from('zt_attendance').select('day').eq('user_id', userId).order('day', { ascending: false }).limit(400)
+  const days = new Set((data || []).map((d) => d.day))
+  let n = 0
+  const d = new Date()
+  if (!days.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1)
+  while (days.has(d.toISOString().slice(0, 10))) {
+    n++
+    d.setDate(d.getDate() - 1)
+  }
+  return n
+}
+
+export default function Home() {
+  const s = app.use()
+  const me = s.me!
+  const now = useNow(30000)
+  const [streak, setStreak] = useState(0)
+  const [events, setEvents] = useState<Ev[]>([])
+  const [create, setCreate] = useState(false)
+  const [join, setJoin] = useState(false)
+  const [scan, setScan] = useState(false)
+  const [np, setNp] = useState(false)
+  const [code, setCode] = useState('')
+  const lvl = levelFor(me.xp)
+  const pct = ((me.xp - xpForLevel(lvl)) / (xpForLevel(lvl + 1) - xpForLevel(lvl))) * 100
+  const hour = new Date().getHours()
+  const hi = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Hey' : 'Good evening'
+  const friends = s.friends.filter((f) => f.status === 'accepted')
+  const onlineFriends = friends.filter((f) => s.online[f.profile.id])
+  const liveRooms = s.rooms.map((r) => ({ r, n: Object.values(s.online).filter((o) => o.room === r.id).length })).filter((x) => x.n > 0)
+  const isBday = me.birthday && me.birthday.slice(5) === new Date().toISOString().slice(5, 10)
+
+  useEffect(() => {
+    myStreak(me.id).then(setStreak)
+    if (s.rooms.length)
+      sb.from('zt_events')
+        .select('id,title,starts_at,room_id')
+        .gte('starts_at', new Date(Date.now() - 3600e3).toISOString())
+        .order('starts_at')
+        .limit(5)
+        .then(({ data }) => setEvents((data as Ev[]) || []))
+  }, [me.id, s.rooms.length])
+
+  // 10-minute reminders while the app is open
+  useEffect(() => {
+    for (const e of events) {
+      const mins = (Date.parse(e.starts_at) - now) / 60000
+      const key = 'zeet:rem:' + e.id
+      if (mins > 0 && mins <= 10 && !sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1')
+        const room = s.rooms.find((r) => r.id === e.room_id)
+        toast(`"${e.title}" starts in ${Math.ceil(mins)} min`, '⏰', room ? { label: 'Open', run: () => window.dispatchEvent(new CustomEvent('zeet:open-room', { detail: room })) } : undefined)
+      }
+    }
+  }, [events, now, s.rooms])
+
+  const openRoom = (r: Room) => window.dispatchEvent(new CustomEvent('zeet:open-room', { detail: r }))
+
+  return (
+    <div className="col" style={{ gap: 16 }}>
+      <div className="row between">
+        <div className="brand">
+          <img src="/icon-192.png" alt="" />
+          <span className="gradtext glow">ZeeT</span>
+        </div>
+        <button className="iconbtn" onClick={() => go('settings')} aria-label="Settings">
+          ⚙️
+        </button>
+      </div>
+
+      <motion.div className="hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+        <div className="row" style={{ position: 'relative', zIndex: 1 }}>
+          <Avatar emoji={me.avatar} color={me.color} size={58} />
+          <div className="grow">
+            <div style={{ fontSize: '1.35em', fontWeight: 900 }}>
+              {isBday ? `Happy birthday, ${me.display_name}! 🎂` : `${hi}, ${me.display_name}`}
+            </div>
+            <div className="row small" style={{ gap: 8, opacity: 0.95 }}>
+              <span className="lvl" style={{ background: '#fff3' }}>
+                LVL {lvl}
+              </span>
+              <span>🔥 {streak} day streak</span>
+            </div>
+            <div className="xpbar" style={{ marginTop: 8 }}>
+              <motion.div initial={{ width: 0 }} animate={{ width: pct + '%' }} transition={{ type: 'spring', stiffness: 60 }} />
+            </div>
+            <div className="tiny" style={{ opacity: 0.8, marginTop: 4 }}>
+              {me.xp} XP · {xpForLevel(lvl + 1) - me.xp} to level {lvl + 1} (1 XP per minute hanging out)
+            </div>
+          </div>
+        </div>
+        <button className="btn sm" style={{ marginTop: 12, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => setNp(true)}>
+          {me.game ? `🎮 ${me.game.title}` : me.listening ? `🎵 ${me.listening.track}` : '🎧 Set what you’re playing'}
+        </button>
+      </motion.div>
+
+      <div className="grid3" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+        {[
+          { icon: '✨', label: 'New room', run: () => setCreate(true) },
+          { icon: '🔢', label: 'Join code', run: () => setJoin(true) },
+          { icon: '📷', label: 'Scan QR', run: () => setScan(true) },
+          { icon: '🤝', label: 'Add friend', run: () => go('friends') }
+        ].map((a, i) => (
+          <motion.button key={a.label} className="card tap center" style={{ padding: '14px 6px' }} onClick={a.run} initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.05 * i }} whileTap={{ scale: 0.94 }}>
+            <div style={{ fontSize: 28 }}>{a.icon}</div>
+            <div className="small" style={{ fontWeight: 700 }}>
+              {a.label}
+            </div>
+          </motion.button>
+        ))}
+      </div>
+
+      {liveRooms.length > 0 && (
+        <section>
+          <h2>🔴 Live now</h2>
+          <div className="grid2">
+            {liveRooms.map(({ r, n }) => (
+              <motion.button key={r.id} className="card tap row" onClick={() => openRoom(r)} whileTap={{ scale: 0.97 }} style={{ textAlign: 'left', borderColor: MODE_THEMES[r.mode].accent }}>
+                <div style={{ fontSize: 30 }}>{r.emoji}</div>
+                <div className="grow">
+                  <b>{r.name}</b>
+                  <div className="small sub">
+                    {MODE_THEMES[r.mode].icon} {MODE_THEMES[r.mode].label} · {n} here
+                  </div>
+                </div>
+                <span className="btn primary sm">Drop in</span>
+              </motion.button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section>
+        <div className="row between">
+          <h2>👀 Who's around</h2>
+          <span className="sub small">
+            {onlineFriends.length}/{friends.length} online
+          </span>
+        </div>
+        {friends.length === 0 ? (
+          <div className="card empty">
+            <div className="big">👯</div>
+            No friends yet. Share your code from the Friends tab.
+          </div>
+        ) : (
+          <div className="col" style={{ gap: 8 }}>
+            {[...onlineFriends, ...friends.filter((f) => !s.online[f.profile.id])].slice(0, 12).map((f) => {
+              const o = s.online[f.profile.id]
+              return (
+                <div key={f.profile.id} className="card row" style={{ padding: 12, opacity: o ? 1 : 0.6 }}>
+                  <Avatar emoji={f.profile.avatar} color={f.profile.color} size={42} online={!!o && !o.room} live={!!o?.room} />
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <b>{f.profile.display_name}</b>
+                    <div className="tiny sub">{o?.room ? `In ${o.roomName}` : o ? 'Online' : 'Offline'}</div>
+                    <NowPlayingLine p={f.profile} compact />
+                  </div>
+                  <button className="iconbtn" title="Nudge" onClick={() => sendToUserLive(f.profile.id, 'nudge', {}).then(() => toast(`Nudged ${f.profile.display_name}`, '👉'))}>
+                    👉
+                  </button>
+                  {o?.room && s.rooms.find((r) => r.id === o.room) && (
+                    <button className="btn primary sm" onClick={() => openRoom(s.rooms.find((r) => r.id === o.room)!)}>
+                      Join
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      {events.length > 0 && (
+        <section>
+          <h2>📅 Coming up</h2>
+          <div className="col" style={{ gap: 8 }}>
+            {events.map((e) => (
+              <div key={e.id} className="card row">
+                <div style={{ fontSize: 26 }}>⏰</div>
+                <div className="grow">
+                  <b>{e.title}</b>
+                  <div className="small sub">
+                    {new Date(e.starts_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })} · {s.rooms.find((r) => r.id === e.room_id)?.name}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {s.installPrompt && (
+        <div className="card row">
+          <div style={{ fontSize: 30 }}>📲</div>
+          <div className="grow">
+            <b>Add ZeeT to your home screen</b>
+            <div className="small sub">Opens full-screen like a real app.</div>
+          </div>
+          <button className="btn primary sm" onClick={() => s.installPrompt!.prompt().then(() => app.set({ installPrompt: null }))}>
+            Install
+          </button>
+        </div>
+      )}
+
+      <CreateRoomSheet open={create} onClose={() => setCreate(false)} />
+      <Sheet open={join} onClose={() => setJoin(false)} title="Join with a code">
+        <div className="col">
+          <input className="in code center" style={{ fontSize: 26 }} maxLength={6} placeholder="ABC123" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoFocus />
+          <button
+            className="btn primary"
+            disabled={code.length < 6}
+            onClick={async () => {
+              const r = await joinByCode(code)
+              if (r) {
+                setJoin(false)
+                setCode('')
+                openRoom(r)
+              }
+            }}
+          >
+            Join
+          </button>
+        </div>
+      </Sheet>
+      <Sheet open={scan} onClose={() => setScan(false)} title="Scan a QR code">
+        {scan && (
+          <Scanner
+            onResult={(t) => {
+              setScan(false)
+              handleScan(t)
+            }}
+          />
+        )}
+      </Sheet>
+      <NowPlayingEditor open={np} onClose={() => setNp(false)} />
+    </div>
+  )
+}

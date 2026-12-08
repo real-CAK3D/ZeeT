@@ -1,0 +1,392 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { motion, AnimatePresence } from 'motion/react'
+import QRCode from 'qrcode'
+import jsQR from 'jsqr'
+import { app } from '../lib/app'
+import { settings } from '../lib/settings'
+import { currentBackground } from '../lib/theme'
+
+export function Avatar({ emoji, color, size = 44, online, live }: { emoji: string; color: string; size?: number; online?: boolean; live?: boolean }) {
+  return (
+    <div className="avatar" style={{ width: size, height: size, fontSize: size * 0.52, background: `radial-gradient(circle at 30% 25%, ${color}ee, ${color}88)` }}>
+      {emoji}
+      {(online || live) && <i className={'dot' + (live ? ' live' : '')} />}
+    </div>
+  )
+}
+
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return <button role="switch" aria-checked={on} aria-label={label} className={'toggle' + (on ? ' on' : '')} onClick={() => onChange(!on)} />
+}
+
+export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+  useEffect(() => {
+    if (!open) return
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [open, onClose])
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+          <motion.div
+            className="sheet"
+            initial={{ y: 80, opacity: 0, scale: 0.97 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 80, opacity: 0 }}
+            transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="grab" />
+            {title && (
+              <div className="row between" style={{ marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: '1.2em' }}>{title}</h3>
+                <button className="iconbtn" onClick={onClose} aria-label="Close">✕</button>
+              </div>
+            )}
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+export function Toasts() {
+  const toasts = app.use((s) => s.toasts)
+  return (
+    <div className="toasts">
+      <AnimatePresence>
+        {toasts.map((t) => (
+          <motion.div key={t.id} className="toast" initial={{ y: -30, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -20, opacity: 0 }} layout>
+            {t.icon && <span style={{ fontSize: 22 }}>{t.icon}</span>}
+            <span className="grow">{t.text}</span>
+            {t.action && (
+              <button
+                className="btn primary sm"
+                onClick={() => {
+                  t.action!.run()
+                  app.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) }))
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+/** Opening animation: logo drops in, then a shimmer runs across the crown and
+ *  ends with a sparkle on the crown's far-right point. */
+export function Splash({ onDone }: { onDone: () => void }) {
+  const anim = settings.get().animations
+  useEffect(() => {
+    const t = setTimeout(onDone, anim ? 2700 : 400)
+    return () => clearTimeout(t)
+  }, [onDone, anim])
+  return (
+    <motion.div className="splash" initial={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.08 }} transition={{ duration: 0.45 }} onClick={onDone}>
+      <motion.div
+        className="splash-logo"
+        initial={{ scale: 0.4, opacity: 0, rotate: -8 }}
+        animate={{ scale: 1, opacity: 1, rotate: 0 }}
+        transition={{ type: 'spring', stiffness: 160, damping: 13 }}
+      >
+        <img src="/logo.jpg" alt="ZeeT" draggable={false} />
+        {/* shimmer band clipped to the crown */}
+        <div className="crown-clip">
+          <div className="shimmer" />
+        </div>
+        {/* sparkle on the far-right crown point */}
+        <div className="sparkle">
+          <svg viewBox="0 0 40 40" width="100%" height="100%">
+            <path d="M20 0 L23 17 L40 20 L23 23 L20 40 L17 23 L0 20 L17 17 Z" fill="#fff" />
+          </svg>
+        </div>
+      </motion.div>
+      <motion.div className="sub" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 }} style={{ marginTop: 18, letterSpacing: 2, fontWeight: 800 }}>
+        HANG OUT WITH YOUR PEOPLE
+      </motion.div>
+    </motion.div>
+  )
+}
+
+/** Animated page background (follows the settings + room mode). */
+export function Background({ tick }: { tick?: unknown }) {
+  settings.use((s) => s.background + s.palette + s.modeThemes)
+  const kind = currentBackground()
+  void tick
+  const bubbles = useMemo(() => Array.from({ length: 16 }, (_, i) => ({ left: Math.random() * 100, size: 14 + Math.random() * 50, dur: 12 + Math.random() * 18, delay: -Math.random() * 20, i })), [])
+  if (kind === 'none') return null
+  if (kind === 'stars') return <Stars />
+  return (
+    <div className={'bgfx ' + kind}>
+      {kind === 'blobs' && (
+        <>
+          <div className="blob a" />
+          <div className="blob b" />
+          <div className="blob c" />
+        </>
+      )}
+      {kind === 'waves' && (
+        <>
+          <div className="wave" />
+          <div className="wave" />
+          <div className="wave" />
+        </>
+      )}
+      {kind === 'bubbles' && bubbles.map((b) => <div key={b.i} className="bub" style={{ left: b.left + '%', width: b.size, height: b.size, animationDuration: b.dur + 's', animationDelay: b.delay + 's' }} />)}
+      {kind === 'grid' && <div className="blob a" style={{ opacity: 0.2 }} />}
+    </div>
+  )
+}
+
+function Stars() {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = ref.current!
+    const ctx = c.getContext('2d')!
+    let raf = 0
+    const stars = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() * 0.8 + 0.2, tw: Math.random() * 6 }))
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#fff'
+    const draw = (t: number) => {
+      const w = (c.width = c.clientWidth * devicePixelRatio)
+      const h = (c.height = c.clientHeight * devicePixelRatio)
+      ctx.clearRect(0, 0, w, h)
+      for (const s of stars) {
+        s.y += 0.00008 * s.z
+        if (s.y > 1) s.y = 0
+        const a = 0.4 + 0.6 * Math.abs(Math.sin(t / 900 + s.tw))
+        ctx.globalAlpha = a * s.z
+        ctx.fillStyle = s.z > 0.85 ? accent : '#fff'
+        ctx.beginPath()
+        ctx.arc(s.x * w, s.y * h, s.z * 1.6 * devicePixelRatio, 0, 7)
+        ctx.fill()
+      }
+      if (settings.get().animations) raf = requestAnimationFrame(draw)
+    }
+    raf = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return (
+    <div className="bgfx">
+      <canvas ref={ref} />
+      <div className="blob a" style={{ opacity: 0.15 }} />
+    </div>
+  )
+}
+
+export function QR({ text, size = 220 }: { text: string; size?: number }) {
+  const [src, setSrc] = useState('')
+  useEffect(() => {
+    QRCode.toDataURL(text, { width: size * 2, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#120d24', light: '#ffffff' } }).then(setSrc)
+  }, [text, size])
+  return <div className="qrbox pop">{src && <img src={src} alt="QR code" style={{ width: size, height: size }} />}</div>
+}
+
+/** Camera QR scanner: native BarcodeDetector when available, jsQR fallback. */
+export function Scanner({ onResult }: { onResult: (text: string) => void }) {
+  const vid = useRef<HTMLVideoElement>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    let stream: MediaStream | null = null
+    let stop = false
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+    const BD = (window as any).BarcodeDetector
+    const detector = BD ? new BD({ formats: ['qr_code'] }) : null
+    ;(async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } })
+        const v = vid.current!
+        v.srcObject = stream
+        await v.play()
+        const loop = async () => {
+          if (stop) return
+          if (v.readyState >= 2) {
+            let found: string | null = null
+            if (detector) {
+              try {
+                const r = await detector.detect(v)
+                if (r[0]) found = r[0].rawValue
+              } catch {
+                /* ignore */
+              }
+            } else {
+              canvas.width = v.videoWidth
+              canvas.height = v.videoHeight
+              ctx.drawImage(v, 0, 0)
+              const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
+              const r = jsQR(img.data, img.width, img.height)
+              if (r) found = r.data
+            }
+            if (found) {
+              onResult(found)
+              return
+            }
+          }
+          setTimeout(loop, 200)
+        }
+        loop()
+      } catch {
+        setErr('Camera blocked. Allow camera access to scan QR codes.')
+      }
+    })()
+    return () => {
+      stop = true
+      stream?.getTracks().forEach((t) => t.stop())
+    }
+  }, [onResult])
+  return (
+    <div className="scanner">
+      {err ? <div className="empty">{err}</div> : <video ref={vid} playsInline muted />}
+      <p className="sub small center">Point your camera at a ZeeT QR code</p>
+    </div>
+  )
+}
+
+/** Confetti burst (canvas). Call confetti() anywhere. */
+export function confetti(opts: { count?: number; emoji?: string } = {}) {
+  if (!settings.get().animations) return
+  const c = document.createElement('canvas')
+  c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:300'
+  document.body.appendChild(c)
+  const ctx = c.getContext('2d')!
+  const dpr = devicePixelRatio
+  const w = (c.width = innerWidth * dpr)
+  const h = (c.height = innerHeight * dpr)
+  const cs = getComputedStyle(document.documentElement)
+  const colors = [cs.getPropertyValue('--accent'), cs.getPropertyValue('--accent2'), '#fbbf24', '#22c55e', '#60a5fa', '#fff']
+  const parts = Array.from({ length: opts.count || 140 }, () => ({
+    x: w / 2 + (Math.random() - 0.5) * w * 0.3,
+    y: h * 0.55,
+    vx: (Math.random() - 0.5) * 28 * dpr,
+    vy: (-Math.random() * 30 - 12) * dpr,
+    r: Math.random() * 6 + 4,
+    rot: Math.random() * 6,
+    vr: (Math.random() - 0.5) * 0.4,
+    color: colors[Math.floor(Math.random() * colors.length)]
+  }))
+  let frame = 0
+  const step = () => {
+    frame++
+    ctx.clearRect(0, 0, w, h)
+    for (const p of parts) {
+      p.vy += 1.1 * dpr
+      p.vx *= 0.985
+      p.x += p.vx
+      p.y += p.vy
+      p.rot += p.vr
+      ctx.save()
+      ctx.translate(p.x, p.y)
+      ctx.rotate(p.rot)
+      if (opts.emoji) {
+        ctx.font = `${p.r * 4 * dpr}px serif`
+        ctx.fillText(opts.emoji, 0, 0)
+      } else {
+        ctx.fillStyle = p.color
+        ctx.fillRect(-p.r * dpr, -p.r * 0.5 * dpr, p.r * 2 * dpr, p.r * dpr)
+      }
+      ctx.restore()
+    }
+    if (frame < 150) requestAnimationFrame(step)
+    else c.remove()
+  }
+  step()
+}
+
+/** Animated poll: bars spring to size, numbers pop, the winner gets a crown. */
+export function PollView({
+  q,
+  options,
+  counts,
+  myChoice,
+  closed,
+  onVote,
+  footer,
+  voters,
+  reveal
+}: {
+  q: string
+  options: string[]
+  counts: number[]
+  myChoice: number | null
+  closed: boolean
+  onVote: (i: number) => void
+  footer?: ReactNode
+  voters?: string[][]
+  reveal?: boolean
+}) {
+  const total = counts.reduce((a, b) => a + b, 0)
+  const max = Math.max(0, ...counts)
+  const showResults = myChoice !== null || closed || !!reveal
+  return (
+    <div>
+      <h3 style={{ fontSize: '1.1em' }}>📊 {q}</h3>
+      {options.map((o, i) => {
+        const pct = total ? Math.round((counts[i] / total) * 100) : 0
+        const win = closed && counts[i] === max && max > 0
+        return (
+          <motion.div
+            key={i}
+            className={'pollopt' + (myChoice === i ? ' mine' : '') + (win ? ' win' : '')}
+            onClick={() => !closed && onVote(i)}
+            whileTap={closed ? undefined : { scale: 0.96 }}
+            whileHover={closed ? undefined : { x: 4 }}
+            initial={{ opacity: 0, x: -16 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: i * 0.06, type: 'spring', stiffness: 300, damping: 22 }}
+          >
+            {showResults && <motion.div className="fill" initial={{ width: 0 }} animate={{ width: pct + '%' }} transition={{ type: 'spring', stiffness: 80, damping: 14 }} />}
+            <span>
+              {win && (
+                <motion.span initial={{ scale: 0, rotate: -40 }} animate={{ scale: [0, 1.4, 1], rotate: 0 }} style={{ display: 'inline-block', marginRight: 6 }}>
+                  👑
+                </motion.span>
+              )}
+              {o} {myChoice === i && '✓'}
+              {voters?.[i]?.length ? <span className="tiny sub"> · {voters[i].join(' ')}</span> : null}
+            </span>
+            {showResults && (
+              <motion.b key={counts[i]} initial={{ scale: 1.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 12 }}>
+                {pct}%
+              </motion.b>
+            )}
+          </motion.div>
+        )
+      })}
+      <div className="row between tiny sub">
+        <span>
+          {total} vote{total === 1 ? '' : 's'}
+          {closed ? ' · closed' : myChoice === null ? ' · tap to vote' : ' · tap to change'}
+        </span>
+        {footer}
+      </div>
+    </div>
+  )
+}
+
+export function useNow(ms = 1000) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms)
+    return () => clearInterval(t)
+  }, [ms])
+  return now
+}
+
+export function timeAgo(ts: number | string) {
+  const t = typeof ts === 'string' ? Date.parse(ts) : ts
+  const s = Math.round((Date.now() - t) / 1000)
+  if (s < 60) return 'just now'
+  if (s < 3600) return Math.floor(s / 60) + 'm'
+  if (s < 86400) return Math.floor(s / 3600) + 'h'
+  return Math.floor(s / 86400) + 'd'
+}
+
+export const EMOJIS = ['😎', '🦊', '🐼', '🐸', '🦄', '🐙', '👾', '🤖', '🐯', '🐨', '🦖', '🐧', '🍕', '🌮', '🔥', '⚡', '🌈', '🍀', '🎧', '🏀', '🎮', '📚', '💪', '🌙', '⭐', '🍩', '🐶', '🐱', '🦋', '🐝', '👑', '💜']
+export const COLORS = ['#8b5cf6', '#ec4899', '#d946ef', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#6366f1', '#ef4444', '#a3e635', '#64748b']
