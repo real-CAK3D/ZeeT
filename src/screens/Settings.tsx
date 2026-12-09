@@ -670,6 +670,9 @@ function PrivacySec() {
       <Row title="👻 Ghost mode" desc="Look offline to everyone while you use ZeeT">
         <Toggle on={me.ghost} onChange={(v) => updateProfile({ ghost: v })} />
       </Row>
+      <Row title="👀 Read receipts" desc="Let friends see “Seen” when you've read their messages">
+        <Toggle on={set.readReceipts !== false} onChange={(v) => settings.set({ readReceipts: v })} />
+      </Row>
       <Row title="💨 Disappearing messages by default">
         <select className="in" style={{ width: 'auto' }} value={set.disappearingDefault} onChange={(e) => settings.set({ disappearingDefault: +e.target.value })}>
           <option value={0}>Off</option>

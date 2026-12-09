@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react'
+import { OWNER } from './brand'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-08.2'
-export const LEGAL_UPDATED = 'December 8, 2026'
+export const LEGAL_VERSION = '2026-12-09'
+export const LEGAL_UPDATED = 'December 9, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
-  'Messages (private messages and room chat) are now saved on our servers for 90 days so staff can check reports and stop abuse.',
-  'Support tickets: report people, ask for help, and appeal, with staff who can pass things up to the creators.',
-  'Badges: community votes, limited numbered runs, automatic badges for active users, and a market to trade badges for points.',
-  'The app now counts how many minutes a day you have it open, to hand out badges like Day One fairly.'
+  'ZeeT is owned and run by ZayneCreations, who is named in these documents.',
+  "Phone notifications: if you turn them on, we keep your device's notification address so we can tell you about messages, calls and events.",
+  'Bug reports attach the app version, the screen you were on, your device type and recent errors, plus a screenshot if you add one.',
+  'Staff can mute, time out or ban accounts, and you can appeal from the ban screen.',
+  'Invites, the daily reward, stickers, polls, reactions and read receipts are covered, and you can download a copy of your data.'
 ]
 export const MIN_AGE = 13
 
@@ -80,7 +82,7 @@ export function Terms() {
   return (
     <>
       <p>
-        These Terms are an agreement between you and the creators of ZeeT ("we", "us"). By making an account or using ZeeT you agree to them, to our <b>Code of Conduct</b> and to our <b>Privacy Policy</b>. If you don't agree, please don't use ZeeT.
+        ZeeT is owned and run by <b>{OWNER}</b>. These Terms are an agreement between you and {OWNER} ("we", "us"). By making an account or using ZeeT you agree to them, to our <b>Code of Conduct</b> and to our <b>Privacy Policy</b>. If you don't agree, please don't use ZeeT.
       </p>
       <H>1. Who can use ZeeT</H>
       <p>
@@ -100,7 +102,7 @@ export function Terms() {
       </p>
       <H>5. Staff, support and moderation</H>
       <p>
-        ZeeT staff can warn you, remove content, take away badges or features, or suspend or ban accounts that break the rules. To check reports, staff with permission can read saved messages (see the Privacy Policy). You can contact staff or appeal a decision in Settings → Support; support and moderators can pass a ticket up to the admins and creators. We try to be fair, but we decide what's allowed.
+        ZeeT staff can warn you, remove content, take away badges or features, mute you (you can't send messages), time you out (you can't post or join calls), or ban accounts that break the rules. You'll see the reason when it happens. To check reports, staff with permission can read saved messages (see the Privacy Policy). You can contact staff or appeal a decision in Settings → Support; support and moderators can pass a ticket up to the admins and creators. We try to be fair, but we decide what's allowed.
       </p>
       <H>6. Other services</H>
       <p>
@@ -118,6 +120,10 @@ export function Terms() {
       <p>
         We may update these Terms. If the change matters, the app will ask you to read and accept the new version before you keep going.
       </p>
+      <H>10. Ownership</H>
+      <p>
+        The ZeeT app, its name, design, artwork and code belong to {OWNER}, except for open-source parts used under their own licences (listed in Settings → About). You may not copy or re-publish the app itself. © {Math.max(2026, new Date().getFullYear())} {OWNER}. All rights reserved.
+      </p>
     </>
   )
 }
@@ -126,7 +132,7 @@ export function Privacy() {
   return (
     <>
       <p>
-        This explains what ZeeT stores about you, why, and what you can do about it. We keep as little as we can, we don't sell your data, and there are no ads or trackers.
+        This explains what ZeeT stores about you, why, and what you can do about it. ZeeT is run by <b>{OWNER}</b>, who is responsible for your data here. We keep as little as we can, we don't sell your data, and there are no ads or trackers.
       </p>
       <H>What we store on our servers</H>
       <ul>
@@ -143,7 +149,7 @@ export function Privacy() {
           <b>Saved messages (safety records):</b> a copy of every private message and every room chat message is saved on our servers for <b>90 days</b>, including disappearing messages. We save the text, who sent it, who it went to and when. Photos and voice notes are saved only as a note that one was sent, not the photo or audio itself. These records are put together into one file per day. Only staff with the "read transcripts" permission (admins and creators) can search or read them, only to check reports and stop abuse, and every search and download is logged so staff can't snoop without it showing. After 90 days they're deleted automatically.
         </li>
         <li>
-          <b>Delivering messages:</b> while a private message waits to be delivered it also sits in a delivery box, which is emptied as soon as the other person's app picks it up. After that your messages live on your devices (and in the 90-day safety record above).
+          <b>Delivering messages:</b> while a private message waits to be delivered it also sits in a delivery box, which is emptied as soon as the other person's app picks it up. Reactions, poll votes and "Seen" receipts travel the same way (turn off read receipts in Settings if you don't want to send them). After that your messages live on your devices (and in the 90-day safety record above).
         </li>
         <li>
           <b>Badge market:</b> badges you own, their serial numbers, and badge sales (who sold, who bought, the price) are visible to everyone in ZeeT.
@@ -153,6 +159,21 @@ export function Privacy() {
         </li>
         <li>
           <b>Reports and support tickets:</b> what you write, plus any messages you choose to attach. Staff can read tickets sent to their level. The person you report never sees your report.
+        </li>
+        <li>
+          <b>Bug reports:</b> what you write, the app version, which screen you were on, your screen size, your browser and device type, the last few app errors, and a screenshot only if you add one.
+        </li>
+        <li>
+          <b>Phone notifications:</b> if you turn them on, the notification address your browser gives us for that device, and which alerts you want (messages, calls, events). Notifications say who it's from and what kind it is ("New message", "is calling"), never the message itself. They're delivered through your phone or browser maker's push service (for example Google, Apple or Mozilla).
+        </li>
+        <li>
+          <b>Stickers and pictures you upload:</b> profile pictures, banners, stickers you save, and bug screenshots.
+        </li>
+        <li>
+          <b>Invites and rewards:</b> who invited you (so they can get their reward), how many people you invited, and your daily reward streak.
+        </li>
+        <li>
+          <b>Moderation:</b> if staff mute, time out or ban you, the reason, who did it and when.
         </li>
       </ul>
       <H>What we don't store</H>
@@ -180,8 +201,12 @@ export function Privacy() {
       <ul>
         <li>Edit or remove profile details any time in Settings.</li>
         <li>Hide your music and games, go invisible (ghost mode), and block people.</li>
+        <li>Turn phone notifications and read receipts on or off in Settings.</li>
         <li>
-          <b>Delete your account</b> in Settings → Danger zone. This removes your profile and the data linked to it from our servers. Saved messages (safety records) and support tickets you were part of are kept until their normal 90-day deletion, so reports can still be checked, and then they're gone too.
+          <b>Download your data</b> in Settings → Account: your profile, activity and (if you choose) the messages on that device, as one file.
+        </li>
+        <li>
+          <b>Delete your account</b> in Settings → Danger zone. This removes your profile, the pictures you uploaded, your notification settings and the other data linked to it from our servers. Saved messages (safety records) and support tickets you were part of are kept until their normal 90-day deletion, so reports can still be checked, and then they're gone too.
         </li>
       </ul>
       <H>Changes</H>
