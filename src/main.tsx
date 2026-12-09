@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import { applyTheme } from './lib/theme'
 import { startUpdates } from './lib/updates'
+import { startWakeLock } from './lib/wakelock'
 import App from './App'
 import { LegalPage } from './ui/Legal'
 import { Landing } from './ui/Landing'
@@ -13,4 +14,6 @@ startUpdates()
 const doc = ({ '/terms': 'terms', '/privacy': 'privacy', '/conduct': 'conduct' } as Record<string, DocId>)[location.pathname.replace(/\/$/, '')]
 // /home is the public landing page (what ZeeT is, then View app)
 const landing = location.pathname.replace(/\/$/, '') === '/home'
+// ZeeT is a video app: keep the phone screen on while it's open (not on the info pages)
+if (!doc && !landing) startWakeLock()
 createRoot(document.getElementById('root')!).render(doc ? <LegalPage id={doc} /> : landing ? <Landing /> : <App />)

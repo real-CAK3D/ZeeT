@@ -2,18 +2,21 @@ import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import type { Profile } from '../lib/supabase'
 import { app, updateProfile, toast } from '../lib/app'
-import { GAMES, PLATFORMS, PLATFORM_ICON, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, type LanyardCheck } from '../lib/nowplaying'
+import { GAMES, PLATFORMS, PLATFORM_ICON, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, checkSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, type LanyardCheck } from '../lib/nowplaying'
 import { Sheet, Toggle } from './kit'
 import { Ico } from './icons'
+import { Check } from 'lucide-react'
+import { StatusLine } from './StatusEditor'
 
 /** small "now playing" lines under a friend */
 export function NowPlayingLine({ p, compact }: { p: Profile; compact?: boolean }) {
   const fresh = (at?: number) => at && Date.now() - at < 6 * 3600 * 1000
   const music = p.show_listening && p.listening && fresh(p.listening.at) ? p.listening : null
   const game = p.show_game && p.game && fresh(p.game.at) ? p.game : null
-  if (!music && !game) return p.status_text ? <div className="tiny sub">{p.status_text}</div> : null
+  if (!music && !game) return <StatusLine p={p} className="tiny" />
   return (
     <div className="col" style={{ gap: 3 }}>
+      <StatusLine p={p} className="tiny" fallback={false} />
       {music && (
         <a className="row tiny" href={music.url} target="_blank" rel="noreferrer" style={{ color: 'var(--text)', textDecoration: 'none', gap: 6 }} onClick={(e) => !music.url && e.preventDefault()}>
           {music.art ? <img src={music.art} alt="" style={{ width: 18, height: 18, borderRadius: 4 }} /> : <span><Ico e="🎵" /></span>}
@@ -45,13 +48,18 @@ export function NowPlayingLine({ p, compact }: { p: Profile; compact?: boolean }
 function Guide({ icon, title, sub, on, children }: { icon: string; title: string; sub?: string; on?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="card" style={{ padding: 12 }}>
+    <div className={'card guide' + (on ? ' linked' : '')} style={{ padding: 12 }}>
       <button className="row" style={{ width: '100%', textAlign: 'left', gap: 10 }} onClick={() => setOpen(!open)} aria-expanded={open}>
         <span style={{ fontSize: 22 }}><Ico e={icon} /></span>
         <span className="grow">
           <b>{title}</b>
-          {sub && <div className="tiny sub">{on && <><Ico e="✅" /> </>}{sub}</div>}
+          {sub && <div className="tiny sub">{sub}</div>}
         </span>
+        {on && (
+          <motion.span className="linkpill" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 15 }}>
+            <Check size={14} strokeWidth={3} /> Linked
+          </motion.span>
+        )}
         <span className="sub">{open ? '▲' : '▼'}</span>
       </button>
       {open && (
@@ -71,7 +79,7 @@ function DiscordGuide({ music }: { music?: boolean }) {
   const [seen, setSeen] = useState<LanyardCheck | null>(null)
   async function test() {
     const clean = (id || me.discord_id || '').trim()
-    if (!/^d{15,21}$/.test(clean)) return toast('Paste your Discord user ID first', '🤔')
+    if (!/^\d{15,21}$/.test(clean)) return toast('Paste your Discord user ID first', '🤔')
     setBusy(true)
     setSeen(await checkDiscord(clean))
     setBusy(false)
@@ -128,15 +136,15 @@ function DiscordGuide({ music }: { music?: boolean }) {
         <Ico e="🔍" /> Check what ZeeT can see
       </button>
       {seen && (
-        <div className="card small" style={{ borderColor: seen.ok ? 'var(--accent)' : 'var(--danger)' }}>
+        <div className={'card small linkresult ' + (seen.ok ? 'good' : 'bad')}>
           {!seen.ok ? (
             <><Ico e="❌" /> {seen.why}</>
           ) : seen.game ? (
-            <><Ico e="✅" /> Working. Right now you're playing <b>{seen.game}</b> ({seen.platform}).</>
+            <><span className="okdot"><Check size={14} strokeWidth={3} /></span> Working. Right now you're playing <b>{seen.game}</b> ({seen.platform}).</>
           ) : seen.song ? (
-            <><Ico e="✅" /> Working. Right now you're listening to <b>{seen.song}</b>.</>
+            <><span className="okdot"><Check size={14} strokeWidth={3} /></span> Working. Right now you're listening to <b>{seen.song}</b>.</>
           ) : (
-            <><Ico e="✅" /> Lanyard can see you. Nothing playing right now: start a game or a song and check again.</>
+            <><span className="okdot"><Check size={14} strokeWidth={3} /></span> Lanyard can see you. Nothing playing right now: start a game or a song and check again.</>
           )}
         </div>
       )}
@@ -155,6 +163,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
   const [artist, setArtist] = useState('')
   const [steam, setSteam] = useState(me?.steam_id || '')
   const [steamKey, setSteamKey] = useState('')
+  const [steamSeen, setSteamSeen] = useState<Awaited<ReturnType<typeof checkSteam>> | null>(null)
   const [spId, setSpId] = useState('')
   const list = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -254,13 +263,29 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
                   }
                   const id = await resolveSteam(steam)
                   if (!id) return toast(myKeys().steam_key ? 'Could not find that Steam profile' : 'Could not find that profile. Add your Steam key first, or paste the 17-digit ID', '🚂')
+                  const c = await checkSteam(id)
+                  setSteamSeen(c)
                   await updateProfile({ steam_id: id })
-                  toast('Steam linked, bet', '🚂')
+                  toast(c.ok ? `Steam linked as ${c.persona}, bet` : 'Steam linked, but: ' + c.why, '🚂')
                 }}
               >
                 {me.steam_id ? 'Update' : 'Link'}
               </button>
             </div>
+            {me.steam_id && (
+              <button className="btn sm ghost" onClick={async () => setSteamSeen(await checkSteam(me.steam_id!))}>
+                <Ico e="🔍" /> Check what ZeeT can see
+              </button>
+            )}
+            {steamSeen && (
+              <div className={'card small linkresult ' + (steamSeen.ok ? 'good' : 'bad')}>
+                {steamSeen.ok ? (
+                  <><span className="okdot"><Check size={14} strokeWidth={3} /></span> Linked as <b>{steamSeen.persona}</b>. {steamSeen.game ? <>Playing <b>{steamSeen.game}</b> right now.</> : 'Start a game and it shows up within a minute.'}</>
+                ) : (
+                  <><Ico e="❌" /> {steamSeen.why}</>
+                )}
+              </div>
+            )}
           </Guide>
           <div className="setrow">
             <span className="grow">Show my game to the gang</span>
@@ -298,8 +323,8 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
                   {myKeys().spotify_client_id
                     ? 'Using your own Spotify app.'
                     : sharedSpotify()
-                      ? "ZeeT's Spotify app only lets in people the creators added (Spotify allows 5). If it says no, set up your own below. It's free and takes 2 minutes."
-                      : 'Set up your own free Spotify app below to turn this on.'}
+                      ? "Using ZeeT's own Spotify app (yours as the creator)."
+                      : 'Spotify needs your own free Spotify app (about 2 minutes). Set it up below, then press Connect.'}
                 </p>
               </>
             )}

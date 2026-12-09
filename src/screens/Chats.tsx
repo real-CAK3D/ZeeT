@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { app, sendDM, clearThread, sendToUserLive, toast, reactTo, votePoll, markRead, sendTyping } from '../lib/app'
-import { sb } from '../lib/supabase'
+import { sb, type Profile } from '../lib/supabase'
 import { db, threadMsgs, type LocalMsg } from '../lib/db'
 import { settings } from '../lib/settings'
 import { Avatar, Sheet, timeAgo, useNow, Name, TitleTag, PollView } from '../ui/kit'
@@ -37,7 +37,8 @@ async function stickerBlob(file: File): Promise<Blob> {
 }
 /** pictures in chats must be inline or from ZeeT's own storage: a link elsewhere would reveal your IP to whoever runs that site */
 const MEDIA_PREFIX = sb.storage.from('zeet-media').getPublicUrl('x').data.publicUrl.slice(0, -1)
-const safeMedia = (u?: string) => !!u && (u.startsWith('data:image/') || u.startsWith(MEDIA_PREFIX))
+const safeMedia = (u?: string) => typeof u === 'string' && (u.startsWith('data:image/') || u.startsWith(MEDIA_PREFIX))
+const safeAudio = (u?: string) => typeof u === 'string' && (u.startsWith('data:audio/') || u.startsWith(MEDIA_PREFIX))
 async function myStickers(): Promise<string[]> {
   const { data } = await sb.from('zt_stickers').select('url').order('created_at', { ascending: false })
   return (data || []).map((r: any) => r.url)
@@ -68,6 +69,21 @@ export default function Chats() {
         if (m) out[f.profile.id] = m
       }
       setLast(out)
+    }
+    load()
+    window.addEventListener('zeet:msgs', load)
+    return () => window.removeEventListener('zeet:msgs', load)
+  }, [friends.length])
+
+  const [others, setOthers] = useState<Profile[]>([])
+  useEffect(() => {
+    // DM threads with people from my rooms who aren't in my gang
+    const load = async () => {
+      const threads = (await db.msgs.orderBy('thread').uniqueKeys()) as string[]
+      const ids = threads.filter((t) => t.startsWith('dm:')).map((t) => t.slice(3)).filter((id) => !friends.some((f) => f.profile.id === id))
+      if (!ids.length) return setOthers([])
+      const { data } = await sb.from('zt_profiles').select('*').in('id', ids.slice(0, 50))
+      setOthers((data || []) as Profile[])
     }
     load()
     window.addEventListener('zeet:msgs', load)
@@ -118,13 +134,32 @@ export default function Chats() {
           </motion.button>
         )
       })}
+      {others.length > 0 && (
+        <>
+          <h3 style={{ margin: '8px 0 0' }}><Ico e="🚪" /> From your rooms</h3>
+          {others.map((p) => (
+            <motion.button key={p.id} className="card tap row" style={{ textAlign: 'left', padding: 12 }} onClick={() => app.set((st) => ({ openDM: p.id, unread: { ...st.unread, [p.id]: 0 } }))}>
+              <Avatar emoji={p.avatar} color={p.color} size={40} url={p.avatar_url} flair={p.flair} />
+              <div className="grow"><b><Name p={p} /></b><div className="tiny sub">Not in your gang</div></div>
+              {(s.unread[p.id] || 0) > 0 && <span className="badge" style={{ position: 'static' }}>{s.unread[p.id]}</span>}
+            </motion.button>
+          ))}
+        </>
+      )}
     </div>
   )
 }
 
 function Thread({ friendId }: { friendId: string }) {
   const s = app.use()
-  const f = s.friends.find((x) => x.profile.id === friendId)?.profile
+  const friend = s.friends.find((x) => x.profile.id === friendId && x.status === 'accepted')?.profile
+  // not in my gang: someone from a room I'm in (the server checks they allow it)
+  const [peer, setPeer] = useState<Profile | null | undefined>(undefined)
+  useEffect(() => {
+    if (friend) return
+    sb.from('zt_profiles').select('*').eq('id', friendId).maybeSingle().then(({ data }) => setPeer((data as Profile) || null))
+  }, [friendId, !!friend])
+  const f = friend || peer || undefined
   const [msgs, setMsgs] = useState<LocalMsg[]>([])
   const [text, setText] = useState('')
   const [ttl, setTtl] = useState(settings.get().disappearingDefault)
@@ -188,7 +223,7 @@ function Thread({ friendId }: { friendId: string }) {
           </button>
           <b>Chat unavailable</b>
         </div>
-        <div className="card empty">This person isn't in your gang anymore, so this chat is closed.</div>
+        <div className="card empty">{peer === undefined ? 'Cooking…' : "You can't message this person. They're not in your gang or any of your rooms."}</div>
       </div>
     )
   const send = async (t = text) => {
@@ -269,12 +304,16 @@ function Thread({ friendId }: { friendId: string }) {
           <b><Name p={f} /></b>
           <NowPlayingLine p={f} compact />
         </div>
-        <button className="iconbtn" title="Voice call" aria-label="Voice call" onClick={() => callFriend(f, false)}>
-          <Ico i={Phone} />
-        </button>
-        <button className="iconbtn" title="Video call" aria-label="Video call" onClick={() => callFriend(f, true)}>
-          <Ico i={Video} />
-        </button>
+        {friend && (
+          <>
+            <button className="iconbtn" title="Voice call" aria-label="Voice call" onClick={() => callFriend(f, false)}>
+              <Ico i={Phone} />
+            </button>
+            <button className="iconbtn" title="Video call" aria-label="Video call" onClick={() => callFriend(f, true)}>
+              <Ico i={Video} />
+            </button>
+          </>
+        )}
         <button className="iconbtn" title="Nudge" onClick={() => sendToUserLive(f.id, 'nudge', {}).then(() => toast('Nudged!', '👉'))}>
           <Ico e="👉" />
         </button>
@@ -310,19 +349,19 @@ function Thread({ friendId }: { friendId: string }) {
                     onClick={() => !m.mine && saveSticker(m.data!).then(() => toast('Saved to your stickers', '🖼️'), (e) => toast(e.message, '⚠️'))}
                   />
                 )}
-                {m.kind === 'poll' && m.poll && (
+                {m.kind === 'poll' && m.poll && Array.isArray(m.poll.options) && (
                   <PollView
                     q={m.poll.q}
                     options={m.poll.options}
-                    counts={m.poll.options.map((_, i) => Object.values(m.poll!.votes).filter((v) => v === i).length)}
-                    myChoice={m.poll.votes[s.userId] ?? null}
+                    counts={m.poll.options.map((_, i) => Object.values(m.poll!.votes || {}).filter((v) => v === i).length)}
+                    myChoice={m.poll.votes?.[s.userId] ?? null}
                     closed={false}
                     reveal={!!m.mine}
                     onVote={(i) => votePoll(friendId, m.id, i)}
                   />
                 )}
-                {m.kind === 'voice' && m.data && <audio controls src={m.data} style={{ maxWidth: 220 }} />}
-                {m.text}
+                {m.kind === 'voice' && safeAudio(m.data) && <audio controls src={m.data} style={{ maxWidth: 220 }} />}
+                {typeof m.text === 'string' ? m.text : ''}
                 <div className="tiny" style={{ opacity: 0.65, marginTop: 2 }}>
                   {new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   {m.expiresAt && <> · <Ico e="💨" /> {Math.max(0, Math.round((m.expiresAt - Date.now()) / 1000))}s</>}

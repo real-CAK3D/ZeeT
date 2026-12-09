@@ -39,7 +39,7 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['apple-touch-icon.png', 'favicon.png', 'logo.jpg'],
       manifest: {
-        name: 'ZeeT',
+        name: 'ZeeT Chat™',
         short_name: 'ZeeT',
         description: 'Hang out with your friends: video, voice, study, workouts and games.',
         theme_color: '#000000',

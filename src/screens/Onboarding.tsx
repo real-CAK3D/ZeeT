@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { createProfile } from '../lib/app'
 import { sb } from '../lib/supabase'
@@ -24,6 +24,12 @@ export default function Onboarding() {
   const [pw2, setPw2] = useState('')
   const [human, setHuman] = useState(false)
   const h = (handle || name).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)
+  // private beta: is there a spot left?
+  const [beta, setBeta] = useState<{ beta: boolean; open: boolean; testers?: number; cap?: number; ends?: string } | null>(null)
+  useEffect(() => {
+    sb.rpc('zt_beta_status').then(({ data }) => data && setBeta(data))
+  }, [])
+  const full = !!beta?.beta && !beta.open && !localStorage.getItem('zeet:beta-pass')
 
   async function finish() {
     setBusy(true)
@@ -48,17 +54,31 @@ export default function Onboarding() {
           <div className="col center" style={{ alignItems: 'center' }}>
             <img src="/icon-192.png" alt="ZeeT" style={{ width: 110, borderRadius: 26, boxShadow: '0 0 40px #b026ff88' }} />
             <h1 style={{ marginTop: 14 }}>
-              Welcome to <span className="gradtext">ZeeT</span>
+              Welcome to <span className="gradtext">ZeeT Chat</span><sup className="tm">™</sup>
             </h1>
             <p className="sub">{welcome}</p>
-            <button className="btn primary block" onClick={() => setStep(agreed ? 1 : 5)}>
-              Wsg, let's go →
-            </button>
+            {beta?.beta && !full && (
+              <div className="betapill">
+                <Ico e="🧪" /> Private beta · {Math.max(0, (beta.cap || 5) - (beta.testers || 0))} of {beta.cap || 5} tester spots left. Testers get the <b>Beta Tester</b> and <b>Day One</b> badges.
+              </div>
+            )}
+            {full ? (
+              <div className="card betafull">
+                <b><Ico e="🧪" /> ZeeT is in a private beta</b>
+                <p className="small sub" style={{ margin: '6px 0 0' }}>
+                  All the tester spots are taken right now. It opens to everyone {beta?.ends ? 'on ' + new Date(beta.ends).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }) : 'soon'}. Come back then!
+                </p>
+              </div>
+            ) : (
+              <button className="btn primary block" onClick={() => setStep(agreed ? 1 : 5)}>
+                Wsg, let's go →
+              </button>
+            )}
             <button className="btn ghost block" onClick={() => setStep(9)}>
               I already have an account · Log in
             </button>
             <div className="tiny sub" style={{ marginTop: 6 }}>
-              <a href="/conduct" target="_blank">Code of Conduct</a> · <a href="/terms" target="_blank">Terms</a> · <a href="/privacy" target="_blank">Privacy</a>
+              <a href="/conduct" target="_blank">Code of Conduct</a> · <a href="/terms" target="_blank">Terms</a> · <a href="/privacy" target="_blank">Privacy</a> · <a href="/home#help">Can't get in? Get help</a>
             </div>
           </div>
         )}

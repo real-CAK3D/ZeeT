@@ -152,10 +152,21 @@ export function RoleBadges({ p, size = 64 }: { p: { roles?: string[]; app_role?:
   )
 }
 
-export function TitleTag({ flair }: { flair?: Flair | null }) {
+/** Title tag with a moving background for its tier. `burst` plays a quick pop when it first shows
+ *  (used on the profile card, like a mini profile effect). */
+export function TitleTag({ flair, burst }: { flair?: Flair | null; burst?: boolean }) {
   const t = item(flair?.title)
   if (!t) return null
-  return <span className={'titletag tier-' + t.tier}>{t.name}</span>
+  return (
+    <span className={'titletag tt-anim tier-' + t.tier + (burst ? ' tt-burst' : '')}>
+      {burst && (
+        <span className="tt-sparks" aria-hidden>
+          {Array.from({ length: 8 }, (_, i) => <i key={i} style={{ ['--a' as string]: i * 45 + 'deg' }} />)}
+        </span>
+      )}
+      <span className="tt-txt">{t.name}</span>
+    </span>
+  )
 }
 
 /** shrink an image file to a JPEG blob (max side px) */

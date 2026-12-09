@@ -33,9 +33,11 @@ const redirect = () => location.origin
 type Tok = { access: string; refresh: string; exp: number; cid?: string }
 const TOK = 'zeet:spotify'
 
-/** my own Spotify app's Client ID wins over the shared ZeeT one */
-export const spotifyClientId = () => myKeys().spotify_client_id || SHARED_SPOTIFY_ID || ''
-export const sharedSpotify = () => !!SHARED_SPOTIFY_ID
+/** ZeeT's own Spotify app is CAK3D's: Spotify only lets 5 named people into a dev app, so everyone
+ *  else brings their own free Spotify app (Client ID), which always wins. */
+const ownsSharedSpotify = () => app.get().me?.handle === 'cak3d'
+export const spotifyClientId = () => myKeys().spotify_client_id || (ownsSharedSpotify() ? SHARED_SPOTIFY_ID : '') || ''
+export const sharedSpotify = () => !!SHARED_SPOTIFY_ID && ownsSharedSpotify()
 export const spotifyAvailable = () => !!spotifyClientId()
 export const spotifyLinked = () => !!localStorage.getItem(TOK)
 
@@ -173,6 +175,16 @@ async function pollSteam() {
   }
 }
 
+/** what ZeeT can see on this Steam profile right now */
+export async function checkSteam(id: string): Promise<{ ok: boolean; persona?: string | null; game?: string | null; why?: string }> {
+  const r = await steamFetch('id=' + id)
+  if (!r) return { ok: false, why: 'No connection' }
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) return { ok: false, why: r.status === 503 ? 'Add your Steam key first (step 3)' : j.error || 'Steam is not responding' }
+  if (!j.persona) return { ok: false, why: 'Steam found no public profile with that ID. Check step 1 (Public profile)' }
+  return { ok: true, persona: j.persona, game: j.game }
+}
+
 // ================= Discord (via Lanyard): Xbox, PlayStation, PC games, Spotify =================
 // Works for anyone in the Lanyard Discord server (discord.gg/lanyard) with their
 // Xbox / PlayStation accounts connected in Discord and "Display on profile" on.
@@ -243,17 +255,4 @@ export const PLATFORMS = ['PC', 'Steam', 'PlayStation', 'Xbox', 'Nintendo Switch
 export const PLATFORM_ICON: Record<string, string> = {
   PC: '🖥️', Steam: '🚂', PlayStation: '🎮', Xbox: '❎', 'Nintendo Switch': '🍄', Mobile: '📱', Roblox: '🧱', 'Epic Games': '⚡', 'Battle.net': '⚔️', VR: '🥽', Browser: '🌐', Other: '🕹️'
 }
-export const GAMES = [
-  'Fortnite', 'Minecraft', 'Roblox', 'Call of Duty: Warzone', 'Call of Duty: Black Ops 6', 'Apex Legends', 'Valorant', 'League of Legends', 'Counter-Strike 2', 'Overwatch 2',
-  'Rocket League', 'Grand Theft Auto V', 'GTA Online', 'Grand Theft Auto VI', 'Red Dead Redemption 2', 'EA Sports FC 25', 'NBA 2K25', 'Madden NFL 25', 'Among Us', 'Fall Guys',
-  'Genshin Impact', 'Honkai: Star Rail', 'Zenless Zone Zero', 'Marvel Rivals', 'Destiny 2', 'Halo Infinite', 'Elden Ring', 'Elden Ring Nightreign', 'Baldur\'s Gate 3', 'Cyberpunk 2077',
-  'The Legend of Zelda: Tears of the Kingdom', 'Mario Kart 8 Deluxe', 'Mario Kart World', 'Super Smash Bros. Ultimate', 'Animal Crossing: New Horizons', 'Pokémon Scarlet & Violet', 'Pokémon Legends: Z-A', 'Splatoon 3', 'Super Mario Bros. Wonder',
-  'Stardew Valley', 'Terraria', 'Valheim', 'Palworld', 'Lethal Company', 'Phasmophobia', 'Dead by Daylight', 'Sea of Thieves', 'Helldivers 2', 'Rainbow Six Siege',
-  'PUBG: Battlegrounds', 'Dota 2', 'Team Fortress 2', 'Rust', 'ARK: Survival Ascended', 'Sons of the Forest', 'The Sims 4', 'Hogwarts Legacy', 'Spider-Man 2', 'God of War Ragnarök',
-  'Ghost of Tsushima', 'Ghost of Yōtei', 'The Last of Us Part II', 'Horizon Forbidden West', 'Astro Bot', 'Gran Turismo 7', 'Forza Horizon 5', 'Starfield', 'Skyrim', 'Fallout 4',
-  'Fallout 76', 'Diablo IV', 'World of Warcraft', 'Hearthstone', 'Path of Exile 2', 'Final Fantasy XIV', 'Final Fantasy VII Rebirth', 'Monster Hunter Wilds', 'Street Fighter 6', 'Tekken 8',
-  'Mortal Kombat 1', 'Brawl Stars', 'Clash Royale', 'Clash of Clans', 'Pokémon GO', 'Candy Crush', 'Subway Surfers', 'Geometry Dash', 'Chess.com', 'Wordle',
-  'Hollow Knight: Silksong', 'Hades II', 'Balatro', 'Celeste', 'Cuphead', 'It Takes Two', 'Split Fiction', 'Overcooked 2', 'Jackbox Party Pack', 'Gang Beasts',
-  'Beat Saber', 'Gorilla Tag', 'VRChat', 'Rec Room', 'Satisfactory', 'Factorio', 'Cities: Skylines II', 'Civilization VII', 'Age of Empires IV', 'Battlefield 6',
-  'Deadlock', 'The Finals', 'Delta Force', 'Escape from Tarkov', 'Warframe', 'No Man\'s Sky', 'Deep Rock Galactic', 'R.E.P.O.', 'Peak', 'Schedule I'
-].sort((a, b) => a.localeCompare(b))
+export { GAMES } from './games'

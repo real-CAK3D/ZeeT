@@ -478,6 +478,11 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                     {m.muted_until && Date.parse(m.muted_until) > Date.now() && ' · muted'}
                   </div>
                 </div>
+                {m.user_id !== s.userId && !m.banned && !s.blocked.includes(m.user_id) && (
+                  <button className="iconbtn" title="Message" aria-label={'Message ' + (m.zt_profiles?.display_name || '')} onClick={() => app.set((st) => ({ tab: 'chats', openDM: m.user_id, unread: { ...st.unread, [m.user_id]: 0 } }))}>
+                    <Ico e="💬" />
+                  </button>
+                )}
                 {m.user_id !== s.userId && myRank > roleRank(m.role) && myRank >= 2 && (
                   <select
                     className="in"

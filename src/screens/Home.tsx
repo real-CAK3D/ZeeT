@@ -13,8 +13,11 @@ import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
 import { Ico } from '../ui/icons'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
 import { Vibes } from '../ui/Vibes'
+import { openGangMap } from '../lib/gangmap'
 import { callFriend } from '../lib/calls'
 import { Phone } from 'lucide-react'
+import { StatusEditor, StatusLine } from '../ui/StatusEditor'
+import { activeStatus } from '../lib/presence'
 
 type Ev = { id: number; title: string; starts_at: string; room_id: string }
 
@@ -43,6 +46,7 @@ export default function Home() {
   const [join, setJoin] = useState(false)
   const [scan, setScan] = useState(false)
   const [np, setNp] = useState(false)
+  const [st, setSt] = useState(false)
   const [code, setCode] = useState('')
   const lvl = levelFor(me.xp)
   const pct = ((me.xp - xpForLevel(lvl)) / (xpForLevel(lvl + 1) - xpForLevel(lvl))) * 100
@@ -126,6 +130,10 @@ export default function Home() {
             </div>
           </div>
         </div>
+        <button className="herostatus" onClick={() => setSt(true)} aria-label="Set your status">
+          {activeStatus(me.presence) ? <StatusLine p={me} /> : <span><Ico e="💬" /> Set a status</span>}
+        </button>
+        <StatusEditor open={st} onClose={() => setSt(false)} />
         {npOn && (
           <button className="btn sm" style={{ marginTop: 12, marginRight: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => setNp(true)} data-help="np">
             {me.game ? <><Ico e="🎮" /> {me.game.title}</> : me.listening ? <><Ico e="🎵" /> {me.listening.track}</> : <><Ico e="🎧" /> Set what you’re playing</>}
@@ -180,6 +188,7 @@ export default function Home() {
       <section data-help="around">
         <div className="row between">
           <h2><Ico e="👀" /> Who's around</h2>
+          <button className="btn sm" onClick={openGangMap}><Ico e="🗺️" /> Map</button>
           <span className="sub small">
             {onlineFriends.length}/{friends.length} online
           </span>

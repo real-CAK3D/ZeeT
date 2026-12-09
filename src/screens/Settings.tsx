@@ -24,6 +24,9 @@ import { SupportCenter } from '../ui/Support'
 import { Ico, iconize } from '../ui/icons'
 import { HoloEditor } from '../ui/HoloEditor'
 import { ImageCropper } from '../ui/ImageCropper'
+import { StatusEditor, StatusLine } from '../ui/StatusEditor'
+import { activeStatus } from '../lib/presence'
+import { SectionTabs, type TabGroup } from '../ui/SectionTabs'
 
 type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'danger'
 const SECS: [Sec, string][] = [
@@ -39,6 +42,14 @@ const SECS: [Sec, string][] = [
   ['support', '🛟 Support'],
   ['about', '📲 Install & about'],
   ['danger', '⚠️ Danger zone']
+]
+
+const lbl = (id: Sec) => SECS.find((s) => s[0] === id)![1]
+const SEC_GROUPS: TabGroup<Sec>[] = [
+  { id: 'me', label: '🙂 Me', items: (['profile', 'account'] as Sec[]).map((id) => [id, lbl(id)]) },
+  { id: 'look', label: '🎨 Look & sound', items: (['look', 'av', 'access'] as Sec[]).map((id) => [id, lbl(id)]) },
+  { id: 'safe', label: '🔒 Alerts & privacy', items: (['alerts', 'privacy', 'data'] as Sec[]).map((id) => [id, lbl(id)]) },
+  { id: 'help', label: '🛟 Help & more', items: (['support', 'about', 'keys', 'danger'] as Sec[]).map((id) => [id, lbl(id)]) }
 ]
 
 function Row({ title, desc, children }: { title: React.ReactNode; desc?: React.ReactNode; children: React.ReactNode }) {
@@ -68,13 +79,7 @@ export default function Settings() {
         </button>
         <h1 style={{ margin: 0 }}>Settings</h1>
       </div>
-      <div className="tabs">
-        {SECS.map(([id, l]) => (
-          <button key={id} className={'chip' + (sec === id ? ' on' : '')} onClick={() => setSec(id)}>
-            {iconize(l)}
-          </button>
-        ))}
-      </div>
+      <SectionTabs groups={SEC_GROUPS} value={sec} onChange={setSec} />
       <motion.div key={sec} className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         {sec === 'profile' && <ProfileSec />}
         {sec === 'account' && <AccountSec onDanger={() => setSec('danger')} />}
@@ -96,7 +101,7 @@ export default function Settings() {
 function ProfileSec() {
   const me = app.use((s) => s.me)!
   const [name, setName] = useState(me.display_name)
-  const [status, setStatus] = useState(me.status_text)
+  const [st, setSt] = useState(false)
   const [np, setNp] = useState(false)
   const lvl = levelFor(me.xp)
   return (
@@ -116,11 +121,15 @@ function ProfileSec() {
         <button className="btn" onClick={() => updateProfile({ display_name: name.trim() || me.display_name })}>Save</button>
       </div>
       <AboutEditor />
-      <label className="small sub">Vibe</label>
-      <div className="row">
-        <input className="in grow" placeholder="e.g. cramming for finals 😵" value={status} maxLength={80} onChange={(e) => setStatus(e.target.value)} />
-        <button className="btn" onClick={() => updateProfile({ status_text: status })}>Save</button>
-      </div>
+      <label className="small sub">Status</label>
+      <button className="card tap row statusbtn" onClick={() => setSt(true)}>
+        <div className="grow" style={{ textAlign: 'left' }}>
+          <StatusLine p={me} fallback={false} />
+          {!activeStatus(me.presence) && <span className="sub small">Set a status, a countdown, or Busy so calls don't ring</span>}
+        </div>
+        <Ico e="✏️" />
+      </button>
+      <StatusEditor open={st} onClose={() => setSt(false)} />
       <button className="btn" onClick={() => setNp(true)}><Ico e="🎮" /> <Ico e="🎵" /> Now playing (games & music)</button>
       <label className="small sub">Avatar</label>
       <div className="tabs">
@@ -744,6 +753,9 @@ function PrivacySec() {
       <Row title={<><Ico e="👻" /> Ghost mode</>} desc="Look offline to everyone while you use ZeeT">
         <Toggle on={me.ghost} onChange={(v) => updateProfile({ ghost: v })} />
       </Row>
+      <Row title={<><Ico e="💬" /> DMs from people in my rooms</>} desc="Let people who share a room with you message you, even if they're not in your gang">
+        <Toggle on={me.dm_from_rooms !== false} onChange={(v) => updateProfile({ dm_from_rooms: v })} />
+      </Row>
       <Row title={<><Ico e="👀" /> Read receipts</>} desc="Let your gang see “Seen” when you've read their messages">
         <Toggle on={set.readReceipts !== false} onChange={(v) => settings.set({ readReceipts: v })} />
       </Row>
@@ -777,6 +789,7 @@ function DataSec() {
   }, [])
   return (
     <div className="col">
+      <Row title={<><Ico e="☀️" /> Keep screen on</>} desc="Stop your phone going to sleep while ZeeT is open"><Toggle on={s.keepAwake !== false} onChange={(v) => settings.set({ keepAwake: v })} /></Row>
       <Row title="Data saver" desc="Lower video quality and bandwidth"><Toggle on={s.dataSaver} onChange={(v) => settings.set({ dataSaver: v })} /></Row>
       <Row title="Battery saver auto mode" desc="Switch on data saver when your battery drops below 20%"><Toggle on={s.batteryAuto} onChange={(v) => settings.set({ batteryAuto: v })} /></Row>
       <div className="sep" />

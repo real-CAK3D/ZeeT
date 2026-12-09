@@ -8,6 +8,7 @@ import { Avatar, QR, Scanner, Sheet, Name, TitleTag } from '../ui/kit'
 import { NowPlayingLine } from '../ui/NowPlaying'
 import { Ico } from '../ui/icons'
 import { handleScan } from './Rooms'
+import { openGangMap } from '../lib/gangmap'
 
 export default function Friends() {
   const s = app.use()
@@ -25,9 +26,12 @@ export default function Friends() {
 
   return (
     <div className="col" style={{ gap: 14 }}>
-      <h1>Gang</h1>
+      <div className="row between">
+        <h1>Gang</h1>
+        <button className="btn" onClick={openGangMap}><Ico e="🗺️" /> Gang map</button>
+      </div>
       <div className="card row wrap">
-        <div className="grow">
+        <div className="grow" style={{ minWidth: 170 }}>
           <div className="small sub">Your gang code</div>
           <div className="code" style={{ fontSize: 26 }}>
             {me.friend_code}

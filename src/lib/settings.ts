@@ -17,6 +17,8 @@ export type Settings = {
   mirrorSelf: boolean
   videoQuality: 'low' | 'medium' | 'high'
   dataSaver: boolean
+  /** keep the phone screen on while ZeeT is open */
+  keepAwake: boolean
   batteryAuto: boolean
   joinMuted: boolean
   joinCamOff: boolean
@@ -73,6 +75,7 @@ export const defaultSettings: Settings = {
   mirrorSelf: true,
   videoQuality: 'medium',
   dataSaver: false,
+  keepAwake: true,
   batteryAuto: true,
   joinMuted: false,
   joinCamOff: false,

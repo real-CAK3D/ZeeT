@@ -48,7 +48,7 @@ const MAP: Record<string, Def> = {
   '🏷': [Tag], '🎖': [Award, 'gold'], '🆕': [Sparkles], '➖': [Minus], '📬': [Mailbox], '💔': [HeartCrack], '🎸': [Guitar], '✂': [Scissors],
   '📈': [TrendingUp], '💌': [Mail], '📧': [Mail], '♿': [Accessibility], '⌨': [Keyboard], '📸': [Camera], '🔗': [Link], '📵': [PhoneOff],
   '🚨': [Siren, 'bad'], '🧭': [Compass], '🗳': [Vote], '📎': [Paperclip], '📥': [Inbox], '🪄': [Wand2], '👻': [Ghost], '🗺': [Map],
-  '⚓': [Anchor], '🌿': [Leaf], '🌱': [Leaf, 'good'], '💓': [Activity], '🧱': [Shapes], '🗂': [Layers], '🌌': [Orbit], '🥽': [Glasses],
+  '🃏': [Layers, 'party'], '🎆': [PartyPopper, 'party'], '⚓': [Anchor], '🌿': [Leaf], '🌱': [Leaf, 'good'], '💓': [Activity], '🧱': [Shapes], '🗂': [Layers], '🌌': [Orbit], '🥽': [Glasses],
   '✔': [BadgeCheck, 'good'], '📢': [MessageSquareWarning], '🆙': [ArrowUp], '🙌': [PartyPopper], '🥳': [PartyPopper, 'party'],
   '💯': [BadgeCheck, 'good'], '🌟': [Star, 'gold'], '💫': [Sparkles], '🎡': [RefreshCw], '🏫': [GraduationCap], '🛒': [ShoppingBag],
   '🐣': [Egg], '🏃': [Footprints], '🦾': [BicepsFlexed], '📖': [BookOpen], '🥰': [Heart, 'love'], '💝': [Gift, 'love'], '☄': [Flame, 'hot'],

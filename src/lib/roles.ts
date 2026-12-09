@@ -78,6 +78,8 @@ export type AppConfig = {
   badge_votes: number
   market_fee: number
   daily_reward_mult: number
+  /** private beta: first `cap` testers, then `days` days from when it filled up (see migration 036) */
+  beta?: { on: boolean; cap: number; days: number; filled_at: string | null }
 }
 export const DEFAULT_CONFIG: AppConfig = {
   announcement: { on: false, text: '', color: '#b026ff', link: '' },

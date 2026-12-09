@@ -4,7 +4,7 @@ import { sb } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
 import { shopLive, SHOP, SLOTS, TIERS, fmtPts, shortPts, item, type Flair, type ShopItem, type Slot } from '../lib/shop'
 import { Avatar, Name, TitleTag, confetti, PointsCounter } from '../ui/kit'
-import { CardFx } from '../ui/ProfileCard'
+import { CardFx, ProfileFx } from '../ui/ProfileCard'
 import { sfx } from '../lib/sounds'
 import { BadgeMarket } from '../ui/Badges'
 import { fmtPts as fmtP } from '../lib/shop'
@@ -12,6 +12,7 @@ import { HeaderFx } from '../fx/HeaderFx'
 import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
 import { ScratchShop } from '../ui/ScratchCards'
 import { Ico } from '../ui/icons'
+import { SectionTabs } from '../ui/SectionTabs'
 
 export async function loadOwned(uid: string) {
   const { data } = await sb.from('zt_owned').select('item_id').eq('user_id', uid)
@@ -26,6 +27,13 @@ export function entranceBurst(glyph: string) {
   setTimeout(() => el.remove(), 1700)
   confetti({ count: 120, emoji: glyph })
 }
+
+const SLOT_GROUPS: { id: string; label: string; ids: string[] }[] = [
+  { id: 'pfp', label: '⭕ Avatar', ids: ['frame', 'avatar_fx'] },
+  { id: 'name', label: '✨ Name & title', ids: ['name_color', 'name_fx', 'title'] },
+  { id: 'card', label: '🪪 Profile card', ids: ['card_fx', 'header_fx', 'holo_fx', 'profile_fx'] },
+  { id: 'rooms', label: '🚪 In rooms', ids: ['entrance', 'bubble'] }
+]
 
 export default function Shop() {
   const me = app.use((s) => s.me)!
@@ -170,13 +178,11 @@ function FlairShop() {
         </div>
       )}
 
-      <div className="tabs">
-        {SLOTS.map((s) => (
-          <button key={s.id} className={'chip' + (slot === s.id ? ' on' : '')} onClick={() => { setSlot(s.id); setSel(null) }}>
-            <Ico e={s.icon} /> {s.name}
-          </button>
-        ))}
-      </div>
+      <SectionTabs
+        value={slot}
+        onChange={(v) => { setSlot(v); setSel(null) }}
+        groups={SLOT_GROUPS.map((g) => ({ id: g.id, label: g.label, items: SLOTS.filter((s) => g.ids.includes(s.id)).map((s) => [s.id, s.icon + ' ' + s.name] as [Slot, string]) }))}
+      />
       <div className="small sub" style={{ marginTop: -6 }}>{SLOTS.find((s) => s.id === slot)!.desc}</div>
 
       <div className="shop-grid">
@@ -260,10 +266,10 @@ function Swatch({ it, me, flair }: { it: ShopItem; me: NonNullable<ReturnType<ty
         <TitleTag flair={f} />
       </div>
     )
-  if (it.slot === 'card_fx')
+  if (it.slot === 'card_fx' || it.slot === 'profile_fx')
     return (
       <div className="shop-swatch" style={{ position: 'relative', width: '100%', borderRadius: 12, overflow: 'hidden', background: 'var(--bg2)' }}>
-        <CardFx flair={{ card_fx: it.id }} />
+        {it.slot === 'card_fx' ? <CardFx flair={{ card_fx: it.id }} /> : <ProfileFx flair={{ profile_fx: it.id }} />}
       </div>
     )
   if (it.slot === 'header_fx' || it.slot === 'holo_fx')

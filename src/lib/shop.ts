@@ -2,7 +2,7 @@ import raw from './shop.json'
 import { createStore } from './store'
 import { sb } from './supabase'
 
-export type Slot = 'frame' | 'avatar_fx' | 'name_color' | 'name_fx' | 'title' | 'card_fx' | 'entrance' | 'bubble' | 'header_fx' | 'holo_fx'
+export type Slot = 'frame' | 'avatar_fx' | 'name_color' | 'name_fx' | 'title' | 'card_fx' | 'entrance' | 'bubble' | 'header_fx' | 'holo_fx' | 'profile_fx'
 export type Tier = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
 export type ShopItem = { id: string; slot: Slot; name: string; price: number; tier: Tier; req_streak?: number; v?: string; anim?: string; glyphs?: string[] }
 export type Flair = Partial<Record<Slot, string>>
@@ -35,7 +35,8 @@ export const SLOTS: { id: Slot; icon: string; name: string; desc: string }[] = [
   { id: 'entrance', icon: '🚪', name: 'Entrances', desc: 'Everyone sees it when you join a room' },
   { id: 'bubble', icon: '💬', name: 'Chat bubbles', desc: 'Color your messages in rooms' },
   { id: 'header_fx', icon: '🌌', name: 'Headers', desc: 'A live animation across the top of your profile card' },
-  { id: 'holo_fx', icon: '🃏', name: 'Holo cards', desc: 'The holographic foil on your profile card, at full shine' }
+  { id: 'holo_fx', icon: '🃏', name: 'Holo cards', desc: 'The holographic foil on your profile card, at full shine' },
+  { id: 'profile_fx', icon: '🎆', name: 'Profile effects', desc: 'A quick animation that plays over your whole card when someone opens it' }
 ]
 
 export const TIERS: Record<Tier, { name: string; color: string }> = {

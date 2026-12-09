@@ -15,6 +15,7 @@ import { settings } from '../lib/settings'
 import { HeaderFx } from '../fx/HeaderFx'
 import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
 import { holoTune } from '../lib/holo'
+import { StatusLine } from './StatusEditor'
 
 type Extra = { friends: number; mutual: number; rooms_shared: number; is_friend: boolean }
 type GiftRow = { id: number; from_id: string; gift: string; note: string; created_at: string }
@@ -29,6 +30,30 @@ export function CardFx({ flair }: { flair?: Flair | null }) {
     <div className={'cardfx cardfx-' + it.id} aria-hidden>
       {it.glyphs?.map((g, i) => (
         <b key={i} style={{ ['--i' as string]: i }}>{g}</b>
+      ))}
+    </div>
+  )
+}
+
+/** Profile effect (swag shop): a quick animation over the whole card that plays when it opens,
+ *  then again every few seconds. Pure CSS; each particle gets its own spread from its index. */
+export function ProfileFx({ flair }: { flair?: Flair | null }) {
+  const it = item(flair?.profile_fx)
+  if (!it) return null
+  return (
+    <div className={'pfx pfx-' + it.id} aria-hidden>
+      {Array.from({ length: 16 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            ['--i' as string]: i,
+            ['--x' as string]: ((i * 37) % 100) + '%',
+            ['--dx' as string]: ((i * 53) % 180) - 90 + 'px',
+            ['--dy' as string]: -(70 + ((i * 29) % 130)) + 'px',
+            ['--d' as string]: (i % 8) * 0.07 + 's',
+            ['--h' as string]: (i * 47) % 360
+          }}
+        />
       ))}
     </div>
   )
@@ -123,6 +148,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const front = (
       <div className={'pcard style-' + style} style={{ ['--pc' as string]: p.color }}>
         <CardFx flair={p.flair} />
+        <ProfileFx flair={p.flair} />
         {p.flair?.header_fx && (
           <div className="pc-hdbg">
             <HeaderFx id={p.flair.header_fx} />
@@ -164,7 +190,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
               <Name p={p} />
             </h2>
             <RoleBadges p={p} size={58} />
-            <TitleTag flair={p.flair} />
+            <TitleTag flair={p.flair} burst />
             <div className="sub">
               @{p.handle}
               {p.pronouns && <> · {p.pronouns}</>}
@@ -181,7 +207,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
             <span className="live-dot" /> In <b>{online.roomName}</b>
           </div>
         )}
-        {p.status_text && <div className="pc-status">“{p.status_text}”</div>}
+        <StatusLine p={p} className="pc-status" />
         <div style={{ padding: '0 16px' }}>
           <NowPlayingLine p={p} />
         </div>

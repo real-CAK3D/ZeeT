@@ -1,9 +1,17 @@
 // Shared sign-up step for the test scripts: password twice + the "tap every X" human check.
 const CLASS = { cats: 'cat', dogs: 'dog', rockets: 'rocket', stars: 'star', hearts: 'heart', 'music notes': 'music', pizzas: 'pizza', ghosts: 'ghost', crowns: 'crown', controllers: 'gamepad-2' }
 export const TEST_PW = 'tpw-' + Math.random().toString(36).slice(2, 12)
+// test accounts carry the beta pass (G:/ZeeT-work/beta-pass.txt) so they never use up a private-beta spot
+import { readFileSync, existsSync } from 'node:fs'
+const PASS = existsSync('G:/ZeeT-work/beta-pass.txt') ? readFileSync('G:/ZeeT-work/beta-pass.txt', 'utf8').trim() : ''
 export async function passSignup(page, { tap = false, pw = TEST_PW } = {}) {
+  if (PASS) await page.evaluate((p) => localStorage.setItem('zeet:beta-pass', p), PASS)
   await page.getByPlaceholder('At least 8 characters').fill(pw)
   await page.getByPlaceholder('Type it again').fill(pw)
+  await passHuman(page, { tap })
+}
+/** the "tap every X" human check on its own (sign-up, landing-page help form) */
+export async function passHuman(page, { tap = false } = {}) {
   const want = await page.locator('.human .small b').nth(1).textContent()
   await page.waitForTimeout(1300) // the check refuses answers faster than a person
   const tiles = page.locator('.human-tile')

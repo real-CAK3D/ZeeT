@@ -40,6 +40,10 @@ export const db = new ZeetDB()
 export async function saveMsg(m: LocalMsg) {
   await db.msgs.put(m)
 }
+/** Store a message from someone else: never replaces one that's already stored. */
+export async function addMsg(m: LocalMsg) {
+  await db.msgs.add(m).catch(() => {})
+}
 export async function threadMsgs(thread: string, limit = 200) {
   const rows = await db.msgs.where('[thread+ts]').between([thread, 0], [thread, Infinity]).reverse().limit(limit).toArray()
   return rows.reverse()

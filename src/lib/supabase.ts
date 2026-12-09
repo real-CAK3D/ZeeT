@@ -17,6 +17,9 @@ export type Profile = {
   avatar: string
   color: string
   status_text: string
+  presence?: import('./presence').Presence | null
+  dm_from_rooms?: boolean
+  map_avatar?: import('./mapavatar').MapAvatar | null
   playing: string
   friend_code: string
   birthday: string | null

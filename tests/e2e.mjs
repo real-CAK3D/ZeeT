@@ -237,8 +237,10 @@ try {
   // the balance updates live (realtime on my own profile row), no reload needed
   const rich = await A.waitForFunction(() => Number(document.querySelector('h1 + .points .pcount')?.getAttribute('data-value') || 0) >= 2000000, null, { timeout: 120000 }).then(() => true, () => false)
   ok('points credited live', rich)
+  const GROUP = { Frames: 'Avatar', 'Avatar FX': 'Avatar', 'Name color': 'Name', 'Name FX': 'Name', Titles: 'Name', 'Card FX': 'Profile card', Entrances: 'In rooms' }
   const buy = async (tab, name) => {
-    await A.getByRole('button', { name: new RegExp(tab) }).first().click()
+    await A.locator('.sectabs-top button', { hasText: GROUP[tab] }).click()
+    await A.locator('.sectabs-sub button', { hasText: tab }).first().click()
     await A.locator('.shopcell', { hasText: name }).first().click()
     await A.getByRole('button', { name: /^Buy · / }).click()
     return vis(A.getByText(`${name} unlocked and equipped`), 8000)

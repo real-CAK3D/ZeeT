@@ -42,7 +42,18 @@ const kindWord = (v: boolean) => (v ? 'video call' : 'voice call')
 
 const send = (to: string, payload: Record<string, unknown>) => sendToUserLive(to, 'call', payload).catch(() => {})
 
-async function join(roomId: string, cam: boolean) {
+/** the 1:1 call we're in, so hanging up can mark it ended on the server */
+let liveCall: { id: string; room: string } | null = null
+window.addEventListener('zeet:left-room', (e) => {
+  const room = (e as CustomEvent<string>).detail
+  if (liveCall && liveCall.room === room) {
+    sb.rpc('zt_call_set', { p_id: liveCall.id, p_status: 'ended' })
+    liveCall = null
+  }
+})
+
+async function join(roomId: string, cam: boolean, callId?: string) {
+  if (callId) liveCall = { id: callId, room: roomId }
   const { data, error } = await sb.from('zt_rooms').select('*').eq('id', roomId).single()
   if (error || !data) return toast("Couldn't connect the call", '⚠️')
   window.dispatchEvent(new CustomEvent('zeet:join-call', { detail: { room: data as Room, cam } }))
@@ -52,7 +63,7 @@ async function join(roomId: string, cam: boolean) {
 export async function callFriend(p: CallPeer, video: boolean) {
   if (ring.get().r) return
   const { data, error } = await sb.rpc('zt_call_start', { p_to: p.id, p_video: video })
-  if (error || !data?.ok) return toast(data?.reason || error?.message || "Couldn't call", '📵')
+  if (error || !data?.ok) return toast(data?.reason || error?.message || "Couldn't call", data?.busy ? '🔕' : '📵')
   const me = app.get().me!
   ring.set({ r: { id: data.id, room_id: data.room_id, video, peer: p, dir: 'out', phase: 'ringing' } })
   sound('out')
@@ -95,7 +106,7 @@ export async function answerCall() {
   send(r.peer.id, { t: 'answer', id: r.id })
   logCall(r.peer.id, `📞 ${r.video ? 'Video' : 'Voice'} call with ${r.peer.display_name}`, false)
   clear()
-  join(r.room_id, r.video)
+  join(r.room_id, r.video, r.id)
 }
 
 export async function declineCall() {
@@ -128,7 +139,8 @@ export async function callAgain() {
 function incoming(r: Ring) {
   const cur = ring.get().r
   if (cur && cur.id !== r.id) {
-    // already on another ring: tell them we're busy
+    // already on another ring: tell them we're busy (and close the call record)
+    sb.rpc('zt_call_set', { p_id: r.id, p_status: 'declined' })
     send(r.peer.id, { t: 'decline', id: r.id })
     return
   }
@@ -162,7 +174,7 @@ window.addEventListener('zeet:call', (e) => {
   if (!r || r.id !== d.id) return
   if (d.t === 'answer' && r.dir === 'out') {
     clear()
-    join(r.room_id, r.video)
+    join(r.room_id, r.video, r.id)
   } else if (d.t === 'decline' && r.dir === 'out') {
     clearTimeout(timer)
     sound(null)

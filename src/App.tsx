@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { app, boot, go, toast, joinGroup, refreshMe, pullMail, type Tab } from './lib/app'
 import { sb, type Room } from './lib/supabase'
@@ -35,6 +35,8 @@ import Call from './call/Call'
 import PreJoin from './call/PreJoin'
 import { Ico } from './ui/icons'
 import { Ringer } from './call/Ringer'
+import { gangMap } from './lib/gangmap'
+const GangMap = lazy(() => import('./ui/GangMap'))
 import { checkRinging } from './lib/calls'
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
@@ -67,6 +69,7 @@ export default function App() {
   const [splash, setSplash] = useState(true)
   const [err, setErr] = useState('')
   const s = app.use()
+  const mapOpen = gangMap.use((m) => m.open)
   const cfg = config.use()
   const showHelp = settings.use((x) => x.showHelp)
   const showBug = settings.use((x) => x.showBug)
@@ -321,6 +324,11 @@ export default function App() {
       </AnimatePresence>
       {roomDetail && s.me && <RoomDetail roomId={roomDetail} onClose={() => setRoomDetail(null)} />}
       {s.me && <Ringer />}
+      {s.me && mapOpen && (
+        <Suspense fallback={null}>
+          <GangMap />
+        </Suspense>
+      )}
       {inCall && s.me && <Call room={inCall.room} me={s.me} mic={inCall.mic} cam={inCall.cam} onLeave={() => setInCall(null)} />}
       <AnimatePresence>{splash && <Splash onDone={doneSplash} />}</AnimatePresence>
       {s.locked && !splash && <LockScreen />}

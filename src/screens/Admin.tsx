@@ -7,11 +7,13 @@ import { Avatar, Name, RoleBadge, RoleArt, RoleBadges, Toggle, openProfile, time
 import { ModPanel, restrictionOf } from '../ui/Moderation'
 import { Tickets, BadgesAdmin, Transcripts, AuditLog, ShopAdmin, ROLE_ART_EXTRA } from './AdminExtra'
 import { ScratchAdmin } from './AdminScratch'
+import { BetaAdmin } from './AdminBeta'
 import { Ico, iconize } from '../ui/icons'
+import { SectionTabs } from '../ui/SectionTabs'
 
 const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`).concat(ROLE_ART_EXTRA)
 
-type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'shop' | 'scratch' | 'app' | 'services'
+type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'shop' | 'scratch' | 'app' | 'beta' | 'services'
 
 // Supabase / Vercel free-tier limits, for the usage bars
 const DB_LIMIT = 500 * 1024 * 1024
@@ -19,6 +21,13 @@ const STORAGE_LIMIT = 1024 * 1024 * 1024
 
 const fmtBytes = (b: number) => (b > 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB')
 const fmtN = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : n.toLocaleString())
+
+const ADMIN_GROUPS: { id: string; label: string; ids: Sec[] }[] = [
+  { id: 'people', label: '👥 People', ids: ['users', 'roles', 'tickets'] },
+  { id: 'records', label: '📊 Stats & records', ids: ['overview', 'transcripts', 'audit'] },
+  { id: 'economy', label: '🛍️ Economy', ids: ['shop', 'scratch', 'badges'] },
+  { id: 'app', label: '🎛️ App', ids: ['app', 'beta', 'services'] }
+]
 
 export default function Admin() {
   const me = app.use((s) => s.me)!
@@ -34,6 +43,7 @@ export default function Admin() {
     ['shop', '🛍️ Swag shop items', 'manage_app'],
     ['scratch', '🎟️ Scratch & Lotto', 'manage_app'],
     ['app', '🎛️ App settings', 'manage_app'],
+    ['beta', '🧪 Private beta', 'manage_app'],
     ['services', '🔑 Services & keys', 'manage_services']
   ]
   const mine = secs.filter((s) => can(me.roles, s[2]))
@@ -48,13 +58,11 @@ export default function Admin() {
         <h1 style={{ margin: 0 }}>Admin</h1>
         <RoleBadge role={me.roles[0] || me.app_role} />
       </div>
-      <div className="tabs">
-        {mine.map(([id, l]) => (
-          <button key={id} className={'chip' + (sec === id ? ' on' : '')} onClick={() => setSec(id)}>
-            {iconize(l)}
-          </button>
-        ))}
-      </div>
+      <SectionTabs
+        value={sec}
+        onChange={setSec}
+        groups={ADMIN_GROUPS.map((g) => ({ id: g.id, label: g.label, items: mine.filter((m) => g.ids.includes(m[0])).map(([id, l]) => [id, l] as [Sec, string]) }))}
+      />
       <motion.div key={sec} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="col" style={{ gap: 12 }}>
         {sec === 'overview' && <Overview />}
         {sec === 'users' && <Users />}
@@ -66,6 +74,7 @@ export default function Admin() {
         {sec === 'shop' && <ShopAdmin />}
         {sec === 'scratch' && <ScratchAdmin />}
         {sec === 'app' && <AppSettings />}
+        {sec === 'beta' && <BetaAdmin />}
         {sec === 'services' && <Services />}
       </motion.div>
     </div>

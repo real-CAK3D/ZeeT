@@ -2,7 +2,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { sb, privateChannel, roleRank, type Room, type Profile } from '../lib/supabase'
 import { createStore } from '../lib/store'
 import { settings } from '../lib/settings'
-import { uid, saveMsg, type LocalMsg } from '../lib/db'
+import { uid, saveMsg, addMsg, type LocalMsg } from '../lib/db'
 import { playJoin, sfx, SOUNDBOARD, vibrate } from '../lib/sounds'
 import { P2PEngine, type CallEngine, type Signal } from './engine'
 import { getMic, getCam, voiceFx, backgroundFx, levelMeter, type VoicePipe, type VideoPipe } from './media'
@@ -60,13 +60,29 @@ export type CallState = {
   unreadChat: number
 }
 
-const ROOM_EVENTS = ['sig', 'chat', 'react', 'sound', 'act', 'state-req', 'state-full', 'caption', 'force', 'hist-req', 'hist']
+/** Shape-check a chat line that came over the room channel. */
+function cleanRoomMsg(raw: any, roomId: string): LocalMsg | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || typeof raw.from !== 'string') return null
+  return {
+    ...raw,
+    id: raw.id.slice(0, 80),
+    thread: 'room:' + roomId,
+    text: typeof raw.text === 'string' ? raw.text.slice(0, 4000) : '',
+    name: typeof raw.name === 'string' ? raw.name.slice(0, 60) : '',
+    ts: Number.isFinite(raw.ts) ? Math.min(raw.ts, Date.now() + 60000) : Date.now(),
+    mine: false
+  }
+}
+
+const ROOM_EVENTS = ['sig', 'chat', 'react', 'sound', 'act', 'state-req', 'state-full', 'caption', 'hist-req', 'hist']
 
 export class RoomSession {
   peerId = uid()
   room: Room
   meProfile: Profile
   ch!: RealtimeChannel
+  /** server-only control channel: mod actions arrive here, checked by zt_room_force / zt_room_stage */
+  ctl?: RealtimeChannel
   engine: CallEngine
   store = createStore<CallState>({
     status: 'idle',
@@ -211,6 +227,7 @@ export class RoomSession {
       return this.releaseMedia()
     }
     this.store.set({ status: 'live' })
+    this.joinControl()
     playJoin(this.meProfile.join_sound)
     if (this.meProfile.flair?.entrance) window.dispatchEvent(new CustomEvent('zeet:entrance', { detail: { id: this.meProfile.flair.entrance, name: this.meProfile.display_name } }))
     this.send('state-req', { from: this.peerId })
@@ -236,6 +253,7 @@ export class RoomSession {
   async leave() {
     if (this.left || this.store.get().status === 'left') return
     this.left = true
+    window.dispatchEvent(new CustomEvent('zeet:left-room', { detail: this.room.id }))
     this.logTime()
     this.setCaptions(false)
     this.timers.forEach((t) => clearInterval(t))
@@ -249,6 +267,7 @@ export class RoomSession {
     try {
       await this.ch?.untrack()
       await sb.removeChannel(this.ch)
+      if (this.ctl) await sb.removeChannel(this.ctl)
     } catch {
       /* ignore */
     }
@@ -376,9 +395,11 @@ export class RoomSession {
         if (p.to === this.peerId) this.engine.handleSignal(p.from, p.sig as Signal)
         break
       case 'chat': {
-        const m = p as LocalMsg
-        m.mine = false
-        saveMsg(m)
+        // room broadcasts can't prove who sent them: keep them in this room's thread,
+        // never mark them as mine, and never let them overwrite a stored message
+        const m = cleanRoomMsg(p, this.room.id)
+        if (!m || this.store.get().chat.some((x) => x.id === m.id)) break
+        addMsg(m)
         this.store.set((s) => ({ chat: [...s.chat, m].slice(-300), unreadChat: this.chatOpen ? 0 : s.unreadChat + 1 }))
         if (!this.shared.get().focus) sfx('message')
         break
@@ -390,11 +411,8 @@ export class RoomSession {
         if (!this.shared.get().focus) SOUNDBOARD[p.id]?.play()
         break
       case 'act': {
-        // only mods and up may switch stage mode or pick speakers
-        if (String(p.t || '').startsWith('stage/')) {
-          const sender = Object.values(this.store.get().peers).find((x) => x.peerId === p._from)
-          if (!sender || roleRank(sender.role) < 2) break
-        }
+        // stage actions only count when they come from the server (control channel)
+        if (String(p.t || '').startsWith('stage/')) break
         this.applyAction(p as Action, false)
         break
       }
@@ -414,34 +432,14 @@ export class RoomSession {
       case 'hist':
         if (p.to === this.peerId) {
           const known = new Set(this.store.get().chat.map((m) => m.id))
-          const add = (p.msgs as LocalMsg[]).filter((m) => !known.has(m.id)).map((m) => ({ ...m, mine: m.from === this.meProfile.id }))
-          add.forEach((m) => saveMsg(m))
+          const add = (Array.isArray(p.msgs) ? p.msgs : []).map((m: unknown) => cleanRoomMsg(m, this.room.id)).filter((m: LocalMsg | null): m is LocalMsg => !!m && !known.has(m.id))
+          add.forEach((m: LocalMsg) => addMsg(m))
           this.store.set((s) => ({ chat: [...add, ...s.chat].sort((a, b) => a.ts - b.ts).slice(-300) }))
         }
         break
       case 'caption':
         this.store.set((s) => ({ captions: { ...s.captions, [p.from]: { from: p.from, name: p.name, text: p.text, at: Date.now() } } }))
         break
-      case 'force': {
-        if (p.target !== this.meProfile.id && p.target !== '*') break
-        // only mods and up (as the sender appears in the room) may force things on others
-        const sender = Object.values(this.store.get().peers).find((x) => x.peerId === p.from)
-        if (!sender || roleRank(sender.role) < 2) break
-        if (p.what === 'mute') {
-          this.setMic(false)
-          window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: `${p.name} muted you`, icon: '🔇' } }))
-        } else if (p.what === 'cam-off') {
-          this.setCam(false)
-        } else if (p.what === 'kick') {
-          window.dispatchEvent(new CustomEvent('zeet:kicked', { detail: { room: this.room.id, by: p.name } }))
-        } else if (p.what === 'lower-hand') {
-          this.setHand(false)
-        } else if (p.what === 'role') {
-          this.store.set({ role: p.role })
-          this.updateMe({ role: p.role })
-        }
-        break
-      }
     }
   }
 
@@ -451,8 +449,48 @@ export class RoomSession {
     return Object.values(this.store.get().peers).every((p) => p.joinedAt > me.joinedAt || (p.joinedAt === me.joinedAt && p.peerId > me.peerId))
   }
 
+  // ---------- server control channel ----------
+  private async joinControl() {
+    const ctl = await privateChannel('zt-roomctl-' + this.room.id)
+    if (this.left) return void sb.removeChannel(ctl)
+    this.ctl = ctl
+    ctl.on('broadcast', { event: 'force' }, ({ payload }) => this.onForce(payload))
+    ctl.on('broadcast', { event: 'act' }, ({ payload }) => {
+      if (payload?._by !== this.meProfile.id) this.applyAction(payload as Action, false)
+    })
+    ctl.subscribe()
+  }
+  private async onForce(p: { target: string; what: string; by: string; name: string; role?: string }) {
+    if (p.by === this.meProfile.id) return
+    if (p.target !== this.meProfile.id && p.target !== '*') return
+    if (p.what === 'mute') {
+      this.setMic(false)
+      window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: `${p.name} muted you`, icon: '🔇' } }))
+    } else if (p.what === 'cam-off') {
+      this.setCam(false)
+    } else if (p.what === 'kick') {
+      window.dispatchEvent(new CustomEvent('zeet:kicked', { detail: { room: this.room.id, by: p.name } }))
+    } else if (p.what === 'lower-hand') {
+      this.setHand(false)
+    } else if (p.what === 'role') {
+      // read the real role back from the server instead of trusting the message
+      const { data } = await sb.from('zt_room_members').select('role').eq('room_id', this.room.id).eq('user_id', this.meProfile.id).maybeSingle()
+      const role = data?.role || 'member'
+      this.store.set({ role })
+      this.updateMe({ role })
+    }
+  }
+
   // ---------- shared actions ----------
   dispatch(a: Action) {
+    if (a.t.startsWith('stage/')) {
+      // stage control is mods-only: the server checks and tells everyone
+      sb.rpc('zt_room_stage', { p_room: this.room.id, p_action: a }).then(({ error }) => {
+        if (error) window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: error.message, icon: '⚠️' } }))
+        else this.applyAction(a, true)
+      })
+      return
+    }
     this.applyAction(a, true)
     this.send('act', { ...(a as unknown as Record<string, unknown>), _from: this.peerId })
   }
@@ -698,8 +736,10 @@ export class RoomSession {
   }
 
   // ---------- moderation ----------
-  force(target: string, what: 'mute' | 'cam-off' | 'kick' | 'lower-hand' | 'role', extra: Record<string, unknown> = {}) {
-    this.send('force', { target, what, from: this.peerId, name: this.meProfile.display_name, ...extra })
+  force(target: string, what: 'mute' | 'cam-off' | 'kick' | 'lower-hand' | 'role', extra: { role?: string } = {}) {
+    sb.rpc('zt_room_force', { p_room: this.room.id, p_target: target, p_what: what, p_role: extra.role ?? null }).then(({ error }) => {
+      if (error) window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: error.message, icon: '⚠️' } }))
+    })
   }
 
   // ---------- live captions (Web Speech API) ----------

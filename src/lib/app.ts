@@ -4,7 +4,7 @@ import { createStore } from './store'
 import { loadRoles, loadConfig } from './roles'
 import { loadBadges, startHeartbeat } from './badges'
 import { loadShopLive } from './shop'
-import { db, saveMsg, uid, purgeExpired, type LocalMsg } from './db'
+import { db, saveMsg, addMsg, uid, purgeExpired, type LocalMsg } from './db'
 import { sfx, vibrate } from './sounds'
 import { settings } from './settings'
 import { checkAlerts } from './alerts'
@@ -68,6 +68,9 @@ export async function boot() {
 }
 
 export async function createProfile(p: { handle: string; display_name: string; avatar: string; color: string; birthday?: string | null }, acceptedTerms?: string) {
+  // test scripts carry a pass so they never use up a private-beta spot
+  const pass = localStorage.getItem('zeet:beta-pass')
+  if (pass) await sb.rpc('zt_beta_pass', { p_code: pass })
   const { data, error } = await sb.from('zt_profiles').insert({ id: app.get().userId, ...p }).select().single()
   if (error) throw error
   const me = data as Profile
@@ -166,8 +169,7 @@ async function afterProfile() {
   window.addEventListener('online', () => pullMail())
   purgeExpired()
   setInterval(purgeExpired, 30000)
-  // ghost mode means invisible: don't advertise a fresh last_seen either
-  setInterval(() => !app.get().me?.ghost && sb.from('zt_profiles').update({ last_seen: new Date().toISOString() }).eq('id', app.get().userId), 120000)
+  // last_seen is kept fresh by the zt_heartbeat RPC, which skips it in ghost mode
 }
 
 // ---------- friends ----------
@@ -203,6 +205,8 @@ export async function acceptFriend(id: string) {
   await sb.from('zt_friends').update({ status: 'accepted' }).eq('from_id', id).eq('to_id', app.get().userId)
   await loadFriends()
   sendToUserLive(id, 'friend', {})
+  // a little welcome line at the top of the new DM (both of you get it)
+  sendDM(id, { text: "🤝 You're in each other's gang now. Say wsg!", kind: 'system' }).catch(() => {})
 }
 export async function removeFriend(id: string) {
   const me = app.get().userId
@@ -435,7 +439,8 @@ export async function sendDM(to: string, m: Pick<LocalMsg, 'text' | 'kind' | 'da
   const { error } = await sb.from('zt_mailbox').insert({ to_id: to, from_id: me.userId, payload: { id: msg.id, text: m.text, kind: m.kind, data: m.data, poll: m.poll, ts: msg.ts, ttl: m.ttl } })
   if (error) {
     await db.msgs.delete(msg.id)
-    toast(/row-level security/.test(error.message) && (me.me?.muted_until || me.me?.timeout_until || me.me?.banned_at) ? "You can't send messages right now" : 'Could not send: ' + error.message, '⚠️')
+    const rls = /row-level security/.test(error.message)
+    toast(rls && (me.me?.muted_until || me.me?.timeout_until || me.me?.banned_at) ? "You can't send messages right now" : rls ? "Can't message them. They only take DMs from their gang" : 'Could not send: ' + error.message, '⚠️')
   } else {
     sendToUserLive(to, 'mail', {})
     chatXp()
@@ -523,12 +528,17 @@ async function pullMailOnce() {
       } else if (!blocked.includes(row.from_id)) {
         const m: LocalMsg = { id: p.id || uid(), thread: 'dm:' + row.from_id, from: row.from_id, text: p.text || '', kind: p.kind || 'text', data: p.data, poll: p.poll, ts: p.ts || Date.parse(row.created_at), ttl: p.ttl }
         if (p.ttl) m.expiresAt = Date.now() + p.ttl * 1000
-        await saveMsg(m)
+        // a friend picks the id, so never let it replace a message already stored
+        m.id = String(m.id).slice(0, 80)
+        if (typeof m.text !== 'string') m.text = ''
+        await addMsg(m)
         gotMsg = true
         if (app.get().openDM !== row.from_id) unread[row.from_id] = (unread[row.from_id] || 0) + 1
       }
     }
-    await sb.from('zt_mailbox').delete().in('id', data.map((r) => r.id))
+    const { error: delErr } = await sb.from('zt_mailbox').delete().in('id', data.map((r) => r.id))
+    // couldn't clear them: stop here instead of pulling the same rows forever
+    if (delErr) pullAgain = false
     // add to the latest counts (the user may have opened a thread while we were saving)
     app.set((s) => {
       const next = { ...s.unread }
