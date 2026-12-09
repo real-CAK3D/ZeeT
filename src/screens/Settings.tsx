@@ -10,7 +10,7 @@ import { LegalSheet } from '../ui/Legal'
 import type { DocId } from '../lib/legal'
 import { BADGES, CARD_STYLES, SOCIALS, TAG_PLATFORMS, iconUrl } from '../lib/levels'
 import { settings, defaultSettings } from '../lib/settings'
-import { PALETTES, STYLES, BACKGROUNDS, levelFor } from '../lib/theme'
+import { PALETTES, STYLES, BACKGROUNDS, HERO_STYLES, PARTICLE_COLORS, levelFor } from '../lib/theme'
 import { JOIN_SOUNDS, sfx } from '../lib/sounds'
 import { alerts, toggleAlert } from '../lib/alerts'
 import { db } from '../lib/db'
@@ -23,6 +23,7 @@ import { NowPlayingEditor } from '../ui/NowPlaying'
 import { SupportCenter } from '../ui/Support'
 import { Ico, iconize } from '../ui/icons'
 import { HoloEditor } from '../ui/HoloEditor'
+import { ImageCropper } from '../ui/ImageCropper'
 
 type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'danger'
 const SECS: [Sec, string][] = [
@@ -155,12 +156,16 @@ function ProfileSec() {
 function ImagesEditor() {
   const me = app.use((s) => s.me)!
   const [busy, setBusy] = useState<'' | 'avatar' | 'header'>('')
-  const up = async (kind: 'avatar' | 'header', f?: File | null) => {
+  const [crop, setCrop] = useState<{ kind: 'avatar' | 'header'; src: string } | null>(null)
+  // pick a file, then crop + position it before uploading
+  const pick = (kind: 'avatar' | 'header', f?: File | null) => {
     if (!f) return
     if (!f.type.startsWith('image/')) return toast('Pick an image', '🖼️')
+    setCrop({ kind, src: URL.createObjectURL(f) })
+  }
+  const save = async (kind: 'avatar' | 'header', blob: Blob) => {
     setBusy(kind)
     try {
-      const blob = await compressImage(f, kind === 'avatar' ? 400 : 1200, 0.82)
       const url = await uploadImage(me.id, kind, blob)
       await updateProfile(kind === 'avatar' ? { avatar_url: url } : { header_url: url })
       toast(kind === 'avatar' ? 'New profile picture!' : 'New header!', '📸')
@@ -169,23 +174,30 @@ function ImagesEditor() {
     }
     setBusy('')
   }
+  const close = () => {
+    if (crop?.src.startsWith('blob:')) URL.revokeObjectURL(crop.src)
+    setCrop(null)
+  }
   return (
     <div className="imged">
       <label className="imged-header" style={me.header_url ? { backgroundImage: `url(${me.header_url})` } : { background: `linear-gradient(135deg, ${me.color}, var(--accent2))` }}>
-        <input type="file" accept="image/*" hidden onChange={(e) => up('header', e.target.files?.[0])} />
+        <input type="file" accept="image/*" hidden onChange={(e) => (pick('header', e.target.files?.[0]), (e.target.value = ''))} />
         <span className="chip">{busy === 'header' ? 'Uploading…' : <><Ico e="🖼" /> Change header</>}</span>
       </label>
       <div className="row" style={{ marginTop: -34, paddingLeft: 14, alignItems: 'flex-end' }}>
         <label style={{ cursor: 'pointer', position: 'relative' }}>
-          <input type="file" accept="image/*" hidden onChange={(e) => up('avatar', e.target.files?.[0])} />
+          <input type="file" accept="image/*" hidden onChange={(e) => (pick('avatar', e.target.files?.[0]), (e.target.value = ''))} />
           <Avatar emoji={me.avatar} color={me.color} size={76} url={me.avatar_url} flair={me.flair} />
           <span className="imged-cam">{busy === 'avatar' ? <Ico e="⏳" /> : <Ico e="📷" />}</span>
         </label>
         <div className="row wrap" style={{ gap: 6 }}>
+          {me.avatar_url && <button className="chip" onClick={() => setCrop({ kind: 'avatar', src: me.avatar_url! })}><Ico e="✂️" /> Adjust picture</button>}
+          {me.header_url && <button className="chip" onClick={() => setCrop({ kind: 'header', src: me.header_url! })}><Ico e="✂️" /> Adjust header</button>}
           {me.avatar_url && <button className="chip" onClick={() => updateProfile({ avatar_url: null })}>Use emoji instead</button>}
           {me.header_url && <button className="chip" onClick={() => updateProfile({ header_url: null })}>Remove header</button>}
         </div>
       </div>
+      {crop && <ImageCropper src={crop.src} kind={crop.kind} onDone={(b) => save(crop.kind, b)} onClose={close} />}
     </div>
   )
 }
@@ -381,6 +393,47 @@ function LookSec() {
           )
         })}
       </div>
+      <h3 style={{ marginTop: 10 }}>My own colours</h3>
+      <Row title="App colours" desc="Pick your own two accent colours for buttons, glows and gradients across the app">
+        <div className="colorpair">
+          <input type="color" aria-label="First accent colour" value={s.accentCustom?.[0] || '#b026ff'} onChange={(e) => settings.set({ accentCustom: [e.target.value, s.accentCustom?.[1] || '#ff2bd6'] })} />
+          <input type="color" aria-label="Second accent colour" value={s.accentCustom?.[1] || '#ff2bd6'} onChange={(e) => settings.set({ accentCustom: [s.accentCustom?.[0] || '#b026ff', e.target.value] })} />
+          {(s.accentCustom?.[0] || s.accentCustom?.[1]) && <button className="chip" onClick={() => settings.set({ accentCustom: ['', ''] })}>Use palette</button>}
+        </div>
+      </Row>
+      <div className="small" style={{ marginTop: 8 }}><b>Home card</b> <span className="sub">· the big "Good evening" card with your aura and avatar</span></div>
+      <div className="heropick">
+        {HERO_STYLES.map((h) => (
+          <button key={h.id} className={(s.heroStyle || 'theme') === h.id ? 'on' : ''} style={{ background: h.g }} onClick={() => settings.set({ heroStyle: h.id })}>{h.name}</button>
+        ))}
+        <button className={s.heroStyle === 'custom' ? 'on' : ''} style={{ background: `linear-gradient(135deg, ${s.heroCustom?.[0] || '#b026ff'}, ${s.heroCustom?.[1] || '#ff2bd6'})` }} onClick={() => settings.set({ heroStyle: 'custom' })}>Custom</button>
+      </div>
+      {s.heroStyle === 'custom' && (
+        <Row title="Custom home card" desc="Two colours, blended corner to corner">
+          <div className="colorpair">
+            <input type="color" aria-label="Home card first colour" value={s.heroCustom?.[0] || '#b026ff'} onChange={(e) => settings.set({ heroCustom: [e.target.value, s.heroCustom?.[1] || '#ff2bd6'] })} />
+            <input type="color" aria-label="Home card second colour" value={s.heroCustom?.[1] || '#ff2bd6'} onChange={(e) => settings.set({ heroCustom: [s.heroCustom?.[0] || '#b026ff', e.target.value] })} />
+          </div>
+        </Row>
+      )}
+      <Row title="Moving home card" desc="The home card's colours slowly drift">
+        <Toggle on={s.heroFlow !== false} onChange={(v) => settings.set({ heroFlow: v })} />
+      </Row>
+      <Row title="Particle colour" desc="The connected dots over the background">
+        <div className="row wrap" style={{ gap: 6, justifyContent: 'flex-end' }}>
+          {PARTICLE_COLORS.map((c) => (
+            <button
+              key={c || 'theme'}
+              className={'swatch' + ((s.particleColor || '') === c ? ' on' : '')}
+              style={{ background: c === '' ? 'var(--grad)' : c === 'rainbow' ? 'conic-gradient(#f43f5e,#facc15,#22c55e,#06b6d4,#8b5cf6,#f43f5e)' : c }}
+              aria-label={c === '' ? 'Particles: match my theme' : c === 'rainbow' ? 'Particles: rainbow' : 'Particles ' + c}
+              title={c === '' ? 'Match my theme' : c === 'rainbow' ? 'Rainbow' : c}
+              onClick={() => settings.set({ particleColor: c })}
+            />
+          ))}
+          <input type="color" className="swatch-pick" aria-label="Pick any particle colour" value={/^#/.test(s.particleColor || '') ? s.particleColor : '#ffffff'} onChange={(e) => settings.set({ particleColor: e.target.value })} />
+        </div>
+      </Row>
       <h3 style={{ marginTop: 10 }}>Style</h3>
       <div className="row wrap">
         {STYLES.map((x) => (

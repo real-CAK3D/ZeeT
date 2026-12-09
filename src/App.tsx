@@ -34,6 +34,8 @@ import LockScreen from './screens/LockScreen'
 import Call from './call/Call'
 import PreJoin from './call/PreJoin'
 import { Ico } from './ui/icons'
+import { Ringer } from './call/Ringer'
+import { checkRinging } from './lib/calls'
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'home', icon: '🏠', label: 'Home' },
@@ -51,12 +53,14 @@ function openFromUrl(href: string) {
   if (dm) app.set((s) => ({ tab: 'chats', openDM: dm, unread: { ...s.unread, [dm]: 0 } }))
   if (dm && app.get().userId) pullMail()
   if (join) app.set({ pendingJoin: join.toUpperCase() })
+  const call = u.searchParams.get('call')
+  if (call) setTimeout(() => checkRinging(call), app.get().userId ? 0 : 2500)
   const ticket = u.searchParams.get('ticket')
   if (ticket) {
     sessionStorage.setItem('zeet:settings-sec', 'support')
     app.set({ tab: 'settings' })
   }
-  if ((dm || join || ticket) && location.search) history.replaceState(null, '', '/')
+  if ((dm || join || ticket || call) && location.search) history.replaceState(null, '', '/')
 }
 
 export default function App() {
@@ -124,6 +128,12 @@ export default function App() {
       document.removeEventListener('visibilitychange', vis)
     }
   }, [])
+
+  // someone may be ringing us right now (the app was closed when they called)
+  const meId = s.me?.id
+  useEffect(() => {
+    if (meId && !s.locked) checkRinging()
+  }, [meId, s.locked])
 
   // handle pending join / friend links once signed in
   useEffect(() => {
@@ -204,10 +214,18 @@ export default function App() {
       loadRooms()
     }
     window.addEventListener('zeet:kicked', kicked)
+    // a 1:1 call was answered: go straight in, mic on
+    const joinCall = (e: Event) => {
+      const d = (e as CustomEvent).detail as { room: Room; cam: boolean }
+      setPrejoin(null)
+      setInCall({ room: d.room, mic: true, cam: d.cam })
+    }
+    window.addEventListener('zeet:join-call', joinCall)
     return () => {
       window.removeEventListener('zeet:open-room', open)
       window.removeEventListener('zeet:room-detail', det)
       window.removeEventListener('zeet:kicked', kicked)
+      window.removeEventListener('zeet:join-call', joinCall)
     }
   }, [])
 
@@ -302,6 +320,7 @@ export default function App() {
         )}
       </AnimatePresence>
       {roomDetail && s.me && <RoomDetail roomId={roomDetail} onClose={() => setRoomDetail(null)} />}
+      {s.me && <Ringer />}
       {inCall && s.me && <Call room={inCall.room} me={s.me} mic={inCall.mic} cam={inCall.cam} onLeave={() => setInCall(null)} />}
       <AnimatePresence>{splash && <Splash onDone={doneSplash} />}</AnimatePresence>
       {s.locked && !splash && <LockScreen />}

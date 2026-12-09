@@ -18,7 +18,8 @@ what a button does.
 | Friends (tab, lists) | **Gang** | "Your gang", "Add to gang"; a single friend is still "friend" when clearer |
 | Friend requests | **Gang requests** | |
 | About me / bio | **Lore** | profile section |
-| Status / mood | **Vibe** | "Set your vibe" |
+| Status / mood | **Vibe** | "Set your vibe"; status posts on Home are **Vibes** ("Drop a vibe", "hearted your vibe") |
+| Call (1:1) | keep | "Calling…", "Couldn't pick up rn", "Missed call" |
 | Level up | **Glow up** | toast: "Glow up! Level 5" |
 | Badge market | **Drip market** | |
 | Gift (sending one) | **Gift** | keep |

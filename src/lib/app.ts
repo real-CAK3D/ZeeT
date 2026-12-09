@@ -233,7 +233,7 @@ export async function report(targetId: string | null, reason: string, roomId?: s
 export async function loadRooms() {
   const { data } = await sb.from('zt_room_members').select('role, banned, hidden, pinned, notify, zt_rooms(*)').eq('user_id', app.get().userId)
   const rooms: MyRoom[] = (data || [])
-    .filter((r: any) => r.zt_rooms && !r.banned)
+    .filter((r: any) => r.zt_rooms && !r.banned && !r.zt_rooms.is_call)
     .map((r: any) => ({ ...(r.zt_rooms as Room), role: r.role as string, hidden: !!r.hidden, pinned: !!r.pinned, notify: r.notify !== false }))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name))
   app.set({ rooms })
@@ -354,6 +354,16 @@ async function joinUserChannel() {
       window.dispatchEvent(new CustomEvent('zeet:ticket', { detail: payload }))
       sfx('message')
       toast('Staff replied to your support ticket (Settings → Support)', '🛟')
+    })
+    .on('broadcast', { event: 'vibe' }, ({ payload }) => {
+      if (app.get().blocked.includes(payload.from)) return
+      sfx('message')
+      toast(payload.t === 'like' ? `${payload.name} hearted your vibe` : `${payload.name} replied: ${payload.text}`, payload.t === 'like' ? '❤️' : '💬')
+      window.dispatchEvent(new CustomEvent('zeet:vibes'))
+    })
+    .on('broadcast', { event: 'call' }, ({ payload }) => {
+      if (app.get().blocked.includes(payload.from)) return
+      window.dispatchEvent(new CustomEvent('zeet:call', { detail: payload }))
     })
     .on('broadcast', { event: 'nudge' }, ({ payload }) => {
       if (app.get().blocked.includes(payload.from)) return

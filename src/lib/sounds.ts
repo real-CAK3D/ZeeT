@@ -86,3 +86,16 @@ export function sfx(kind: 'leave' | 'message' | 'knock' | 'hand' | 'nudge' | 'ti
 export function vibrate(p: number | number[]) {
   try { navigator.vibrate?.(p) } catch { /* not supported */ }
 }
+
+/** phone ring: two-tone trill (incoming) or soft beeps (outgoing), loops until stopped */
+export function ringLoop(kind: 'in' | 'out'): () => void {
+  const play = () => {
+    if (kind === 'in') {
+      for (let i = 0; i < 6; i++) tone(i % 2 ? 660 : 880, 0.09, 'sine', 0.16, i * 0.1)
+      vibrate([300, 150, 300])
+    } else tone(440, 0.9, 'sine', 0.07)
+  }
+  play()
+  const t = setInterval(play, kind === 'in' ? 2200 : 3000)
+  return () => clearInterval(t)
+}

@@ -43,7 +43,19 @@ export function ParticleNetwork() {
     let colors = { a: [168, 85, 247] as [number, number, number], b: [236, 72, 153] as [number, number, number], t: [255, 255, 255] as [number, number, number] }
     const readColors = () => {
       const cs = getComputedStyle(document.documentElement)
-      colors = { a: rgb(cs.getPropertyValue('--accent').trim(), colors.a), b: rgb(cs.getPropertyValue('--accent2').trim(), colors.b), t: rgb(cs.getPropertyValue('--text').trim(), colors.t) }
+      const pc = cs.getPropertyValue('--particle').trim()
+      if (pc === 'rainbow') {
+        // slowly cycles through the rainbow
+        const h = (Date.now() / 40) % 360
+        const hsl = (hh: number): [number, number, number] => {
+          const f = (n: number) => { const k = (n + hh / 30) % 12; return Math.round(255 * (0.5 - 0.5 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))) }
+          return [f(0), f(8), f(4)]
+        }
+        colors = { a: hsl(h), b: hsl((h + 120) % 360), t: hsl((h + 240) % 360) }
+      } else if (pc) {
+        const c = rgb(pc, colors.a)
+        colors = { a: c, b: c, t: c }
+      } else colors = { a: rgb(cs.getPropertyValue('--accent').trim(), colors.a), b: rgb(cs.getPropertyValue('--accent2').trim(), colors.b), t: rgb(cs.getPropertyValue('--text').trim(), colors.t) }
     }
     const W = () => canvas.width / dpr
     const H = () => canvas.height / dpr
@@ -100,7 +112,7 @@ export function ParticleNetwork() {
 
     let frame = 0
     const step = (moving: boolean) => {
-      if (frame++ % 90 === 0) readColors()
+      if (frame++ % 20 === 0) readColors()
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, W(), H())
       const cells = new Map<string, Star[]>()

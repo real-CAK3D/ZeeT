@@ -73,9 +73,10 @@ export type Profile = {
 export type Group = { id: string; code: string; name: string; emoji: string; owner_id: string; locked: boolean; created_at: string; role?: string }
 
 /** upload an image to the zeet-media bucket under my folder, returns the public URL */
-export async function uploadImage(userId: string, kind: 'avatar' | 'header', blob: Blob) {
-  const path = `${userId}/${kind}-${Date.now()}.jpg`
-  const { error } = await sb.storage.from('zeet-media').upload(path, blob, { contentType: 'image/jpeg' })
+export async function uploadImage(userId: string, kind: 'avatar' | 'header' | 'vibe', blob: Blob) {
+  const type = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg'
+  const path = `${userId}/${kind}-${Date.now()}.${type.split('/')[1].replace('jpeg', 'jpg')}`
+  const { error } = await sb.storage.from('zeet-media').upload(path, blob, { contentType: type })
   if (error) throw error
   return sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl
 }
@@ -84,6 +85,7 @@ export type Game = { title: string; platform: string; at: number; source: 'manua
 
 export type Room = {
   id: string
+  is_call?: boolean
   code: string
   name: string
   emoji: string

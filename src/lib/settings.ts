@@ -34,6 +34,11 @@ export type Settings = {
   holoShine: boolean
   particles: boolean
   showBug: boolean
+  heroStyle: string // the home card's colours: a HERO_STYLES id, or 'custom'
+  heroCustom: [string, string]
+  heroFlow: boolean // the home card's gradient slowly moves
+  particleColor: string // '' = theme colours, 'rainbow', or a hex
+  accentCustom: [string, string] // ['', ''] = use the palette's own accents
   dockColor: string // highlight for the open page in the dock; '' = theme accent
   // privacy
   disappearingDefault: number // seconds, 0 = off
@@ -85,6 +90,11 @@ export const defaultSettings: Settings = {
   particles: true,
   showBug: true,
   dockColor: '',
+  heroStyle: 'theme',
+  heroCustom: ['#b026ff', '#ff2bd6'],
+  heroFlow: true,
+  particleColor: '',
+  accentCustom: ['', ''],
   disappearingDefault: 0,
   readReceipts: true,
   captions: false,
@@ -100,5 +110,10 @@ export const defaultSettings: Settings = {
 }
 
 const persisted = saved<Settings>('settings', defaultSettings)
-export const settings = createStore<Settings>(persisted.get())
+// one-time fix (v0.14): the old low-battery mode saved Data saver ON for good, which made every
+// call after it 360p and blurry. Switch it back off once; people can still turn it on themselves.
+const first = persisted.get()
+if (first.dataSaver && !localStorage.getItem('zeet:ds-reset-14')) first.dataSaver = false
+localStorage.setItem('zeet:ds-reset-14', '1')
+export const settings = createStore<Settings>(first)
 settings.subscribe(() => persisted.set(settings.get()))

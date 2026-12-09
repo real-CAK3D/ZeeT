@@ -12,6 +12,9 @@ import { Avatar, Sheet, Scanner, useNow, Name, TitleTag, busyClick, PointsCounte
 import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
 import { Ico } from '../ui/icons'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
+import { Vibes } from '../ui/Vibes'
+import { callFriend } from '../lib/calls'
+import { Phone } from 'lucide-react'
 
 type Ev = { id: number; title: string; starts_at: string; room_id: string }
 
@@ -198,6 +201,9 @@ export default function Home() {
                     <div className="tiny sub">{o?.room ? `In ${o.roomName}` : o ? 'Online' : 'Offline'}</div>
                     <NowPlayingLine p={f.profile} compact />
                   </div>
+                  <button className="iconbtn" title="Call" aria-label={'Call ' + f.profile.display_name} onClick={() => callFriend(f.profile, true)}>
+                    <Ico i={Phone} />
+                  </button>
                   <button className="iconbtn" title="Nudge" onClick={() => sendToUserLive(f.profile.id, 'nudge', {}).then(() => toast(`Nudged ${f.profile.display_name}`, '👉'))}>
                     <Ico e="👉" />
                   </button>
@@ -212,6 +218,8 @@ export default function Home() {
           </div>
         )}
       </section>
+
+      <Vibes />
 
       {events.length > 0 && (
         <section>

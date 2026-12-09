@@ -7,6 +7,8 @@ import { settings } from '../lib/settings'
 import { Avatar, Sheet, timeAgo, useNow, Name, TitleTag, PollView } from '../ui/kit'
 import { NowPlayingLine } from '../ui/NowPlaying'
 import { Ico } from '../ui/icons'
+import { callFriend } from '../lib/calls'
+import { Phone, Video } from 'lucide-react'
 
 export async function fileToDataURL(file: Blob, maxSide = 900, quality = 0.75): Promise<string> {
   const img = await createImageBitmap(file)
@@ -267,6 +269,12 @@ function Thread({ friendId }: { friendId: string }) {
           <b><Name p={f} /></b>
           <NowPlayingLine p={f} compact />
         </div>
+        <button className="iconbtn" title="Voice call" aria-label="Voice call" onClick={() => callFriend(f, false)}>
+          <Ico i={Phone} />
+        </button>
+        <button className="iconbtn" title="Video call" aria-label="Video call" onClick={() => callFriend(f, true)}>
+          <Ico i={Video} />
+        </button>
         <button className="iconbtn" title="Nudge" onClick={() => sendToUserLive(f.id, 'nudge', {}).then(() => toast('Nudged!', '👉'))}>
           <Ico e="👉" />
         </button>
@@ -278,7 +286,7 @@ function Thread({ friendId }: { friendId: string }) {
         {msgs.length === 0 && <div className="empty">Start yapping with {f.display_name} <Ico e="👋" /></div>}
         <AnimatePresence initial={false}>
           {msgs.map((m) => (
-            <motion.div key={m.id} className={'msg' + (m.mine ? ' mine' : '')} initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
+            <motion.div key={m.id} className={'msg' + (m.mine ? ' mine' : '') + (m.kind === 'system' ? ' sys' : '')} initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
               <div
                 className={'bubble' + (m.kind === 'poll' ? ' bubble-poll' : '')}
                 data-msg={m.kind}

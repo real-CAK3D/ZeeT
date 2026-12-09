@@ -37,7 +37,9 @@ export async function getCam(facing?: 'user' | 'environment') {
   }
   const st = await navigator.mediaDevices.getUserMedia({ video: c })
   const t = st.getVideoTracks()[0]
-  if (t && 'contentHint' in t) t.contentHint = 'motion' // people move: keep it smooth over razor-sharp
+  if (t && 'contentHint' in t) t.contentHint = 'detail' // keep faces sharp: drop frames before resolution
+  // phone cameras: keep focus and exposure adjusting (helps the washed-out, foggy look)
+  t?.applyConstraints({ advanced: [{ focusMode: 'continuous', exposureMode: 'continuous', whiteBalanceMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {})
   return t
 }
 export async function listDevices() {

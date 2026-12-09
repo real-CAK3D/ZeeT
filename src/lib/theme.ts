@@ -26,6 +26,21 @@ export const STYLES = [
   { id: 'minimal', name: 'Minimal', desc: 'Flat and clean' }
 ]
 
+/** colour choices for the big "Good evening" card on Home */
+export const HERO_STYLES: { id: string; name: string; g: string }[] = [
+  { id: 'theme', name: 'My theme', g: 'var(--grad)' },
+  { id: 'sunset', name: 'Sunset', g: 'linear-gradient(135deg, #ff7a2f, #ff2b8a 55%, #8b2cff)' },
+  { id: 'ocean', name: 'Ocean', g: 'linear-gradient(135deg, #0ea5e9, #2563eb 55%, #312e81)' },
+  { id: 'aurora', name: 'Aurora', g: 'linear-gradient(135deg, #22d3ee, #34d399 45%, #a855f7)' },
+  { id: 'toxic', name: 'Toxic', g: 'linear-gradient(135deg, #a3e635, #16a34a 55%, #064e3b)' },
+  { id: 'gold', name: 'Gold rush', g: 'linear-gradient(135deg, #fde68a, #f59e0b 50%, #b45309)' },
+  { id: 'candy', name: 'Cotton candy', g: 'linear-gradient(135deg, #f9a8d4, #c4b5fd 50%, #99f6e4)' },
+  { id: 'fire', name: 'Fire', g: 'linear-gradient(135deg, #fde047, #f97316 45%, #dc2626)' },
+  { id: 'midnight', name: 'Midnight', g: 'linear-gradient(135deg, #1e1b4b, #4c1d95 55%, #831843)' },
+  { id: 'mono', name: 'Blackout', g: 'linear-gradient(135deg, #27272a, #09090b)' }
+]
+export const PARTICLE_COLORS = ['', 'rainbow', '#ffffff', '#b026ff', '#ff2bd6', '#31d8ff', '#7dff3a', '#ffc531', '#ff4d6d']
+
 export const BACKGROUNDS = [
   { id: 'blobs', name: 'Lava blobs' },
   { id: 'stars', name: 'Starfield' },
@@ -67,8 +82,8 @@ export function applyTheme() {
   const s = settings.get()
   const p = PALETTES.find((x) => x.id === s.palette) || PALETTES[0]
   const r = document.documentElement.style
-  let accent = p.accent
-  let accent2 = p.accent2
+  let accent = s.accentCustom?.[0] || p.accent
+  let accent2 = s.accentCustom?.[1] || p.accent2
   if (modeOverride && s.modeThemes && MODE_THEMES[modeOverride]) {
     accent = MODE_THEMES[modeOverride].accent
     accent2 = MODE_THEMES[modeOverride].accent2
@@ -81,6 +96,10 @@ export function applyTheme() {
   r.setProperty('--accent', accent)
   r.setProperty('--accent2', accent2)
   r.setProperty('--scale', String(s.textScale))
+  const hero = s.heroStyle === 'custom' ? `linear-gradient(135deg, ${s.heroCustom?.[0] || accent}, ${s.heroCustom?.[1] || accent2})` : (HERO_STYLES.find((h) => h.id === s.heroStyle) || HERO_STYLES[0]).g
+  r.setProperty('--hero', hero)
+  r.setProperty('--particle', s.particleColor || '')
+  document.documentElement.dataset.heroflow = s.heroFlow !== false ? '1' : '0'
   document.documentElement.dataset.style = s.style
   document.documentElement.dataset.light = p.light ? '1' : '0'
   document.documentElement.dataset.anim = s.animations ? '1' : '0'

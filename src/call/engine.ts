@@ -32,6 +32,26 @@ if (import.meta.env.VITE_TURN_URL) {
   ICE.push({ urls: String(import.meta.env.VITE_TURN_URL).split(','), username: import.meta.env.VITE_TURN_USER, credential: import.meta.env.VITE_TURN_PASS })
 }
 
+/** Start calls sharp: Chrome/Android otherwise begin video at ~300 kbps and take a while to climb,
+ *  which looks blurry and foggy. These hints in the remote description set the starting bitrate. */
+function sharpen(d: RTCSessionDescriptionInit): RTCSessionDescriptionInit {
+  if (!d.sdp) return d
+  const lines = d.sdp.split('\r\n')
+  const video: string[] = []
+  let inVideo = false
+  for (const l of lines) {
+    if (l.startsWith('m=')) inVideo = l.startsWith('m=video')
+    const m = inVideo && /^a=rtpmap:(\d+) (VP8|VP9|H264|AV1)\//i.exec(l)
+    if (m) video.push(m[1])
+  }
+  const out = lines.map((l) => {
+    const m = /^a=fmtp:(\d+) (.*)$/.exec(l)
+    if (m && video.includes(m[1]) && !l.includes('x-google-start-bitrate')) return l + ';x-google-start-bitrate=1800;x-google-min-bitrate=600'
+    return l
+  })
+  return { ...d, sdp: out.join('\r\n') }
+}
+
 class Peer {
   pc: RTCPeerConnection
   makingOffer = false
@@ -98,7 +118,7 @@ class Peer {
         const collision = description.type === 'offer' && (this.makingOffer || this.pc.signalingState !== 'stable')
         this.ignoreOffer = !this.polite && collision
         if (this.ignoreOffer) return
-        await this.pc.setRemoteDescription(description)
+        await this.pc.setRemoteDescription(sharpen(description))
         if (description.type === 'offer') {
           await this.pc.setLocalDescription()
           this.ev.sendSignal(this.id, { description: this.pc.localDescription!.toJSON() })
@@ -200,7 +220,7 @@ export class P2PEngine implements CallEngine {
       params.encodings[0].maxFramerate = 30
       params.encodings[0].priority = 'high'
       params.encodings[0].networkPriority = 'high'
-      ;(params as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = 'balanced'
+      ;(params as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = 'maintain-resolution'
       s.setParameters(params).catch(() => {})
     }
   }

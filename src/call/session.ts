@@ -92,6 +92,7 @@ export class RoomSession {
   private videoPipe: VideoPipe | null = null
   private meters = new Map<string, ReturnType<typeof levelMeter>>()
   private timers: number[] = []
+  private lowBattery = false // battery under 20% during this call: send less video, just for now
   private joinedAt = Date.now()
   private loggedAt = Date.now()
   private recog: any = null
@@ -304,8 +305,10 @@ export class RoomSession {
     if (nav.getBattery && settings.get().batteryAuto) {
       nav.getBattery().then((b: any) => {
         const check = () => {
-          if (b.level < 0.2 && !b.charging && !settings.get().dataSaver) {
-            settings.set({ dataSaver: true })
+          // just for this call: never flip the saved Data saver setting (it used to, and stayed on)
+          const low = b.level < 0.2 && !b.charging
+          if (low !== this.lowBattery) {
+            this.lowBattery = low
             this.applyBitrate()
           }
         }
@@ -621,10 +624,11 @@ export class RoomSession {
   applyBitrate() {
     const s = settings.get()
     const n = Math.max(1, Object.keys(this.store.get().peers).length)
-    const base = s.dataSaver ? 250 : s.videoQuality === 'high' ? 4000 : s.videoQuality === 'medium' ? 2200 : 600
+    const saver = s.dataSaver || this.lowBattery
+    const base = saver ? 250 : s.videoQuality === 'high' ? 4000 : s.videoQuality === 'medium' ? 2200 : 600
     // mesh: everyone uploads one copy per friend, so share the upload between them
-    const kbps = Math.max(s.dataSaver ? 150 : 450, Math.round(base / Math.sqrt(n)))
-    this.engine.setVideoBitrate(kbps, s.dataSaver ? 2 : 1)
+    const kbps = Math.max(saver ? 150 : 450, Math.round(base / Math.sqrt(n)))
+    this.engine.setVideoBitrate(kbps, saver ? 2 : 1)
   }
 
   async shareScreen(on: boolean, hiFps = false) {
