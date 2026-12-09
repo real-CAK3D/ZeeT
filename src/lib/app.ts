@@ -118,29 +118,52 @@ export function chatXp() {
   sb.rpc('zt_chat_xp').then(() => {})
 }
 
+let profileChan: RealtimeChannel | null = null
+let watchedIds = ''
+let profileTimer: number | undefined
+/** Listen for profile changes of me + my friends only (not every user in ZeeT). */
+function watchProfiles() {
+  const me = app.get().userId
+  if (!me) return
+  const ids = [me, ...app.get().friends.map((f) => f.profile.id)].sort().slice(0, 100)
+  const key = ids.join(',')
+  if (key === watchedIds && profileChan) return
+  watchedIds = key
+  if (profileChan) sb.removeChannel(profileChan)
+  profileChan = sb
+    .channel('zt-profiles-' + me)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'zt_profiles', filter: 'id=in.(' + key + ')' }, (p) => {
+      const id = (p.new as Profile).id
+      if (id === app.get().userId) {
+        // my own points / XP / flair changed on the server: show it right away
+        const cur = app.get().me
+        if (cur) app.set({ me: { ...cur, ...(p.new as Profile) } })
+        return
+      }
+      if (!app.get().friends.some((f) => f.profile.id === id)) return
+      clearTimeout(profileTimer)
+      profileTimer = window.setTimeout(loadFriends, 800)
+    })
+    .subscribe()
+}
+
+let started = false
 async function afterProfile() {
+  if (started) return
+  started = true
   startHeartbeat()
   await Promise.all([loadFriends(), loadRooms(), loadBlocks(), loadGroups()])
   dailyCheckin()
   await joinLobby()
   await joinUserChannel()
-  // friends' profile changes (now playing, status) arrive live
-  let t: number | undefined
-  sb.channel('zt-profiles')
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'zt_profiles' }, (p) => {
-      const id = (p.new as Profile).id
-      if (id === app.get().userId) {
-        // my own points / XP / flair changed on the server: show it right away
-        const me = app.get().me
-        if (me) app.set({ me: { ...me, ...(p.new as Profile) } })
-        return
-      }
-      if (!app.get().friends.some((f) => f.profile.id === id)) return
-      clearTimeout(t)
-      t = window.setTimeout(loadFriends, 800)
-    })
-    .subscribe()
+  // my own and my friends' profile changes (now playing, status, points) arrive live
+  watchProfiles()
   await pullMail()
+  // catch up on messages whose live ping was missed while the app slept or was offline
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pullMail()
+  })
+  window.addEventListener('online', () => pullMail())
   purgeExpired()
   setInterval(purgeExpired, 30000)
   // ghost mode means invisible: don't advertise a fresh last_seen either
@@ -153,7 +176,11 @@ export async function loadFriends() {
   const { data } = await sb.from('zt_friends').select('from_id,to_id,status')
   const rows = data || []
   const ids = rows.map((r) => (r.from_id === me ? r.to_id : r.from_id))
-  if (!ids.length) return app.set({ friends: [] })
+  if (!ids.length) {
+    app.set({ friends: [] })
+    if (started) watchProfiles()
+    return
+  }
   const { data: profs } = await sb.from('zt_profiles').select('*').in('id', ids)
   const byId = Object.fromEntries((profs || []).map((p) => [p.id, p]))
   app.set({
@@ -161,6 +188,7 @@ export async function loadFriends() {
       .map((r) => ({ profile: byId[r.from_id === me ? r.to_id : r.from_id] as Profile, status: r.status as 'pending' | 'accepted', incoming: r.to_id === me }))
       .filter((f) => f.profile)
   })
+  if (started) watchProfiles()
 }
 export async function addFriend(code: string) {
   const { data, error } = await sb.rpc('zt_add_friend', { p_code: code })
@@ -361,7 +389,10 @@ async function joinUserChannel() {
     .on('broadcast', { event: 'kicked' }, ({ payload }) => {
       window.dispatchEvent(new CustomEvent('zeet:kicked', { detail: payload }))
     })
-    .subscribe()
+    .subscribe((status) => {
+      // (re)connected: anything sent while we were away is waiting in the mailbox
+      if (status === 'SUBSCRIBED') pullMail()
+    })
 }
 
 const userChans = new Map<string, RealtimeChannel>()
@@ -423,10 +454,10 @@ export async function markRead(friendId: string, upTo: number) {
   lastRead[friendId] = upTo
   await sendSignal(friendId, { kind: 'read', upTo })
 }
-let lastTyping = 0
+const lastTyping: Record<string, number> = {}
 export function sendTyping(friendId: string) {
-  if (Date.now() - lastTyping < 2500) return
-  lastTyping = Date.now()
+  if (Date.now() - (lastTyping[friendId] || 0) < 2500) return
+  lastTyping[friendId] = Date.now()
   sendToUserLive(friendId, 'typing', {}).catch(() => {})
 }
 async function applySignal(from: string, thread: string, sig: Signal) {
@@ -437,6 +468,8 @@ async function applySignal(from: string, thread: string, sig: Signal) {
   const m = await db.msgs.get(sig.target)
   if (!m || m.thread !== thread) return
   if (sig.kind === 'react') {
+    // a reaction must be a short emoji, not a hidden message
+    if (sig.emoji && (typeof sig.emoji !== 'string' || sig.emoji.length > 16 || /\p{L}/u.test(sig.emoji) || !/\p{Extended_Pictographic}/u.test(sig.emoji))) return
     const r = { ...(m.reactions || {}) }
     if (sig.emoji) r[from] = sig.emoji
     else delete r[from]

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { signOutDevice } from '../lib/push'
 import { sb, type Profile } from '../lib/supabase'
-import { toast } from '../lib/app'
+import { app, toast } from '../lib/app'
 import { useNow, timeAgo } from './kit'
 
 export type Restriction = 'ban' | 'timeout' | 'mute' | null
@@ -19,7 +20,7 @@ const until = (iso?: string | null) => (iso ? new Date(iso).toLocaleString([], {
 function useMyReason() {
   const [r, setR] = useState<{ reason: string; by_name: string | null } | null>(null)
   useEffect(() => {
-    sb.from('zt_mod_reasons').select('reason, by_name').maybeSingle().then(({ data }) => setR(data))
+    sb.from('zt_mod_reasons').select('reason, by_name').eq('user_id', app.get().userId).maybeSingle().then(({ data }) => setR(data))
   }, [])
   return r
 }
@@ -61,7 +62,7 @@ export function BannedScreen() {
         )}
         <div className="small sub">You can't use ZeeT while banned. Your friends, rooms and messages are kept in case the ban is lifted.</div>
         <Appeal />
-        <button className="btn ghost" onClick={() => sb.auth.signOut().then(() => location.reload())}>
+        <button className="btn ghost" onClick={() => signOutDevice().then(() => location.reload())}>
           Sign out
         </button>
       </div>

@@ -13,6 +13,7 @@ import { bubbleBg } from '../lib/shop'
 import { fmt } from './PreJoin'
 import { fileToDataURL } from '../screens/Chats'
 import { NowPlayingLine } from '../ui/NowPlaying'
+import { restrictionOf } from '../ui/Moderation'
 
 const QUICK = ['👍', '😂', '❤️', '🔥', '👏', '😮', '🎉', '💀', '🙌', '😭', '💯', '🤯']
 
@@ -122,6 +123,13 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
   const liveRoom = rooms.find((r) => r.id === room.id) || room
 
   // join / leave
+  // staff muted me (app-wide) during the call: mic and screen share go off
+  const appMuted = app.use((st) => !!restrictionOf(st.me))
+  useEffect(() => {
+    if (!appMuted) return
+    if (ses.store.get().me?.mic) ses.setMic(false)
+    if (ses.store.get().localScreen) ses.shareScreen(false)
+  }, [appMuted])
   useEffect(() => {
     setModeTheme(room.mode)
     app.set({ activeRoom: room })

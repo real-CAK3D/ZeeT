@@ -14,7 +14,7 @@ import { PALETTES, STYLES, BACKGROUNDS, levelFor } from '../lib/theme'
 import { JOIN_SOUNDS, sfx } from '../lib/sounds'
 import { alerts, toggleAlert } from '../lib/alerts'
 import { db } from '../lib/db'
-import { pushSupported, enablePush, disablePush, syncPush } from '../lib/push'
+import { pushSupported, enablePush, disablePush, syncPush, signOutDevice } from '../lib/push'
 import { VERSION, BUILD, COMMIT, updates, applyUpdate, checkForUpdate } from '../lib/updates'
 import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
 import { listDevices, getCam, levelMeter } from '../call/media'
@@ -51,7 +51,12 @@ function Row({ title, desc, children }: { title: string; desc?: string; children
 }
 
 export default function Settings() {
-  const [sec, setSec] = useState<Sec>('profile')
+  // a "staff replied" notification opens straight on Support
+  const [sec, setSec] = useState<Sec>(() => {
+    const want = sessionStorage.getItem('zeet:settings-sec')
+    sessionStorage.removeItem('zeet:settings-sec')
+    return (want as Sec) || 'profile'
+  })
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="row">
@@ -784,7 +789,7 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
     })
   async function logout() {
     if (!me.has_login && !confirm("You haven't set a password, so you can't log back in to this account. Log out anyway?")) return
-    await sb.auth.signOut()
+    await signOutDevice()
     location.reload()
   }
 
@@ -892,7 +897,7 @@ function DangerSec() {
   const logoutEverywhere = () =>
     run('all', async () => {
       if (!confirm(me.has_login ? 'Log out on every phone, tablet and computer? You can log back in with your username and password.' : "You haven't set a password, so you won't be able to log back in to this account. Log out everywhere anyway?")) return
-      await sb.auth.signOut({ scope: 'global' })
+      await signOutDevice({ scope: 'global' })
       location.reload()
     })
   const clearMessages = () =>
@@ -915,7 +920,7 @@ function DangerSec() {
       if (files?.length) await sb.storage.from('zeet-media').remove(files.map((f) => `${me.id}/${f.name}`))
       const { error } = await sb.rpc('zt_delete_account', { p_confirm: del })
       if (error) throw error
-      await sb.auth.signOut().catch(() => {})
+      await signOutDevice().catch(() => {})
       localStorage.clear()
       indexedDB.databases?.().then((dbs) => dbs.forEach((d) => d.name && indexedDB.deleteDatabase(d.name)))
       location.href = '/'

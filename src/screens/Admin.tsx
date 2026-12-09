@@ -556,7 +556,7 @@ function AppSettings() {
             <span>Daily reward boost (×)</span>
             <div className="tiny sub">Multiplies the daily login reward (2K → 25K over 7 days). Raise it while people are testing the shop, e.g. ×10</div>
           </div>
-          <input className="in" type="number" min={0} max={100} step={0.5} style={{ width: 80 }} value={f.daily_reward_mult ?? 1} onChange={(e) => setF({ ...f, daily_reward_mult: Math.max(0, Math.min(100, +e.target.value || 0)) })} />
+          <input className="in" type="number" min={0} max={100} step={0.5} style={{ width: 80 }} value={f.daily_reward_mult ?? 1} onChange={(e) => setF({ ...f, daily_reward_mult: e.target.value === '' ? 1 : Math.max(0, Math.min(100, +e.target.value)) })} />
         </div>
         <div className="setrow">
           <div className="grow">

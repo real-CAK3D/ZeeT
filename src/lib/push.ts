@@ -21,14 +21,14 @@ export async function currentSub() {
 async function save(sub: PushSubscription) {
   const j = sub.toJSON()
   const s = settings.get()
-  const { error } = await sb.from('zt_push_subs').upsert({
-    endpoint: sub.endpoint,
-    user_id: app.get().userId,
-    p256dh: j.keys!.p256dh,
-    auth: j.keys!.auth,
-    dms: s.notifyDMs,
-    calls: s.notifyCalls,
-    events: s.notifyEvents
+  // server function: also takes this device over if another account used it before
+  const { error } = await sb.rpc('zt_push_register', {
+    p_endpoint: sub.endpoint,
+    p_p256dh: j.keys!.p256dh,
+    p_auth: j.keys!.auth,
+    p_dms: s.notifyDMs,
+    p_calls: s.notifyCalls,
+    p_events: s.notifyEvents
   })
   if (error) throw error
 }
@@ -69,4 +69,19 @@ export function wirePushClicks(open: (url: string) => void) {
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'zeet-open') open(e.data.url)
   })
+}
+
+/** Log out of this device: stop its phone notifications for this account first, then sign out. */
+export async function signOutDevice(opts?: { scope?: 'global' | 'local' }) {
+  try {
+    const sub = await currentSub()
+    if (sub) {
+      await sb.from('zt_push_subs').delete().eq('endpoint', sub.endpoint)
+      await sub.unsubscribe().catch(() => {})
+    }
+  } catch {
+    /* still sign out */
+  }
+  settings.set({ pushOn: false })
+  return sb.auth.signOut(opts)
 }

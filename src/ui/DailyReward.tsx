@@ -1,5 +1,5 @@
 // Daily login reward: a 7-day ladder you claim once a day (UTC). Come back tomorrow for a bigger one.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { app, toast, refreshMe } from '../lib/app'
 import { sb } from '../lib/supabase'
@@ -7,15 +7,25 @@ import { config } from '../lib/roles'
 import { confetti } from './kit'
 import { sfx } from '../lib/sounds'
 
+// shown until the server answers; the server's ladder (zt_daily_reward_ladder) is the real one
 export const LADDER = [2000, 3000, 5000, 7500, 10000, 15000, 25000]
+let serverInfo: { ladder: number[]; mult: number } | null = null
 const today = () => new Date().toISOString().slice(0, 10)
 const yesterday = () => new Date(Date.now() - 86400e3).toISOString().slice(0, 10)
 const short = (n: number) => (n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : n >= 1000 ? +(n / 1000).toFixed(1) + 'K' : String(n))
 
 export function DailyReward({ compact }: { compact?: boolean }) {
   const me = app.use((s) => s.me)
-  const mult = config.use((c) => (c as { daily_reward_mult?: number }).daily_reward_mult ?? 1)
+  const cfgMult = config.use((c) => (c as { daily_reward_mult?: number }).daily_reward_mult ?? 1)
   const [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState(serverInfo)
+  useEffect(() => {
+    sb.rpc('zt_daily_reward_info').then(({ data }) => {
+      if (data?.ladder?.length) setInfo((serverInfo = { ladder: data.ladder, mult: Number(data.mult) }))
+    })
+  }, [cfgMult])
+  const ladder = info?.ladder || LADDER
+  const mult = info ? info.mult : cfgMult
   if (!me) return null
   const claimed = me.reward_day === today()
   // the step you'd claim now (or claimed today)
@@ -39,7 +49,7 @@ export function DailyReward({ compact }: { compact?: boolean }) {
         {mult !== 1 && <span className="chip on tiny">×{mult} boost</span>}
       </div>
       <div className="dr-ladder">
-        {LADDER.map((v, i) => {
+        {ladder.map((v, i) => {
           const day = i + 1
           const state = day < next || (claimed && day === next) ? 'got' : day === next ? 'now' : 'later'
           return (
@@ -52,10 +62,10 @@ export function DailyReward({ compact }: { compact?: boolean }) {
         })}
       </div>
       {claimed ? (
-        <div className="tiny sub">Claimed today. Come back tomorrow for day {(next % 7) + 1}. Miss a day and it starts again at day 1.</div>
+        <div className="tiny sub">Claimed today. Come back tomorrow for day {(next % ladder.length) + 1}. Miss a day and it starts again at day 1.</div>
       ) : (
         <button className="btn primary block" disabled={busy} onClick={claim}>
-          {busy ? 'Opening…' : `Claim ${Math.round(LADDER[next - 1] * mult).toLocaleString()} points`}
+          {busy ? 'Opening…' : `Claim ${Math.round((ladder[next - 1] || 0) * mult).toLocaleString()} points`}
         </button>
       )}
     </motion.div>

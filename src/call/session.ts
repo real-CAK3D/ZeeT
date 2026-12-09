@@ -7,7 +7,12 @@ import { playJoin, sfx, SOUNDBOARD, vibrate } from '../lib/sounds'
 import { P2PEngine, type CallEngine, type Signal } from './engine'
 import { getMic, getCam, voiceFx, backgroundFx, levelMeter, type VoicePipe, type VideoPipe } from './media'
 import { reduce, emptyShared, type Action, type Shared } from './shared'
-import { chatXp, refreshMe } from '../lib/app'
+import { app, chatXp, refreshMe } from '../lib/app'
+import { restrictionOf } from '../ui/Moderation'
+
+const toastEv = (text: string, icon: string) => window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text, icon } }))
+/** app-wide mute / timeout / ban set by staff (not the room-level mute) */
+const appBlocked = () => restrictionOf(app.get().me)
 
 export type Participant = {
   peerId: string
@@ -381,9 +386,15 @@ export class RoomSession {
       case 'sound':
         if (!this.shared.get().focus) SOUNDBOARD[p.id]?.play()
         break
-      case 'act':
+      case 'act': {
+        // only mods and up may switch stage mode or pick speakers
+        if (String(p.t || '').startsWith('stage/')) {
+          const sender = Object.values(this.store.get().peers).find((x) => x.peerId === p._from)
+          if (!sender || roleRank(sender.role) < 2) break
+        }
         this.applyAction(p as Action, false)
         break
+      }
       case 'state-req':
         if (this.isOldest()) this.send('state-full', { to: p.from, shared: this.shared.get() })
         break
@@ -440,7 +451,7 @@ export class RoomSession {
   // ---------- shared actions ----------
   dispatch(a: Action) {
     this.applyAction(a, true)
-    this.send('act', a as unknown as Record<string, unknown>)
+    this.send('act', { ...(a as unknown as Record<string, unknown>), _from: this.peerId })
   }
   private applyAction(a: Action, local: boolean) {
     const before = this.shared.get()
@@ -484,8 +495,8 @@ export class RoomSession {
       window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: 'This is a stage. Raise your hand ✋ to ask to speak.', icon: '🎤' } }))
       return
     }
-    if (on && this.store.get().mutedUntil) {
-      window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text: 'A mod muted you for a bit', icon: '🔇' } }))
+    if (on && (this.store.get().mutedUntil || appBlocked())) {
+      toastEv(appBlocked() ? "Staff muted you, so you can't talk right now" : 'A mod muted you for a bit', '🔇')
       return
     }
     if (on && !this.rawMic) {
@@ -617,6 +628,10 @@ export class RoomSession {
   }
 
   async shareScreen(on: boolean, hiFps = false) {
+    if (on && (this.isListener() || appBlocked())) {
+      toastEv(this.isListener() ? 'Only speakers can share their screen during a stage.' : "You can't share your screen right now", '🖥️')
+      return
+    }
     if (on) {
       try {
         const st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: hiFps ? 60 : 30 }, audio: true })
@@ -645,6 +660,7 @@ export class RoomSession {
 
   setPTT(down: boolean) {
     if (!settings.get().pushToTalk || this.store.get().mutedUntil) return
+    if (down && (this.isListener() || appBlocked())) return
     this.store.set({ pttDown: down })
     this.setTrackEnabled('audio', down)
     this.updateMe({ mic: down })
@@ -652,6 +668,10 @@ export class RoomSession {
 
   // ---------- chat / reactions / sounds ----------
   async sendChat(text: string, kind: LocalMsg['kind'] = 'text', data?: string) {
+    if (appBlocked()) {
+      toastEv("You can't send messages right now", '🔇')
+      return
+    }
     const m: LocalMsg = { id: uid(), thread: 'room:' + this.room.id, from: this.meProfile.id, name: this.meProfile.display_name, avatar: this.meProfile.avatar, bubble: this.meProfile.flair?.bubble, text, kind, data, ts: Date.now(), mine: true }
     await saveMsg(m)
     this.store.set((s) => ({ chat: [...s.chat, m].slice(-300) }))

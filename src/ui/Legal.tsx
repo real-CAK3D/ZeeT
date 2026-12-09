@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { signOutDevice } from '../lib/push'
 import { COPYRIGHT } from '../lib/brand'
 import { motion } from 'motion/react'
 import { sb } from '../lib/supabase'
@@ -115,7 +116,7 @@ export function RulesGate({ updated }: { updated: boolean }) {
           busy={busy}
           changes={updated ? LEGAL_CHANGES : undefined}
         />
-        <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => sb.auth.signOut().then(() => location.reload())}>
+        <button className="btn ghost block" style={{ marginTop: 8 }} onClick={() => signOutDevice().then(() => location.reload())}>
           I don't agree · log out
         </button>
       </motion.div>

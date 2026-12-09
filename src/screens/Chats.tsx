@@ -32,11 +32,15 @@ async function stickerBlob(file: File): Promise<Blob> {
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
   return new Promise((res) => c.toBlob((b) => res(b!), 'image/png'))
 }
+/** pictures in chats must be inline or from ZeeT's own storage: a link elsewhere would reveal your IP to whoever runs that site */
+const MEDIA_PREFIX = sb.storage.from('zeet-media').getPublicUrl('x').data.publicUrl.slice(0, -1)
+const safeMedia = (u?: string) => !!u && (u.startsWith('data:image/') || u.startsWith(MEDIA_PREFIX))
 async function myStickers(): Promise<string[]> {
   const { data } = await sb.from('zt_stickers').select('url').order('created_at', { ascending: false })
   return (data || []).map((r: any) => r.url)
 }
 async function saveSticker(url: string) {
+  if (!url.startsWith(MEDIA_PREFIX)) throw new Error("That sticker can't be saved")
   const { error } = await sb.from('zt_stickers').insert({ owner_id: app.get().userId, url })
   if (error && !/duplicate/.test(error.message)) throw error
 }
@@ -225,7 +229,13 @@ function Thread({ friendId }: { friendId: string }) {
       const path = `${s.userId}/sticker-${Date.now()}.${ext}`
       const { error } = await sb.storage.from('zeet-media').upload(path, blob, { contentType: blob.type || 'image/png' })
       if (error) throw error
-      await saveSticker(sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl)
+      try {
+        await saveSticker(sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl)
+      } catch (e) {
+        // not saved (e.g. the 60-sticker limit): don't leave the file behind
+        await sb.storage.from('zeet-media').remove([path])
+        throw e
+      }
       setStickers(await myStickers())
       toast('Sticker added', '🖼️')
     } catch (e: any) {
@@ -277,8 +287,8 @@ function Thread({ friendId }: { friendId: string }) {
                 onDoubleClick={() => reactTo(friendId, m.id, m.reactions?.[s.userId] === '❤️' ? null : '❤️')}
                 style={(m.kind === 'text' && /^\p{Extended_Pictographic}{1,3}$/u.test(m.text)) || m.kind === 'sticker' ? { fontSize: 42, background: 'none', border: 0, padding: 0 } : undefined}
               >
-                {m.kind === 'image' && m.data && <img src={m.data} alt="" />}
-                {m.kind === 'sticker' && m.data && (
+                {m.kind === 'image' && safeMedia(m.data) && <img src={m.data} alt="" />}
+                {m.kind === 'sticker' && safeMedia(m.data) && (
                   <img
                     className="sticker-img"
                     src={m.data}

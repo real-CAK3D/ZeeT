@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { app, boot, go, toast, joinGroup, refreshMe, type Tab } from './lib/app'
+import { app, boot, go, toast, joinGroup, refreshMe, pullMail, type Tab } from './lib/app'
 import { sb, type Room } from './lib/supabase'
 import { hasPasscode, lockAfterMinutes } from './lib/passcode'
 import { finishSpotifyLogin, startNowPlaying } from './lib/nowplaying'
@@ -48,8 +48,14 @@ function openFromUrl(href: string) {
   const dm = u.searchParams.get('dm')
   const join = u.searchParams.get('join')
   if (dm) app.set((s) => ({ tab: 'chats', openDM: dm, unread: { ...s.unread, [dm]: 0 } }))
+  if (dm && app.get().userId) pullMail()
   if (join) app.set({ pendingJoin: join.toUpperCase() })
-  if ((dm || join) && location.search) history.replaceState(null, '', '/')
+  const ticket = u.searchParams.get('ticket')
+  if (ticket) {
+    sessionStorage.setItem('zeet:settings-sec', 'support')
+    app.set({ tab: 'settings' })
+  }
+  if ((dm || join || ticket) && location.search) history.replaceState(null, '', '/')
 }
 
 export default function App() {
@@ -64,6 +70,14 @@ export default function App() {
   const [prejoin, setPrejoin] = useState<Room | null>(null)
   const [inCall, setInCall] = useState<{ room: Room; mic: boolean; cam: boolean } | null>(null)
   const doneSplash = useCallback(() => setSplash(false), [])
+  // banned or timed out while in a call: leave it
+  const blockedFromCalls = ['ban', 'timeout'].includes(restrictionOf(s.me) || '')
+  useEffect(() => {
+    if (blockedFromCalls && inCall) {
+      setInCall(null)
+      toast('Staff removed you from calls for now', '⛔')
+    }
+  }, [blockedFromCalls, inCall])
 
   // boot + deep links
   useEffect(() => {
