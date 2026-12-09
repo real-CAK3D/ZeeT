@@ -244,7 +244,6 @@ export default function App() {
         <aside className="side">
           <div className="brand" style={{ padding: '4px 10px 16px' }}>
             <img src="/icon-192.png" alt="" />
-            <span className="gradtext">ZeeT</span>
           </div>
           {[...tabs, { id: 'progress' as Tab, icon: '🏆', label: 'Grind' }, ...(f.shop ? [{ id: 'shop' as Tab, icon: '🛍️', label: 'Swag shop' }] : []), ...(staff ? [{ id: 'admin' as Tab, icon: '🛠️', label: 'Admin' }] : []), { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
             <button key={t.id} className={'navbtn' + (s.tab === t.id ? ' on' : '')} onClick={() => go(t.id)} data-help={'nav-' + t.id}>

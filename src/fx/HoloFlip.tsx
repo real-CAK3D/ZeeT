@@ -320,7 +320,8 @@ void main() {
   vec3 color = layered
     ? 1.0 - (1.0 - art) * (1.0 - clamp(foil * look.w * band * strength, 0.0, 1.0))
     : mix(art, foil, clamp(strength * look.w, 0.0, 1.0));
-  color += sparkles(p, halfway, sweep, mix(0.55, 1.0, tilted)) * uEdge * frame;
+  // smooth foil edge (the original sprinkled glitter here)
+  color = mix(color, hue(phase * 0.35 + p.y * 0.8 + p.x * 0.3) * (0.7 + 0.5 * sheen), clamp(frame * uEdge * 0.6, 0.0, 1.0));
   color += uFoil * sheen * 0.12 * frame;
   color += vec3(sheen * 0.07 + shine * 0.3) * uGlare;
   color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));

@@ -3,6 +3,7 @@
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
+import { passSignup } from './signup.mjs'
 
 const OUT = process.env.SHOTS || 'G:/ZeeT-work/shots'
 mkdirSync(OUT, { recursive: true })
@@ -34,6 +35,7 @@ async function onboard(page, name, shotPrefix) {
   await page.getByRole('button', { name: 'I agree' }).click()
   await page.getByPlaceholder('Your name').fill(name)
   await page.locator('input.in').nth(1).fill('t_' + name.toLowerCase().replace(/\W/g, '') + Math.floor(Math.random() * 1e5))
+  await passSignup(page)
   await page.getByRole('button', { name: 'Next' }).click()
   await page.screenshot({ path: `${OUT}/${shotPrefix}-1-look.png` })
   await page.getByRole('button', { name: 'Pull up', exact: true }).click()

@@ -752,3 +752,132 @@ html.helpmode [data-help]:not([data-help-ui]) { outline: 2px dashed color-mix(in
 .dock-face .ico { width: 46%; height: 46%; color: var(--dock-ink); }
 .toast-ic { font-size: 22px; display: grid; place-items: center; }
 .navbtn .ic .ico, .morecell .ic .ico { width: 1em; height: 1em; }
+
+/* ---------- dock: open page lights up, help button lives at the end ---------- */
+.dock-item.on .dock-face {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dock-light) 55%, #2b2436), color-mix(in srgb, var(--dock-light) 28%, #17131f));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dock-light) 70%, transparent), 0 0 16px color-mix(in srgb, var(--dock-light) 55%, transparent), 0 4px 10px -4px #000a;
+}
+.dock-item.on .dock-face .ico { color: #fff; filter: drop-shadow(0 0 6px var(--dock-light)); }
+.dock-item.on .dock-dot { background: var(--dock-light); box-shadow: 0 0 6px var(--dock-light); }
+.dock-item.dock-help .dock-face { background: var(--grad); box-shadow: inset 0 0 0 2px #fff4, 0 6px 18px -6px #000c; }
+.dock-helpface { font-size: calc(var(--dock-base) * 0.46); font-weight: 900; color: #fff; display: grid; place-items: center; width: 100%; height: 100%; }
+.dock-item.dock-help.helping .dock-face { background: var(--danger, #ff4d6d); box-shadow: 0 0 0 4px #ff4d6d44; }
+.swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff3; cursor: pointer; padding: 0; }
+.swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+
+/* ---------- sign-up human check ---------- */
+.human { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); }
+.human.ok { flex-direction: row; align-items: center; color: #34d399; font-weight: 800; }
+.human-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.human-tile { aspect-ratio: 1; border-radius: 14px; background: var(--card); border: 2px solid var(--line); display: grid; place-items: center; color: var(--text); cursor: pointer; transition: transform .12s, border-color .12s; }
+.human-tile:active { transform: scale(.94); }
+.human-tile.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--card)); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }
+.human-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+/* on phones the help button (and bug report) live in the dock; floating ones only on desktop or in a call */
+@media (max-width: 859px) { .helpfab:not(.incall), .bugfab:not(.incall) { display: none; } }
+
+/* app background scenes used as profile headers */
+.hdfx.scene { overflow: hidden; }
+.hdfx.scene .bgfx { position: absolute; inset: 0; z-index: 1; }
+.hdfx.scene .bgfx .blob { width: 75%; height: 220%; filter: blur(28px); opacity: .7; }
+.hdfx.scene .bgfx .blob.a { top: -90%; left: -15%; }
+.hdfx.scene .bgfx .blob.b { bottom: -110%; right: -15%; top: auto; }
+.hdfx.scene .bgfx .blob.c { width: 45%; height: 140%; top: -20%; left: 35%; opacity: .45; }
+.hdfx.scene .bgfx.waves .wave { height: 160%; bottom: -120%; opacity: .35; }
+.hdfx.scene .bgfx .bub { animation-name: rise-hd; opacity: .6; }
+@keyframes rise-hd { to { transform: translateY(-260px) translateX(30px); } }
+
+/* ---------- live holo card editor ---------- */
+.holoed { display: grid; gap: 16px; }
+@media (min-width: 700px) { .holoed { grid-template-columns: 260px 1fr; align-items: start; } }
+.holoed-preview { width: min(260px, 70vw); margin: 0 auto; aspect-ratio: 5 / 7; }
+.holoed-preview > * { width: 100%; height: 100%; }
+.holoed-face { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 24px; padding: 18px; text-align: center;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--pc) 45%, transparent), transparent 70%), linear-gradient(180deg, #1a1326, #0d0a14); }
+.holoed-knob { display: flex; flex-direction: column; gap: 4px; }
+.holoed-knob input[type=range] { width: 100%; accent-color: var(--accent); }
+.swatch-pick { width: 30px; height: 30px; border: 0; padding: 0; background: none; cursor: pointer; }
+
+/* ---------- livelier frames ---------- */
+@property --fa { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+/* a light sweep travels round every frame */
+.avatar.fr::after { background: conic-gradient(from var(--fa), transparent 0 62%, #ffffffb0 72%, transparent 82%), var(--fr); animation: frsweep 3.2s linear infinite; }
+@keyframes frsweep { to { --fa: 360deg; } }
+.avatar.fr-spin::after, .avatar.fr-prism::after { animation: frspin 3s linear infinite, frsweep 2.4s linear infinite; }
+.avatar.fr-pulse::after { animation: frpulse 1.6s ease-in-out infinite, frsweep 2.6s linear infinite; }
+.avatar.fr-fire::after { animation: frspin 1.6s linear infinite, frflick .25s steps(2) infinite, frsweep 1.8s linear infinite; }
+.avatar.fr-zap::after { animation: frspin .9s linear infinite, frzap 1.2s steps(1) infinite; }
+.avatar.fr-aurora::after { animation: frspin 7s linear infinite, frhue 6s linear infinite; filter: drop-shadow(0 0 8px #31d8ff88); }
+@keyframes frhue { to { filter: hue-rotate(360deg) drop-shadow(0 0 8px #31d8ff88); } }
+.avatar.fr-beat::after { animation: frbeat 1.1s ease-in-out infinite, frsweep 2.2s linear infinite; filter: drop-shadow(0 0 6px #ff4dd8aa); }
+@keyframes frbeat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.09); } 28% { transform: scale(1); } 42% { transform: scale(1.06); } }
+.avatar.fr-electric::after { animation: frspin 1.4s linear infinite, frzap 0.9s steps(1) infinite, frsweep 0.9s linear infinite; filter: drop-shadow(0 0 4px #31d8ff) drop-shadow(0 0 10px #b44dff); }
+.avatar.fr-electric::before { content: ''; position: absolute; inset: calc(var(--bw) * -3); border-radius: 50%; border: 2px dashed #31d8ffaa; animation: frspin 6s linear infinite reverse; z-index: 2; pointer-events: none; }
+
+/* ---------- livelier avatar fx ---------- */
+@keyframes afbounce { 0%, 100% { transform: translateY(0) scale(1); } 25% { transform: translateY(-16%) scale(.96, 1.05); } 45% { transform: translateY(0) scale(1.08, .92); } 60% { transform: translateY(-5%) scale(.98, 1.02); } 75% { transform: translateY(0) scale(1); } }
+@keyframes affloat { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-6%) rotate(-3deg); } 50% { transform: translateY(-10%) rotate(0); } 75% { transform: translateY(-5%) rotate(3deg); } }
+.avatar.af-jelly { animation: afjelly 2.2s ease-in-out infinite; }
+@keyframes afjelly { 0%, 60%, 100% { transform: scale(1, 1); } 66% { transform: scale(1.18, .84); } 72% { transform: scale(.88, 1.14); } 78% { transform: scale(1.08, .94); } 84% { transform: scale(.97, 1.04); } }
+.avatar.af-spin3d { animation: afspin3d 3.2s cubic-bezier(.6, 0, .3, 1) infinite; }
+@keyframes afspin3d { 0%, 55% { transform: perspective(300px) rotateY(0) rotateX(0); } 80% { transform: perspective(300px) rotateY(360deg) rotateX(14deg); } 100% { transform: perspective(300px) rotateY(360deg) rotateX(0); } }
+.avatar.af-glitch { animation: afglitch 2.8s steps(1) infinite; }
+@keyframes afglitch { 0%, 86%, 100% { transform: none; filter: none; } 88% { transform: translate(3%, -2%) skewX(8deg); filter: drop-shadow(-3px 0 #31d8ff) drop-shadow(3px 0 #ff4dd8); } 90% { transform: translate(-3%, 2%); filter: drop-shadow(3px 0 #31d8ff) drop-shadow(-3px 0 #ff4dd8); } 92% { transform: translate(2%, 0) skewX(-6deg); } 94% { transform: none; filter: hue-rotate(90deg); } }
+.afx-af_bubbles b { top: auto; bottom: 5%; animation: afbubble 2.4s ease-in infinite; animation-delay: calc(var(--i) * -.8s); margin-left: calc((var(--i) - 1) * .9em - .5em); }
+@keyframes afbubble { 0% { transform: translateY(0) scale(.4); opacity: 0; } 20% { opacity: .9; } 100% { transform: translateY(-320%) translateX(40%) scale(1.1); opacity: 0; } }
+.afx-af_stars b { animation: orbit 3.6s linear infinite, afstar 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * -3.6s / var(--n)), calc(var(--i) * -.4s); }
+@keyframes afstar { 50% { opacity: .35; scale: .6; } }
+/* glyph fx get a little twinkle on the orbiters too */
+.afx-af_hearts b, .afx-af_music b { animation: orbit 4s linear infinite, afstar 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * -4s / var(--n)), calc(var(--i) * -.5s); }
+html[data-anim='0'] .avatar::before { animation: none !important; }
+
+/* ---------- name fx inspired by React Bits text animations ---------- */
+.uname.nf-gradient, .uname.nf-gradient span { background: linear-gradient(90deg, #b44dff, #ff4dd8, #31d8ff, #b44dff) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: nfflow 4s linear infinite; filter: drop-shadow(0 0 6px #b44dff66); }
+@keyframes nfflow { to { background-position: 300% 0; } }
+.uname.nf-neon { color: #fff; text-shadow: 0 0 4px #fff, 0 0 10px var(--accent2), 0 0 20px var(--accent2), 0 0 34px var(--accent); animation: nfneon 3.2s steps(1) infinite; }
+@keyframes nfneon { 0%, 18%, 22%, 62%, 64%, 100% { opacity: 1; } 20%, 63% { opacity: .45; text-shadow: none; } }
+.uname.nf-split span { display: inline-block; animation: nfsplit 2.8s cubic-bezier(.3, 1.6, .5, 1) infinite; animation-delay: calc(var(--i) * .06s); }
+@keyframes nfsplit { 0%, 55%, 100% { transform: translateY(0) rotate(0); opacity: 1; } 62% { transform: translateY(70%) rotate(8deg); opacity: 0; } 70% { transform: translateY(-30%); opacity: 1; } 78% { transform: translateY(0); } }
+.uname.nf-blur span { display: inline-block; animation: nfblur 3.6s ease-out infinite; animation-delay: calc(var(--i) * .07s); }
+@keyframes nfblur { 0%, 60%, 100% { filter: blur(0); opacity: 1; transform: none; } 70% { filter: blur(6px); opacity: 0; transform: translateY(-30%); } 82% { filter: blur(0); opacity: 1; transform: none; } }
+.uname.nf-type span { animation: nftype 4.5s steps(1) infinite; animation-delay: calc(var(--i) * .09s); }
+@keyframes nftype { 0% { opacity: 0; } 4%, 80% { opacity: 1; } 81%, 100% { opacity: 0; } }
+.uname.nf-type::after { content: '▍'; margin-left: 1px; color: var(--accent2); animation: nfcaret .8s steps(1) infinite; -webkit-text-fill-color: var(--accent2); }
+@keyframes nfcaret { 50% { opacity: 0; } }
+.uname.nf-decrypt { font-variant-numeric: tabular-nums; }
+.uname.nf-decrypt .scr { color: #31d8ff; -webkit-text-fill-color: #31d8ff; opacity: .85; }
+
+/* ---------- glow background that also shows on phones ----------
+   The blobs used filter: blur(80px), which many phone GPUs skip on big layers. Soft radial gradients
+   give the same glow with no filter, and a static wash underneath keeps it even if animation is off. */
+.bgfx.blobs, .bgfx.grid, .bgfx.waves, .bgfx.bubbles { background:
+  radial-gradient(70vmax 60vmax at 0% 0%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%),
+  radial-gradient(70vmax 60vmax at 100% 100%, color-mix(in srgb, var(--accent2) 26%, transparent), transparent 70%); }
+.bgfx .blob { filter: none; opacity: .6; background: radial-gradient(circle, var(--bc) 0%, color-mix(in srgb, var(--bc) 45%, transparent) 30%, transparent 68%) !important; will-change: transform; }
+.bgfx .blob.a { --bc: var(--accent); }
+.bgfx .blob.b { --bc: var(--accent2); }
+.bgfx .blob.c { --bc: color-mix(in srgb, var(--accent) 50%, var(--accent2)); opacity: .4; }
+[data-light='1'] .bgfx .blob { opacity: .3; }
+.hdfx.scene .bgfx .blob { opacity: .9; }
+
+/* ---------- iPhone + Android polish ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* iOS zooms the page into any input under 16px; keep them at 16px on touch screens */
+@media (pointer: coarse) {
+  input, textarea, select, input.in, textarea.in, select.in { font-size: max(16px, 1em); }
+  button, a, [role='button'] { touch-action: manipulation; } /* no 300ms double-tap delay */
+}
+/* sheets use the real visible height (browser bars come and go on phones) and clear the home bar */
+.sheet { max-height: 88dvh; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.main { overscroll-behavior-y: contain; }
+@media (max-width: 859px) {
+  .main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+}
+/* the dock sits above the iPhone home bar / Android gesture bar */
+.dockbar { margin-bottom: max(var(--safe-b), 6px); }
+img, video { -webkit-user-drag: none; }
+/* desktop has the sidebar: no dock (the dock style above would otherwise switch it back on) */
+@media (min-width: 860px) { .nav:has(.dockbar) { display: none; } }
+/* help mode bar: centred without transform (its slide-in animation owns transform) and wraps on phones */
+.helphint { left: 12px; right: 12px; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px); transform: none; white-space: normal; flex-wrap: wrap; justify-content: center; row-gap: 6px; border-radius: 22px; text-align: center; }

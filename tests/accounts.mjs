@@ -4,6 +4,7 @@
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
+import { passSignup } from './signup.mjs'
 
 const OUT = process.env.SHOTS || 'G:/ZeeT-work/shots'
 mkdirSync(OUT, { recursive: true })
@@ -40,6 +41,7 @@ try {
   ok('can agree after scrolling', true)
   await page.getByPlaceholder('Your name').fill('Acct Tester')
   await page.locator('input.in').nth(1).fill(handle)
+  await passSignup(page, { pw })
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Pull up', exact: true }).click()
   await page.getByText("Who's around").waitFor({ timeout: 15000 })
@@ -47,7 +49,7 @@ try {
   console.log('GRANT_ROLE=' + uid)
 
   // the first-time tour starts by itself
-  await page.getByText('Hey Acct Tester').waitFor({ timeout: 8000 })
+  await page.getByText('Wsg Acct Tester').waitFor({ timeout: 8000 })
   ok('tour starts for a new account', true)
   let steps = 1
   await page.getByRole('button', { name: 'Next' }).click()
@@ -85,17 +87,11 @@ try {
   await page.waitForTimeout(900)
   ok('Esc leaves help mode', (await page.locator('.helpbubble, .helphint').count()) === 0)
 
-  // set a password
+  // the password was set at sign-up, so Account offers "Change password"
   await page.locator('aside').getByRole('button', { name: /Settings/ }).click()
   await page.getByRole('button', { name: /Account/ }).click()
-  await page.getByText(/only lives on this device/).waitFor({ timeout: 8000 })
-  await page.getByPlaceholder(/New password/).fill(pw)
-  await page.getByPlaceholder('Type it again').fill(pw)
-  await page.getByRole('button', { name: 'Set password' }).click()
-  await page.getByText(/Password set/).waitFor({ timeout: 10000 })
-  ok('password set', true)
-  await page.getByRole('heading', { name: 'Change password' }).waitFor({ timeout: 5000 })
-  ok('shows change-password form', true)
+  await page.getByRole('heading', { name: 'Change password' }).waitFor({ timeout: 8000 })
+  ok('password saved at sign-up', true)
 
   // wrong code refused
   await page.getByPlaceholder('ZEET-XXXX-XXXX-XXXX').fill('ZEET-AAAA-BBBB-CCCC')
@@ -135,7 +131,8 @@ try {
     await page.getByText('Service usage (free tiers)').waitFor({ timeout: 10000 })
     ok('admin stats load', true)
     await page.screenshot({ path: `${OUT}/acct-2-admin.png`, fullPage: true })
-    await page.getByRole('button', { name: /^Users/ }).click()
+    await page.locator('button.chip').filter({ hasText: 'Users' }).first().click()
+    await page.getByPlaceholder('Search by name or @username').waitFor({ timeout: 8000 })
     await page.waitForTimeout(1500)
     await page.screenshot({ path: `${OUT}/acct-3-users.png` })
     const svc = await page.getByRole('button', { name: /Services & keys/ }).count()
@@ -161,9 +158,10 @@ try {
     ok('new role created', true)
 
     // give it to myself from Users
-    await page.getByRole('button', { name: /^Users/ }).click()
+    await page.locator('button.chip').filter({ hasText: 'Users' }).first().click()
+    await page.getByPlaceholder('Search by name or @username').waitFor({ timeout: 8000 })
     await page.getByPlaceholder('Search by name or @username').fill(handle)
-    await page.getByRole('button', { name: 'Roles', exact: true }).first().click()
+    await page.locator('button:not(.chip)').filter({ hasText: /^\s*Roles\s*$/ }).first().click()
     await page.getByRole('button', { name: /Zz Test Role/ }).click()
     await page.getByText(/is now Zz Test Role/).waitFor({ timeout: 8000 })
     ok('gave a role', true)
@@ -201,7 +199,7 @@ try {
     await page.getByText('Staff reply from the test').waitFor({ timeout: 8000 })
     await page.getByRole('button', { name: /Escalate to Creators/ }).waitFor({ timeout: 8000 }).catch(() => {})
     ok('staff can reply (and it auto-claims)', (await page.getByText(/Being handled/).count()) > 0)
-    await page.getByRole('button', { name: 'Resolve' }).click()
+    await page.getByRole('button', { name: 'Resolve', exact: true }).click()
     await page.getByText(/Resolved by/).waitFor({ timeout: 8000 })
     ok('staff can resolve a ticket', true)
     await page.screenshot({ path: `${OUT}/acct-7-ticket.png` })
@@ -265,7 +263,7 @@ try {
   ok('account deleted, back to welcome', true)
   console.log('DELETED=' + uid)
 } catch (e) {
-  ok('test crashed', false, e.message.split('\n')[0])
+  ok('test crashed', false, e.message.split('\n').slice(0, 10).join(' | '))
   await page?.screenshot({ path: `${OUT}/acct-crash.png` }).catch(() => {})
 } finally {
   await browser.close()

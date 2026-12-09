@@ -621,9 +621,9 @@ export class RoomSession {
   applyBitrate() {
     const s = settings.get()
     const n = Math.max(1, Object.keys(this.store.get().peers).length)
-    const base = s.dataSaver ? 150 : s.videoQuality === 'high' ? 1500 : s.videoQuality === 'medium' ? 700 : 300
+    const base = s.dataSaver ? 250 : s.videoQuality === 'high' ? 4000 : s.videoQuality === 'medium' ? 2200 : 600
     // mesh: everyone uploads one copy per friend, so share the upload between them
-    const kbps = Math.max(120, Math.round(base / Math.sqrt(n)))
+    const kbps = Math.max(s.dataSaver ? 150 : 450, Math.round(base / Math.sqrt(n)))
     this.engine.setVideoBitrate(kbps, s.dataSaver ? 2 : 1)
   }
 

@@ -81,8 +81,7 @@ export default function Home() {
     <div className="col" style={{ gap: 16 }}>
       <div className="row between">
         <div className="brand">
-          <img src="/icon-192.png" alt="" />
-          <span className="gradtext glow">ZeeT</span>
+          <img src="/icon-192.png" alt="ZeeT" />
         </div>
         <button className="iconbtn" onClick={() => go('settings')} aria-label="Settings" data-help="nav-settings">
           <Ico e="⚙️" />
@@ -90,6 +89,16 @@ export default function Home() {
       </div>
 
       <DailyReward compact />
+      {!me.has_login && (
+        <div className="card row" style={{ gap: 12, borderColor: 'var(--accent)' }}>
+          <Ico e="🔐" size={28} />
+          <div className="grow">
+            <b>Lock in your account</b>
+            <div className="tiny sub">Set a password so you can log in as @{me.handle} on any phone. Without one, clearing this browser loses your account.</div>
+          </div>
+          <button className="btn sm primary" onClick={() => (sessionStorage.setItem('zeet:settings-sec', 'account'), go('settings'))}>Set password</button>
+        </div>
+      )}
 
       <motion.div className="hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} data-help="hero">
         <div className="row" style={{ position: 'relative', zIndex: 1 }}>

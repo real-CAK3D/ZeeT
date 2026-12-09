@@ -34,6 +34,7 @@ export type Settings = {
   holoShine: boolean
   particles: boolean
   showBug: boolean
+  dockColor: string // highlight for the open page in the dock; '' = theme accent
   // privacy
   disappearingDefault: number // seconds, 0 = off
   readReceipts: boolean
@@ -83,6 +84,7 @@ export const defaultSettings: Settings = {
   holoShine: true,
   particles: true,
   showBug: true,
+  dockColor: '',
   disappearingDefault: 0,
   readReceipts: true,
   captions: false,

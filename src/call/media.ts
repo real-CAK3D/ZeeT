@@ -1,7 +1,8 @@
 import { settings, type Settings } from '../lib/settings'
 import { audioCtx } from '../lib/sounds'
 
-const SIZES = { low: { width: 320, height: 240, frameRate: 15 }, medium: { width: 640, height: 480, frameRate: 24 }, high: { width: 1280, height: 720, frameRate: 30 } }
+// phones shoot 1080p+ these days: medium is 720p, high is full HD; low still saves data
+const SIZES = { low: { width: 640, height: 360, frameRate: 20 }, medium: { width: 1280, height: 720, frameRate: 30 }, high: { width: 1920, height: 1080, frameRate: 30 } }
 
 export function videoConstraints(s: Settings = settings.get()): MediaTrackConstraints {
   const q = s.dataSaver ? SIZES.low : SIZES[s.videoQuality]
@@ -9,7 +10,9 @@ export function videoConstraints(s: Settings = settings.get()): MediaTrackConstr
     deviceId: s.camId ? { ideal: s.camId } : undefined,
     width: { ideal: q.width },
     height: { ideal: q.height },
-    frameRate: { ideal: q.frameRate },
+    frameRate: { ideal: q.frameRate, max: 30 },
+    aspectRatio: { ideal: 16 / 9 },
+    ...({ resizeMode: 'none' } as MediaTrackConstraints), // real camera frames, not browser-downscaled ones
     facingMode: s.camId ? undefined : 'user'
   }
 }
@@ -33,7 +36,9 @@ export async function getCam(facing?: 'user' | 'environment') {
     c.facingMode = { ideal: facing }
   }
   const st = await navigator.mediaDevices.getUserMedia({ video: c })
-  return st.getVideoTracks()[0]
+  const t = st.getVideoTracks()[0]
+  if (t && 'contentHint' in t) t.contentHint = 'motion' // people move: keep it smooth over razor-sharp
+  return t
 }
 export async function listDevices() {
   const all = await navigator.mediaDevices.enumerateDevices()

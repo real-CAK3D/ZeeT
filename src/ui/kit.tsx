@@ -46,16 +46,52 @@ export function Avatar({ emoji, color, size = 44, online, live, url, uid, flair 
   )
 }
 
+/** React Bits "DecryptedText"-style: every few seconds the name scrambles, then resolves letter by letter */
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+=?<>'
+function Decrypt({ text }: { text: string }) {
+  const [shown, setShown] = useState<{ c: string; scr: boolean }[] | null>(null)
+  useEffect(() => {
+    if (!settings.get().animations || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    let tick: ReturnType<typeof setInterval> | undefined
+    const run = () => {
+      let step = 0
+      clearInterval(tick)
+      tick = setInterval(() => {
+        step++
+        const done = Math.floor(step / 2)
+        if (done >= text.length) {
+          clearInterval(tick)
+          setShown(null)
+          return
+        }
+        setShown([...text].map((ch, i) => (i < done || ch === ' ' ? { c: ch, scr: false } : { c: GLYPHS[Math.floor(Math.random() * GLYPHS.length)], scr: true })))
+      }, 45)
+    }
+    const first = setTimeout(run, 400 + Math.random() * 1200)
+    const loop = setInterval(run, 6000 + Math.random() * 2000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(loop)
+      clearInterval(tick)
+    }
+  }, [text])
+  if (!shown) return <>{text}</>
+  return <>{shown.map((x, i) => <span key={i} className={x.scr ? 'scr' : undefined}>{x.c}</span>)}</>
+}
+
 /** a display name wearing its owner's name color / name FX */
 export function Name({ p, className, style }: { p: { display_name: string; flair?: Flair | null; app_role?: string | null; roles?: string[] }; className?: string; style?: React.CSSProperties }) {
   const n = nameProps(p.flair)
-  const wave = p.flair?.name_fx === 'nf_wave'
+  const nfx = p.flair?.name_fx || ''
+  const wave = ['nf_wave', 'nf_split', 'nf_blur', 'nf_type'].includes(nfx)
   roles.use((s) => s.list)
   const role = badgesOf(p.roles?.length ? p.roles : p.app_role ? [p.app_role] : [])[0]
   return (
     <>
     <span className={n.cls + (className ? ' ' + className : '')} style={{ ...n.style, ...style }} data-text={p.display_name}>
-      {wave
+      {nfx === 'nf_decrypt'
+        ? <Decrypt text={p.display_name} />
+        : wave
         ? [...p.display_name].map((ch, i) => (
             <span key={i} style={{ ['--i' as string]: i }}>{ch === ' ' ? ' ' : ch}</span>
           ))
@@ -251,8 +287,13 @@ function BackgroundBase({ tick }: { tick?: unknown }) {
   settings.use((s) => s.background + s.palette + s.modeThemes)
   const kind = currentBackground()
   void tick
-  const bubbles = useMemo(() => Array.from({ length: 16 }, (_, i) => ({ left: Math.random() * 100, size: 14 + Math.random() * 50, dur: 12 + Math.random() * 18, delay: -Math.random() * 20, i })), [])
   if (kind === 'none') return null
+  return <BgScene kind={kind} />
+}
+
+/** one of the animated scenes; fills the screen, or (inside .hdfx) a profile header */
+export function BgScene({ kind }: { kind: string }) {
+  const bubbles = useMemo(() => Array.from({ length: 16 }, (_, i) => ({ left: Math.random() * 100, size: 14 + Math.random() * 50, dur: 12 + Math.random() * 18, delay: -Math.random() * 20, i })), [])
   if (kind === 'stars') return <Stars />
   return (
     <div className={'bgfx ' + kind}>
@@ -543,7 +584,7 @@ export function timeAgo(ts: number | string) {
   return Math.floor(s / 86400) + 'd'
 }
 
-export const EMOJIS = ['😎', '🦊', '🐼', '🐸', '🦄', '🐙', '👾', '🤖', '🐯', '🐨', '🦖', '🐧', '🍕', '🌮', '🔥', '⚡', '🌈', '🍀', '🎧', '🏀', '🎮', '📚', '💪', '🌙', '⭐', '🍩', '🐶', '🐱', '🦋', '🐝', '👑', '💜']
+export const EMOJIS = ['😎', '🦊', '🐼', '🐸', '🦄', '🐙', '👾', '🤖', '🐯', '🐨', '🦖', '🐧', '🍕', '🌮', '🔥', '⚡', '🌈', '🍀', '🎧', '🏀', '🎮', '📚', '💪', '🌙', '⭐', '🍩', '🐶', '🐱', '🦋', '🐝', '👑', '💜', '👽', '🛸', '👻', '💀', '🤡', '🥷', '🧙', '🧛', '🐲', '🦈', '🐺', '🦁', '🐵', '🍄', '🌵', '🪐', '☄️', '💎', '🫠', '🥶', '🤑', '🤠', '🧃', '🛹']
 export const COLORS = ['#8b5cf6', '#ec4899', '#d946ef', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#6366f1', '#ef4444', '#a3e635', '#64748b']
 
 /** a points balance that rolls its digits when it changes (React Bits Counter) */

@@ -14,6 +14,7 @@ import { Ico } from './icons'
 import { settings } from '../lib/settings'
 import { HeaderFx } from '../fx/HeaderFx'
 import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
+import { holoTune } from '../lib/holo'
 
 type Extra = { friends: number; mutual: number; rooms_shared: number; is_friend: boolean }
 type GiftRow = { id: number; from_id: string; gift: string; note: string; created_at: string }
@@ -112,6 +113,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   // the holo card runs with React Bits HoloCard's own defaults; a bought holo style picks the foil pattern
   const holoKey = p.flair?.holo_fx?.replace('ho_', '') as HoloPreset | undefined
   const shine = shineSetting !== false
+  const tune = holoTune(p.holo)
   const flipBtn = (label: string) => (
     <button className="btn sm pc-flip" data-help="flip-card" onClick={() => { sfx('tick'); setFlipped((v) => !v) }}>
       ↻ {label}
@@ -433,17 +435,17 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
           flipped={flipped}
           art={{ image: !p.flair?.header_fx ? p.header_url : null, glow: p.color, galaxy: style === 'galaxy' }}
           preset={holoKey || 'rainbow'}
-          intensity={shine ? 0.55 : 0}
-          glare={shine ? 0.4 : 0}
-          edgeSparkle={shine ? 0.25 : 0}
-          frame={3}
-          foilColor="#e2e6ec"
-          scale={1}
+          intensity={shine ? tune.shine : 0}
+          glare={shine ? tune.glare : 0}
+          edgeSparkle={shine ? tune.edge : 0}
+          frame={tune.border}
+          foilColor={tune.foil}
+          scale={tune.size}
           hoverScale={1}
           radius={28}
           shadow={false}
           idle={false}
-          tiltMax={anim && shine ? 14 : 4}
+          tiltMax={anim && shine ? tune.tilt : 4}
         />
       </motion.div>
       {!isMe && <GiftSheet open={giftOpen} onClose={() => setGiftOpen(false)} to={p} onSent={load} />}

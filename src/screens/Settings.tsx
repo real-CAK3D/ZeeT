@@ -22,6 +22,7 @@ import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, ope
 import { NowPlayingEditor } from '../ui/NowPlaying'
 import { SupportCenter } from '../ui/Support'
 import { Ico, iconize } from '../ui/icons'
+import { HoloEditor } from '../ui/HoloEditor'
 
 type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'danger'
 const SECS: [Sec, string][] = [
@@ -315,14 +316,18 @@ function SocialsEditor() {
 function CardEditor() {
   const me = app.use((s) => s.me)!
   const lvl = levelFor(me.xp)
+  const creator = (me.roles || []).includes('creator')
   const earned = BADGES.filter((b) => b.has(me))
   const show = me.showcase || []
+  const [holoOpen, setHoloOpen] = useState(false)
   return (
     <div className="col" style={{ gap: 8 }}>
       <h3 style={{ margin: '10px 0 0' }}><Ico e="🪪" /> Profile card</h3>
+      <button className="btn" onClick={() => setHoloOpen(true)}><Ico e="🃏" /> Edit my holo card live</button>
+      {holoOpen && <HoloEditor open onClose={() => setHoloOpen(false)} />}
       <div className="row wrap" style={{ gap: 6 }}>
         {CARD_STYLES.map((c) => {
-          const locked = (c.level || 0) > lvl
+          const locked = !creator && (c.level || 0) > lvl
           return (
             <button key={c.id} className={'chip' + (me.card_style === c.id ? ' on' : '')} disabled={locked} onClick={() => updateProfile({ card_style: c.id })}>
               {c.name} {locked && <><Ico e="🔒" /> {c.level}</>}
@@ -353,13 +358,14 @@ function CardEditor() {
 function LookSec() {
   const s = settings.use()
   const xp = app.use((a) => a.me?.xp || 0)
+  const creator = app.use((a) => (a.me?.roles || []).includes('creator'))
   const lvl = levelFor(xp)
   return (
     <div className="col">
       <h3>Color theme</h3>
       <div className="grid3">
         {PALETTES.map((p) => {
-          const locked = (p.level || 0) > lvl
+          const locked = !creator && (p.level || 0) > lvl
           return (
             <motion.button
               key={p.id}
@@ -383,14 +389,23 @@ function LookSec() {
           </button>
         ))}
       </div>
-      <h3 style={{ marginTop: 10 }}>Animated background</h3>
-      <div className="row wrap">
-        {BACKGROUNDS.map((x) => (
-          <button key={x.id} className={'chip' + (s.background === x.id ? ' on' : '')} onClick={() => settings.set({ background: x.id })}>
-            {x.name}
-          </button>
-        ))}
-      </div>
+      <Row title="Glow background" desc="The slow purple and pink glow behind the app. Animated headers for your profile (Lava blobs, Starfield, Waves, Synth grid, Bubbles and more) are in the Swag shop under Headers">
+        <Toggle on={s.background !== 'none'} onChange={(v) => settings.set({ background: v ? 'blobs' : 'none' })} />
+      </Row>
+      <Row title="Dock highlight" desc="The colour the open page lights up with in the dock">
+        <div className="row wrap" style={{ gap: 6, justifyContent: 'flex-end' }}>
+          {['', '#b44dff', '#ff4dd8', '#31d8ff', '#7dff3a', '#ffc531', '#ff7a2f', '#ff4d6d', '#ffffff'].map((c) => (
+            <button
+              key={c || 'theme'}
+              className={'swatch' + ((s.dockColor || '') === c ? ' on' : '')}
+              style={{ background: c || 'var(--grad)' }}
+              aria-label={c ? 'Dock colour ' + c : 'Dock colour: match my theme'}
+              title={c ? c : 'Match my theme'}
+              onClick={() => settings.set({ dockColor: c })}
+            />
+          ))}
+        </div>
+      </Row>
       <Row title="Particle network" desc="Connected dots drawn over your background that follow your finger or mouse">
         <Toggle on={s.particles !== false} onChange={(v) => settings.set({ particles: v })} />
       </Row>
@@ -433,10 +448,10 @@ function LookSec() {
       <Row title="Tap sparks" desc="A little burst of sparks wherever you tap">
         <Toggle on={s.clickSparks !== false} onChange={(v) => settings.set({ clickSparks: v })} />
       </Row>
-      <Row title="Bug button" desc="The bug icon in the corner for reporting problems (also in Support)">
+      <Row title="Report a bug" desc="Hold the help button in the dock (or use help mode) to report a problem. Also in Support">
         <Toggle on={s.showBug !== false} onChange={(v) => settings.set({ showBug: v })} />
       </Row>
-      <Row title="Help button" desc="The help icon in the corner that explains what things do">
+      <Row title="Help button" desc="The ? at the end of the dock: tap it, then tap anything to see what it does. Hold it for more">
         <Toggle on={s.showHelp !== false} onChange={(v) => settings.set({ showHelp: v })} />
       </Row>
       <button className="btn" onClick={() => confetti()}><Ico e="🎉" /> Test confetti</button>
@@ -507,9 +522,9 @@ function AVSec() {
       {devs.speakers.length > 0 && pick(devs.speakers, s.speakerId, 'speakerId', 'Speaker')}
       <Row title="Video quality">
         <select className="in" style={{ width: 'auto' }} value={s.videoQuality} onChange={(e) => settings.set({ videoQuality: e.target.value as never })}>
-          <option value="low">Low (saves data)</option>
-          <option value="medium">Medium</option>
-          <option value="high">HD</option>
+          <option value="low">Low 360p (saves data)</option>
+          <option value="medium">HD 720p</option>
+          <option value="high">Full HD 1080p</option>
         </select>
       </Row>
       <Row title="Background" desc="Blur or replace what's behind you">

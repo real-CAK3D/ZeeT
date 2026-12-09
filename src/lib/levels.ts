@@ -15,8 +15,16 @@ export const QUESTS = [
   { id: 'study30', icon: '📚', name: 'Lock in', desc: '30 min in a Study room, let him cook', reward: 500, goal: 30, key: 'mins_study' },
   { id: 'hangout20', icon: '🛋️', name: 'Hang out', desc: '20 min in any room', reward: 250, goal: 20, key: 'mins_any' },
   { id: 'chat10', icon: '💬', name: 'Yap sesh', desc: 'Send 10 messages', reward: 150, goal: 10, key: 'chat_xp' },
-  { id: 'gift1', icon: '🎁', name: 'Generous', desc: 'Send a gift to the gang', reward: 100, goal: 1, key: 'gifts' }
+  { id: 'gift1', icon: '🎁', name: 'Generous', desc: 'Send a gift to the gang', reward: 100, goal: 1, key: 'gifts' },
+  // unlocked by keeping a streak: one more every 2 days in a row
+  { id: 'chat30', icon: '📣', name: 'Big yap', desc: 'Send 30 messages', reward: 350, goal: 30, key: 'chat_xp' },
+  { id: 'hangout60', icon: '🛋️', name: 'Main character', desc: '60 min in any room', reward: 700, goal: 60, key: 'mins_any' },
+  { id: 'workout30', icon: '🏋️', name: 'Beast mode', desc: '30 min in a Workout room', reward: 1000, goal: 30, key: 'mins_workout' },
+  { id: 'study60', icon: '🧠', name: 'Big brain hour', desc: '60 min in a Study room', reward: 900, goal: 60, key: 'mins_study' },
+  { id: 'gift3', icon: '💝', name: 'Spoil the gang', desc: 'Send 3 gifts', reward: 300, goal: 3, key: 'gifts' }
 ] as const
+/** how many side quests you get today: 6, plus one for every 2 days of streak, up to all 11 (matches zt_quest_slots) */
+export const questSlots = (streak: number) => Math.min(QUESTS.length, 6 + Math.floor(Math.max(0, streak || 0) / 2))
 
 export const GIFTS: { id: string; emoji: string; name: string; cost: number }[] = [
   { id: 'rose', emoji: '🌹', name: 'Rose', cost: 100 },

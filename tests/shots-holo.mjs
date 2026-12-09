@@ -3,6 +3,7 @@
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { existsSync, rmSync } from 'node:fs'
+import { passSignup } from './signup.mjs'
 
 const PORT = 5193
 const OUT = 'G:/ZeeT-work/shots'
@@ -24,6 +25,7 @@ try {
   await page.getByRole('button', { name: 'I agree' }).click()
   await page.getByPlaceholder('Your name').fill('Holo Tester')
   await page.locator('input.in').nth(1).fill('t_holo' + Math.floor(Math.random() * 1e5))
+  await passSignup(page)
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Pull up', exact: true }).click()
   await page.getByText("Who's around").waitFor({ timeout: 15000 })
@@ -32,7 +34,7 @@ try {
   ok('dock tab bar shown', (await page.locator('.dockbar .dock').count()) === 1)
   ok('particle network over the background', (await page.locator('.pnet-layer canvas.pnet').count()) === 1 && (await page.locator('.bgfx').count()) === 1)
   ok('daily reward card', await page.getByText('Daily W', { exact: true }).isVisible())
-  ok('bug button', await page.locator('.bugfab').isVisible())
+  ok('help button in the dock', await page.locator('.dock-help').isVisible())
   await page.screenshot({ path: `${OUT}/H-0-home-dock.png` })
   await page.locator('.dock-more').click()
   await page.waitForTimeout(500)
@@ -45,7 +47,9 @@ try {
   await page.waitForTimeout(800)
   ok('reward card hides on Home after claiming', (await page.getByText('Daily W', { exact: true }).count()) === 0)
   // bug report
-  await page.locator('.bugfab').click()
+  // bug report now lives inside help: tap the dock's ? then "Report a bug"
+  await page.locator('.dock-help').click()
+  await page.locator('.helphint').getByRole('button', { name: /Report a bug/ }).click()
   ok('bug sheet attaches version + screen', await page.getByText(/Attached automatically: ZeeT \d+\.\d+\.\d+.*screen home/).first().waitFor({ timeout: 5000 }).then(() => true, () => false))
   await page.getByPlaceholder('What happened? What did you expect?').fill('Test bug from the screenshot script')
   await page.screenshot({ path: `${OUT}/H-6-bug.png` })
@@ -121,10 +125,10 @@ try {
   await page.screenshot({ path: `${OUT}/H-5-shop-holo.png` })
 
   // settings: help button on/off
-  ok('help button shown by default', await page.locator('.helpfab').isVisible())
+  ok('help button shown by default', await page.locator('.dock-help').isVisible())
   await page.evaluate(async () => (await import('/src/lib/settings.ts')).settings.set({ showHelp: false }))
   await page.waitForTimeout(300)
-  ok('help button hidden when switched off', (await page.locator('.helpfab').count()) === 0)
+  ok('help button hidden when switched off', (await page.locator('.dock-help').count()) === 0)
 } catch (e) {
   fails++
   console.log('CRASH', e.message)

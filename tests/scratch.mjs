@@ -4,6 +4,7 @@
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { existsSync, rmSync } from 'node:fs'
+import { passSignup } from './signup.mjs'
 
 const PORT = 5195
 const OUT = 'G:/ZeeT-work/shots'
@@ -42,6 +43,7 @@ try {
   await page.getByRole('button', { name: 'I agree' }).click()
   await page.getByPlaceholder('Your name').fill('Scratch Tester')
   await page.locator('input.in').nth(1).fill('t_scr' + Math.floor(Math.random() * 1e5))
+  await passSignup(page)
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Pull up', exact: true }).click()
   await page.getByText("Who's around").waitFor({ timeout: 15000 })

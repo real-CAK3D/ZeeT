@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { sb, APP_URL, type Profile } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
-import { BADGES, MODE_MULT, QUESTS, STREAK_STEPS, TIER_COLOR, streakMult, titleFor } from '../lib/levels'
+import { BADGES, MODE_MULT, QUESTS, questSlots, STREAK_STEPS, TIER_COLOR, streakMult, titleFor } from '../lib/levels'
 import { Avatar, confetti, Name, TitleTag, PointsCounter } from '../ui/kit'
 import { GiftSheet } from '../ui/ProfileCard'
 import { StatsPanel } from '../ui/Stats'
@@ -118,7 +118,7 @@ export default function Progress() {
       <div className="card">
         <h3><Ico e="🎯" /> Daily side quests</h3>
         <div className="col" style={{ gap: 8 }}>
-          {QUESTS.map((q) => {
+          {QUESTS.slice(0, questSlots(me.active_streak)).map((q) => {
             const val = q.key === 'checked_in' ? (daily?.checked_in || s.checkin ? 1 : 0) : Number((daily as Record<string, unknown> | null)?.[q.key] || 0)
             const done = val >= q.goal
             const claimed = daily?.claimed?.includes(q.id)
@@ -142,6 +142,17 @@ export default function Progress() {
             )
           })}
         </div>
+        {questSlots(me.active_streak) < QUESTS.length ? (
+          <div className="quest locked">
+            <span className="qicon"><Ico e="🔒" /></span>
+            <div className="grow tiny sub">
+              {QUESTS.length - questSlots(me.active_streak)} more side quests locked. Keep your streak going: a new one unlocks every 2 days in a row
+              {' '}(next at a {2 * (questSlots(me.active_streak) - 5)} day streak).
+            </div>
+          </div>
+        ) : (
+          <div className="tiny sub" style={{ marginTop: 6 }}><Ico e="🔥" /> Streak maxed: every side quest unlocked.</div>
+        )}
         <div className="tiny sub" style={{ marginTop: 6 }}>Side quests reset at midnight (UTC).</div>
       </div>
 

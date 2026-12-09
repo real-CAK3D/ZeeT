@@ -197,6 +197,10 @@ export class P2PEngine implements CallEngine {
       if (!params.encodings || !params.encodings.length) params.encodings = [{}]
       params.encodings[0].maxBitrate = this.bitrate.kbps * 1000
       params.encodings[0].scaleResolutionDownBy = this.bitrate.scale
+      params.encodings[0].maxFramerate = 30
+      params.encodings[0].priority = 'high'
+      params.encodings[0].networkPriority = 'high'
+      ;(params as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = 'balanced'
       s.setParameters(params).catch(() => {})
     }
   }

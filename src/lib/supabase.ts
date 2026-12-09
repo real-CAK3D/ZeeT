@@ -49,6 +49,7 @@ export type Profile = {
   gifts_sent: number
   gifts_received: number
   showcase: string[]
+  holo?: Partial<import('./holo').HoloTune>
   flair: import('./shop').Flair
   flair_value: number
   points_earned: number

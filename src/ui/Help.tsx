@@ -5,6 +5,8 @@ import { helpFor, HELP, type HelpEntry } from '../lib/help'
 import { config } from '../lib/roles'
 import { startTour } from './Tour'
 import { Ico, iconize } from './icons'
+import { openBugReport } from './BugReport'
+import { settings } from '../lib/settings'
 
 type Bubble = HelpEntry & { x: number; y: number; w: number; h: number }
 export const help = createStore({ on: false, bubble: null as Bubble | null })
@@ -37,13 +39,13 @@ export function HelpBubble() {
     if (!on) return
     const eat = (e: Event) => {
       const t = e.target as Element
-      if (!t?.closest || t.closest('[data-help-ui]')) return
+      if (!t?.closest || t.closest('[data-help-ui], .dock-help, [data-dock-menu]')) return
       // only stop it reaching the app: cancelling touchstart would also cancel the click we want
       e.stopPropagation()
     }
     const click = (e: MouseEvent) => {
       const t = e.target as Element
-      if (!t?.closest || t.closest('[data-help-ui]')) return
+      if (!t?.closest || t.closest('[data-help-ui], .dock-help, [data-dock-menu]')) return
       e.preventDefault()
       e.stopPropagation()
       const host = (t.closest('[data-help]') || t.closest('button, a, input, select, textarea, label, [role="button"], [role="switch"]') || t) as HTMLElement
@@ -84,6 +86,11 @@ export function HelpBubble() {
             {tourOn && (
               <button className="btn sm" style={{ marginLeft: 8 }} onClick={() => (setHelp(false), startTour())}>
                 Take the tour
+              </button>
+            )}
+            {settings.get().showBug !== false && (
+              <button className="btn sm" style={{ marginLeft: 8 }} onClick={() => (setHelp(false), openBugReport())}>
+                <Ico e="🐞" /> Report a bug
               </button>
             )}
           </motion.div>

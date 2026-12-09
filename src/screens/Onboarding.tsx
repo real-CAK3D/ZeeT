@@ -7,6 +7,7 @@ import { LEGAL_VERSION } from '../lib/legal'
 import { AcceptRules } from '../ui/Legal'
 import { Ico } from '../ui/icons'
 import { Avatar, COLORS, EMOJIS, confetti } from '../ui/kit'
+import { HumanCheck } from '../ui/HumanCheck'
 
 export default function Onboarding() {
   const [step, setStep] = useState(0)
@@ -19,6 +20,9 @@ export default function Onboarding() {
   const [bday, setBday] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState('')
+  const [human, setHuman] = useState(false)
   const h = (handle || name).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)
 
   async function finish() {
@@ -26,6 +30,9 @@ export default function Onboarding() {
     setErr('')
     try {
       await createProfile({ handle: h, display_name: name.trim(), avatar, color, birthday: bday || null }, LEGAL_VERSION)
+      // save the username + password so this account works on any device
+      const r = await sb.rpc('zt_set_login', { p_username: h, p_password: pw, p_current: null })
+      if (r.error) throw r.error
       confetti()
     } catch (e: any) {
       setErr(e.message?.includes('duplicate') ? 'That username is taken. Try another.' : e.message)
@@ -74,8 +81,14 @@ export default function Onboarding() {
             <label className="sub small">Username (the gang can add you with it)</label>
             <input className="in" placeholder={h || 'username'} value={handle} onChange={(e) => setHandle(e.target.value)} />
             <div className="tiny sub">@{h || '...'} · 3–20 letters, numbers or _</div>
+            <label className="sub small">Password (you'll use it to log in on any phone)</label>
+            <input className="in" type="password" placeholder="At least 8 characters" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <input className="in" type="password" placeholder="Type it again" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+            {pw.length > 0 && pw.length < 8 && <div className="tiny" style={{ color: 'var(--danger)' }}>Needs {8 - pw.length} more characters</div>}
+            {pw2.length > 0 && pw !== pw2 && <div className="tiny" style={{ color: 'var(--danger)' }}>The passwords don't match</div>}
+            <HumanCheck onPass={() => setHuman(true)} />
             {err && <div style={{ color: 'var(--danger)' }}>{err}</div>}
-            <button className="btn primary block" disabled={!name.trim() || h.length < 3} onClick={() => setStep(2)}>
+            <button className="btn primary block" disabled={!name.trim() || h.length < 3 || pw.length < 8 || pw !== pw2 || !human} onClick={() => setStep(2)}>
               Next
             </button>
           </div>
@@ -155,7 +168,7 @@ export function LoginForm({ onBack }: { onBack?: () => void }) {
           {busy ? 'Logging in…' : 'Log in'}
         </button>
       </div>
-      <div className="tiny sub">Only works after you set a password in Settings → Account on your other device.</div>
+      <div className="tiny sub">Use the username and password you made when you signed up (or set in Settings → Account).</div>
     </form>
   )
 }
