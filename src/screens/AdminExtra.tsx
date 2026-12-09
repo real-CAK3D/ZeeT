@@ -7,6 +7,7 @@ import { BadgeImg } from '../ui/Badges'
 import { TicketThread, STATUS, TIER_NAME, type Ticket } from '../ui/Support'
 import { Sheet, Toggle, timeAgo } from '../ui/kit'
 import { SHOP, SLOTS, TIERS, fmtPts, loadShopLive, shopLive } from '../lib/shop'
+import { Ico, iconize } from '../ui/icons'
 
 // ---------------- tickets ----------------
 export function Tickets() {
@@ -29,7 +30,7 @@ export function Tickets() {
   return (
     <div className="col">
       <div className="card small">
-        🛟 Tickets work like Discord support: claim one, reply, add staff-only notes, and escalate it up to the admins or the creators when it's above your pay grade. Reports about a staff member skip past them automatically.
+        <Ico e="🛟" /> Tickets work like Discord support: claim one, reply, add staff-only notes, and escalate it up to the admins or the creators when it's above your pay grade. Reports about a staff member skip past them automatically.
       </div>
       <div className="seg">
         {(['active', 'resolved', 'closed', 'all'] as const).map((f) => (
@@ -39,10 +40,10 @@ export function Tickets() {
         ))}
       </div>
       {!list && <div className="card sub">Loading tickets…</div>}
-      {list && !list.length && <div className="card">🎉 Nothing here.</div>}
+      {list && !list.length && <div className="card"><Ico e="🎉" /> Nothing here.</div>}
       {list?.map((t) => (
         <button key={t.id} className="card ticketrow" onClick={() => setOpen(t)}>
-          <span>{t.kind === 'report' ? '🚩' : t.kind === 'bug' ? '🐞' : t.kind === 'appeal' ? '⚖️' : '🙋'}</span>
+          <span><Ico e={t.kind === 'report' ? '🚩' : t.kind === 'bug' ? '🐞' : t.kind === 'appeal' ? '⚖️' : '🙋'} /></span>
           <span className="grow" style={{ minWidth: 0 }}>
             <b className="ellipsis" style={{ display: 'block' }}>
               {t.subject}
@@ -52,7 +53,7 @@ export function Tickets() {
               {t.assignee_id === me.id && ' · yours'}
             </span>
           </span>
-          <span className="tiny">{STATUS[t.status]}</span>
+          <span className="tiny">{iconize(STATUS[t.status])}</span>
           <span className="tiny sub">{timeAgo(t.updated_at)}</span>
         </button>
       ))}
@@ -97,17 +98,17 @@ export function BadgesAdmin() {
   return (
     <div className="col">
       <div className="card small">
-        🏅 <b>Community</b> badges are voted onto people. <b>Limited</b> badges have a numbered run (#1 to #N) and can be traded for points. Rules hand badges out by themselves every hour, to people who are really active (the app counts minutes open per day).
+        <Ico e="🏅" /> <b>Community</b> badges are voted onto people. <b>Limited</b> badges have a numbered run (#1 to #N) and can be traded for aura. Rules hand badges out by themselves every hour, to people who are really active (the app counts minutes open per day).
       </div>
       <div className="row wrap">
         <button className="btn primary" onClick={() => setEdit({ ...blankBadge })}>
           ＋ New badge
         </button>
         <button className="btn" onClick={() => setGive(true)}>
-          🎁 Give / take a badge
+          <Ico e="🎁" /> Give / take a badge
         </button>
         <button className="btn ghost" onClick={runRules}>
-          ⚙️ Run award rules now
+          <Ico e="⚙" /> Run award rules now
         </button>
       </div>
       <input className="in" placeholder="Filter badges" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -174,7 +175,7 @@ function BadgeEditor({ b, onDone }: { b: Badge; onDone: () => void }) {
         </div>
       </div>
       <details>
-        <summary className="small">🖼️ Pick the picture</summary>
+        <summary className="small"><Ico e="🖼" /> Pick the picture</summary>
         <div className="artpick">
           {ART.map((a) => (
             <button key={a} className={f.art === a ? 'on' : ''} onClick={() => set({ art: a })} aria-label={a.split('/').pop()}>
@@ -183,7 +184,7 @@ function BadgeEditor({ b, onDone }: { b: Badge; onDone: () => void }) {
           ))}
         </div>
         <label className="btn sm" style={{ marginTop: 8 }}>
-          ⬆️ Upload your own (square PNG, transparent background)
+          <Ico e="⬆" /> Upload your own (square PNG, transparent background)
           <input type="file" accept="image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
         </label>
       </details>
@@ -216,12 +217,12 @@ function BadgeEditor({ b, onDone }: { b: Badge; onDone: () => void }) {
       <div className="setrow">
         <div className="grow">
           <b>Tradable</b>
-          <div className="tiny sub">Owners can sell it on the badge market for points</div>
+          <div className="tiny sub">Owners can sell it on the Drip market for aura</div>
         </div>
         <Toggle on={f.tradable} onChange={(v) => set({ tradable: v })} />
       </div>
       <div className="card col" style={{ gap: 8 }}>
-        <b>⚙️ Hand it out automatically</b>
+        <b><Ico e="⚙" /> Hand it out automatically</b>
         <select className="in" value={rule?.type || ''} onChange={(e) => {
           const t = e.target.value
           setRule(
@@ -409,10 +410,10 @@ export function Transcripts() {
   return (
     <div className="col">
       <div className="card small" style={{ borderColor: 'var(--warn)' }}>
-        🔒 Chat history is kept for 90 days so staff can check reports and abuse, as the Privacy Policy explains. Only use it for that. <b>Every search and download is written to the staff audit log</b>, which the creators can see.
+        <Ico e="🔒" /> Chat history is kept for 90 days so staff can check reports and abuse, as the Privacy Policy explains. Only use it for that. <b>Every search and download is written to the staff audit log</b>, which the creators can see.
       </div>
       <div className="card col">
-        <h3 style={{ margin: 0 }}>🔎 Search messages</h3>
+        <h3 style={{ margin: 0 }}><Ico e="🔎" /> Search messages</h3>
         <input className="in" placeholder="Words in the message" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} />
         <input className="in" placeholder="Person (name or @username, sender or receiver)" value={user} onChange={(e) => setUser(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} />
         <div className="row wrap">
@@ -457,7 +458,7 @@ export function Transcripts() {
       )}
       <div className="card col">
         <div className="row between">
-          <h3 style={{ margin: 0 }}>📄 Daily transcripts (.md)</h3>
+          <h3 style={{ margin: 0 }}><Ico e="📄" /> Daily transcripts (.md)</h3>
           <button className="btn sm ghost" onClick={buildToday}>
             Rebuild today
           </button>
@@ -470,7 +471,7 @@ export function Transcripts() {
               <b>{d.day}</b> <span className="tiny sub">· {d.msg_count} messages · built {timeAgo(d.built_at)} ago</span>
             </span>
             <button className="btn sm" onClick={() => download(d.day)}>
-              ⬇️ .md
+              <Ico e="⬇" /> .md
             </button>
           </div>
         ))}
@@ -512,7 +513,7 @@ export function AuditLog() {
   const list = (rows || []).filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()))
   return (
     <div className="col">
-      <div className="card small">🕵️ Everything staff do with special powers: transcript searches and downloads, badges, tickets. Kept for a year. Only creators can see this.</div>
+      <div className="card small"><Ico e="🕵" /> Everything staff do with special powers: transcript searches and downloads, badges, tickets. Kept for a year. Only creators can see this.</div>
       <input className="in" placeholder="Filter by person, action or detail" value={q} onChange={(e) => setQ(e.target.value)} />
       {!rows && <div className="card sub">Loading…</div>}
       <div className="card col" style={{ gap: 6 }}>
@@ -521,7 +522,7 @@ export function AuditLog() {
           <div key={r.id} className="logrow small">
             <span className="tiny sub">{new Date(r.at).toLocaleString()}</span>
             <span>
-              <b>{r.actor_name || 'system'}</b> {ACTIONS[r.action] || r.action}
+              <b>{r.actor_name || 'system'}</b> {iconize(ACTIONS[r.action] || r.action)}
             </span>
             <span className="tiny sub" style={{ wordBreak: 'break-word' }}>
               {Object.entries(r.detail || {})
@@ -553,12 +554,12 @@ export function ShopAdmin() {
   return (
     <div className="stack">
       <div className="card small">
-        <b>{onCount}</b> of {SHOP.length} items are for sale. Turning one off hides it from the shop; anyone who already bought it keeps it.
+        <b>{onCount}</b> of {SHOP.length} items are for sale. Turning one off hides it from the Swag shop; anyone who already bought it keeps it.
         Price changes apply straight away. Every change is written to the audit log.
       </div>
       {SLOTS.map((sl) => (
         <div key={sl.id} className="card">
-          <div className="label">{sl.icon} {sl.name}</div>
+          <div className="label"><Ico e={sl.icon} /> {sl.name}</div>
           {SHOP.filter((i) => i.slot === sl.id).sort((a, b) => a.price - b.price).map((it) => (
             <div key={it.id} className={'row shoprow' + (off.has(it.id) ? ' off' : '')} style={{ gap: 10 }}>
               <span className="shopdot" style={{ background: it.v || 'var(--soft)' }}>{!it.v && (it.glyphs?.[0] || '')}</span>
@@ -570,12 +571,12 @@ export function ShopAdmin() {
                 className="btn sm"
                 disabled={busy === it.id}
                 onClick={() => {
-                  const v = prompt(`New price for ${it.name} (points)`, String(it.price))
+                  const v = prompt(`New price for ${it.name} (aura)`, String(it.price))
                   const n = Math.round(Number(String(v || '').replace(/[^0-9]/g, '')))
                   if (v != null && n > 0 && n !== it.price) set(it.id, { p_price: n })
                 }}
               >
-                🪙 {fmtPts(it.price)}
+                <Ico e="🪙" /> {fmtPts(it.price)}
               </button>
               <Toggle on={!off.has(it.id)} onChange={(v) => set(it.id, { p_active: v })} />
             </div>

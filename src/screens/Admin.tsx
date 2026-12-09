@@ -7,6 +7,7 @@ import { Avatar, Name, RoleBadge, RoleArt, RoleBadges, Toggle, openProfile, time
 import { ModPanel, restrictionOf } from '../ui/Moderation'
 import { Tickets, BadgesAdmin, Transcripts, AuditLog, ShopAdmin, ROLE_ART_EXTRA } from './AdminExtra'
 import { ScratchAdmin } from './AdminScratch'
+import { Ico, iconize } from '../ui/icons'
 
 const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`).concat(ROLE_ART_EXTRA)
 
@@ -30,7 +31,7 @@ export default function Admin() {
     ['badges', '🏅 Badges', 'manage_badges'],
     ['transcripts', '📜 Transcripts', 'view_transcripts'],
     ['audit', '🕵️ Audit log', 'view_audit'],
-    ['shop', '🛍️ Shop items', 'manage_app'],
+    ['shop', '🛍️ Swag shop items', 'manage_app'],
     ['scratch', '🎟️ Scratch & Lotto', 'manage_app'],
     ['app', '🎛️ App settings', 'manage_app'],
     ['services', '🔑 Services & keys', 'manage_services']
@@ -50,7 +51,7 @@ export default function Admin() {
       <div className="tabs">
         {mine.map(([id, l]) => (
           <button key={id} className={'chip' + (sec === id ? ' on' : '')} onClick={() => setSec(id)}>
-            {l}
+            {iconize(l)}
           </button>
         ))}
       </div>
@@ -93,13 +94,13 @@ function Overview() {
     ['🟢', `${s.active_1d} active today`, `${s.active_7d} this week`],
     ['📞', fmtN(s.call_min_1d) + ' call min today', `${fmtN(s.call_min_7d)} this week · ${fmtN(s.call_min_all)} all time`],
     ['🏠', fmtN(s.rooms) + ' rooms', `${s.groups} groups`],
-    ['🤝', fmtN(s.friendships) + ' friendships'],
+    ['🤝', fmtN(s.friendships) + ' gang links'],
     ['💬', fmtN(s.messages) + ' messages', `${s.mail_waiting} waiting for delivery`],
     ['📌', fmtN(s.posts) + ' board posts'],
-    ['🪙', fmtN(s.points_live) + ' points held', `${fmtN(s.points_earned)} earned all time`],
-    ['🛍️', fmtN(s.items_owned) + ' flair owned', `${fmtN(s.points_on_flair)} points spent`],
+    ['🪙', fmtN(s.points_live) + ' aura held', `${fmtN(s.points_earned)} earned all time`],
+    ['🛍️', fmtN(s.items_owned) + ' drip owned', `${fmtN(s.points_on_flair)} aura spent`],
     ['🎁', fmtN(s.gifts) + ' gifts'],
-    ['🚩', fmtN(s.reports) + ' old reports', 'new ones are in 🛟 Tickets']
+    ['🚩', fmtN(s.reports) + ' old reports', 'new ones are in Tickets']
   ]
   const maxMin = Math.max(1, ...s.daily.map((d) => d.minutes))
   const maxCallers = Math.max(1, ...s.daily.map((d) => d.callers))
@@ -108,7 +109,7 @@ function Overview() {
       <div className="statgrid">
         {tiles.map(([ic, big, small]) => (
           <div key={big} className="stat">
-            <span>{ic}</span>
+            <span><Ico e={ic} /></span>
             <b>{big}</b>
             {small && <div className="tiny sub">{small}</div>}
           </div>
@@ -143,12 +144,12 @@ function Overview() {
         <div className="row wrap">
           <a className="btn" href="https://supabase.com/dashboard/project/rmshsswlodfvdffnlqdy/settings/billing/usage" target="_blank" rel="noreferrer">Supabase usage ↗</a>
           <a className="btn" href="https://vercel.com/cak3ds-projects/zeet/usage" target="_blank" rel="noreferrer">Vercel usage ↗</a>
-          <button className="btn ghost" onClick={load}>🔄 Refresh</button>
+          <button className="btn ghost" onClick={load}><Ico e="🔄" /> Refresh</button>
         </div>
       </div>
       {s.top_items.length > 0 && (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Most-owned flair</h3>
+          <h3 style={{ marginTop: 0 }}>Most-owned drip</h3>
           {s.top_items.map((t) => (
             <div key={t.item_id} className="setrow">
               <span className="grow">{t.item_id}</span>
@@ -239,15 +240,15 @@ function Users() {
                   </b>
                   <div className="tiny sub">
                     @{p.handle} · seen {timeAgo(p.last_seen)}
-                    {p.has_login ? ' · 🔑' : ''}
-                    {restrictionOf(p) === 'ban' ? ' · ⛔ banned' : restrictionOf(p) === 'timeout' ? ' · ⏳ timeout' : restrictionOf(p) === 'mute' ? ' · 🔇 muted' : ''}
+                    {p.has_login && <> · <Ico e="🔑" /></>}
+                    {restrictionOf(p) === 'ban' ? <> · <Ico e="⛔" /> banned</> : restrictionOf(p) === 'timeout' ? <> · <Ico e="⏳" /> timeout</> : restrictionOf(p) === 'mute' ? <> · <Ico e="🔇" /> muted</> : ''}
                   </div>
                 </div>
               </button>
               <RoleBadges p={{ roles: p.roles }} size={30} />
               {moderate && p.id !== me.id && (allp || topPosition(p.roles) < mine) && (
                 <button className="btn sm ghost" onClick={() => setModOpen(modOpen === p.id ? null : p.id)} aria-label="Moderate">
-                  🛡️
+                  <Ico e="🛡" />
                 </button>
               )}
               {editable && (
@@ -343,7 +344,7 @@ function Roles() {
               Edit
             </button>
           ) : (
-            <span className="tiny sub">🔒</span>
+            <span className="tiny sub"><Ico e="🔒" /></span>
           )}
         </div>
       ))}
@@ -442,7 +443,7 @@ function RoleEditor({ r, allp, onDone }: { r: RoleDef; allp: boolean; onDone: ()
             </button>
           ))}
           <label className="btn sm" style={{ cursor: 'pointer' }}>
-            ⬆️ Upload your own
+            <Ico e="⬆" /> Upload your own
             <input type="file" accept="image/png,image/webp,image/gif" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
           </label>
         </div>
@@ -520,7 +521,7 @@ function AppSettings() {
   return (
     <div className="col">
       <div className="card col">
-        <h3 style={{ margin: 0 }}>📣 Announcement banner</h3>
+        <h3 style={{ margin: 0 }}><Ico e="📣" /> Announcement banner</h3>
         <div className="tiny sub">Shows at the top of everyone's screen.</div>
         <div className="setrow">
           <span className="grow">Show it</span>
@@ -533,31 +534,31 @@ function AppSettings() {
         </div>
       </div>
       <div className="card col">
-        <h3 style={{ margin: 0 }}>👋 Welcome screen</h3>
+        <h3 style={{ margin: 0 }}><Ico e="👋" /> Welcome screen</h3>
         <textarea className="in" rows={2} maxLength={200} value={f.welcome} onChange={(e) => setF({ ...f, welcome: e.target.value })} />
       </div>
       <div className="card col">
-        <h3 style={{ margin: 0 }}>🎛️ Features</h3>
-        {feat('shop', 'Flair shop', 'Let people spend points on flair')}
+        <h3 style={{ margin: 0 }}><Ico e="🎛" /> Features</h3>
+        {feat('shop', 'Swag shop', 'Let people spend aura on drip')}
         {feat('board', 'Board', 'The shared posts and polls wall')}
         {feat('nowplaying', 'Now playing', 'Music and game status on profiles')}
         {feat('tour', 'New-user tour', 'Walk new people through the app')}
-        {feat('newcomer_badge', 'Newcomer badge', 'A 🌱 badge for people who just joined')}
+        {feat('newcomer_badge', 'Newcomer badge', 'A seedling badge for people who just joined')}
         <div className="setrow">
           <span className="grow">Votes needed for a community badge</span>
           <input className="in" type="number" min={1} max={100} style={{ width: 80 }} value={f.badge_votes} onChange={(e) => setF({ ...f, badge_votes: Math.max(1, Math.min(100, +e.target.value || 5)) })} />
         </div>
         <div className="setrow">
           <div className="grow">
-            <span>Badge market fee (%)</span>
-            <div className="tiny sub">Kept from each sale so points don't pile up</div>
+            <span>Drip market fee (%)</span>
+            <div className="tiny sub">Kept from each sale so aura doesn't pile up</div>
           </div>
           <input className="in" type="number" min={0} max={50} style={{ width: 80 }} value={f.market_fee} onChange={(e) => setF({ ...f, market_fee: Math.max(0, Math.min(50, Math.round(+e.target.value) || 0)) })} />
         </div>
         <div className="setrow">
           <div className="grow">
-            <span>Daily reward boost (×)</span>
-            <div className="tiny sub">Multiplies the daily login reward (2K → 25K over 7 days). Raise it while people are testing the shop, e.g. ×10</div>
+            <span>Daily W boost (×)</span>
+            <div className="tiny sub">Multiplies the Daily W login reward (2K → 25K aura over 7 days). Raise it while people are testing the Swag shop, e.g. ×10</div>
           </div>
           <input className="in" type="number" min={0} max={100} step={0.5} style={{ width: 80 }} value={f.daily_reward_mult ?? 1} onChange={(e) => setF({ ...f, daily_reward_mult: e.target.value === '' ? 1 : Math.max(0, Math.min(100, +e.target.value)) })} />
         </div>
@@ -641,11 +642,11 @@ function Services() {
   return (
     <>
       <div className="card small">
-        🔒 Only creators can see this page. Keys are stored in the ZeeT database behind creator-only access. For bank cards and main account passwords, use a password manager instead.
+        <Ico e="🔒" /> Only creators can see this page. Keys are stored in the ZeeT database behind creator-only access. For bank cards and main account passwords, use a password manager instead.
       </div>
       {due.length > 0 && (
         <div className="card" style={{ borderColor: 'var(--warn)' }}>
-          ⏰ Needs attention: {due.map((d) => d.name).join(', ')}
+          <Ico e="⏰" /> Needs attention: {due.map((d) => d.name).join(', ')}
         </div>
       )}
       {edit ? (
@@ -669,7 +670,7 @@ function Secret({ label, value }: { label: string; value: string }) {
       <b style={{ fontFamily: 'inherit' }}>{label}</b>
       <span>{show ? value : '•'.repeat(Math.min(24, value.length))}</span>
       <button className="iconbtn" style={{ width: 30, height: 30 }} onClick={() => setShow(!show)} aria-label={show ? 'Hide' : 'Show'}>
-        {show ? '🙈' : '👁️'}
+        {show ? <Ico e="🙈" /> : <Ico e="👁" />}
       </button>
       <button
         className="iconbtn"
@@ -677,7 +678,7 @@ function Secret({ label, value }: { label: string; value: string }) {
         aria-label="Copy"
         onClick={() => navigator.clipboard.writeText(value).then(() => toast('Copied', '📋'))}
       >
-        📋
+        <Ico e="📋" />
       </button>
     </div>
   )
@@ -696,7 +697,7 @@ function ServiceCard({ s, onEdit }: { s: Service; onEdit: () => void }) {
           </div>
         </div>
         <button className="btn ghost" onClick={onEdit}>
-          ✏️ Edit
+          <Ico e="✏" /> Edit
         </button>
       </div>
       {s.key_value && (
@@ -704,12 +705,12 @@ function ServiceCard({ s, onEdit }: { s: Service; onEdit: () => void }) {
           <b style={{ fontFamily: 'inherit' }}>{s.key_label || 'Key'}</b>
           <span>{s.key_value}</span>
           <button className="iconbtn" style={{ width: 30, height: 30 }} aria-label="Copy" onClick={() => navigator.clipboard.writeText(s.key_value!).then(() => toast('Copied', '📋'))}>
-            📋
+            <Ico e="📋" />
           </button>
         </div>
       )}
       {s.secret_value && <Secret label="Secret" value={s.secret_value} />}
-      {s.login_hint && <div className="small">👤 {s.login_hint}</div>}
+      {s.login_hint && <div className="small"><Ico e="👤" /> {s.login_hint}</div>}
       {s.notes && <div className="small sub">{s.notes}</div>}
       <div className="row wrap">
         {s.dashboard_url && (
@@ -747,7 +748,7 @@ function ServiceForm({ s, onSave, onCancel, onDelete }: { s: Service; onSave: (s
         <div className="grow">{field('key_label', 'Key name', 'text', 'Client ID')}</div>
         <div className="grow">{field('key_value', 'Key (shown)')}</div>
       </div>
-      {field('secret_value', 'Secret (hidden until you tap 👁️)', 'password')}
+      {field('secret_value', 'Secret (hidden until you tap the eye)', 'password')}
       <div className="row">
         <div className="grow">{field('renews_on', 'Renews / expires on', 'date')}</div>
         <div className="grow">{field('cost', 'Cost', 'text', 'Free, $5/mo…')}</div>

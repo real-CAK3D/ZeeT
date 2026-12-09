@@ -7,6 +7,7 @@ import { VERSION, BUILD, COMMIT } from '../lib/updates'
 import { createStore } from '../lib/store'
 import { openTicket } from './Support'
 import { Sheet, compressImage } from './kit'
+import { Ico } from './icons'
 
 // remember the last few errors, so a bug report can include them
 const recent: string[] = []
@@ -44,7 +45,7 @@ function screenInfo() {
 export function BugButton({ inCall }: { inCall?: boolean }) {
   return (
     <button className={'bugfab' + (inCall ? ' incall' : '')} data-help-ui aria-label="Report a bug" title="Report a bug" onClick={openBugReport}>
-      🐞
+      <Ico e="🐞" />
     </button>
   )
 }
@@ -88,7 +89,7 @@ export function BugSheet() {
       <div className="col">
         <textarea className="in" rows={4} maxLength={2000} placeholder="What happened? What did you expect?" value={text} onChange={(e) => setText(e.target.value)} />
         <label className="btn ghost sm" style={{ alignSelf: 'flex-start' }}>
-          {shot ? '✅ Screenshot added' : '📷 Add a screenshot (optional)'}
+          {shot ? <><Ico e="✅" /> Screenshot added</> : <><Ico e="📷" /> Add a screenshot (optional)</>}
           <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setShot(await compressImage(f, 1400)) }} />
         </label>
         <div className="tiny sub bug-attached">

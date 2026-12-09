@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import Dock, { type DockItemData } from '../fx/bits/Dock'
 import { go, type Tab } from '../lib/app'
 import { Sheet } from './kit'
+import { Ico } from './icons'
 
 type NavItem = { id: Tab; icon: string; label: string; badge?: number }
 
-// React Bits Dock (MIT + Commons Clause, (c) David Haz) as the phone tab bar, with the demo's look,
+// React Bits Dock (MIT + Commons Clause, (c) David Haz) as the phone tab bar, with line icons,
 // tinted to the theme. Five main tabs fit on a phone; the rest live under "More"
 // (tap it for a sheet, or long-press for the Dock's own menu).
 export function DockNav({ main, more, tab }: { main: NavItem[]; more: NavItem[]; tab: Tab }) {
@@ -19,7 +20,7 @@ export function DockNav({ main, more, tab }: { main: NavItem[]; more: NavItem[];
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#0a84ff'
   const n = main.length + 1
   const size = Math.max(40, Math.min(50, Math.floor((w - 60) / n) - 10))
-  const face = (icon: string) => <span className="dockemoji" style={{ fontSize: size * 0.56 }}>{icon}</span>
+  const face = (icon: string) => <Ico e={icon} />
   const moreActive = more.some((m) => m.id === tab)
   const items: DockItemData[] = [
     ...main.map((t) => ({ icon: face(t.icon), label: t.label, active: tab === t.id, badge: t.badge || undefined, onClick: () => go(t.id), className: 'dock-' + t.id })),
@@ -31,7 +32,7 @@ export function DockNav({ main, more, tab }: { main: NavItem[]; more: NavItem[];
       badge: more.reduce((a, m) => a + (m.badge || 0), 0) || undefined,
       onClick: () => setOpen(true),
       className: 'dock-more',
-      menu: more.map((m) => ({ label: m.label, icon: m.icon, checked: tab === m.id, onClick: () => go(m.id) }))
+      menu: more.map((m) => ({ label: m.label, icon: <Ico e={m.icon} />, checked: tab === m.id, onClick: () => go(m.id) }))
     }
   ]
   return (
@@ -68,7 +69,7 @@ export function DockNav({ main, more, tab }: { main: NavItem[]; more: NavItem[];
                 go(m.id)
               }}
             >
-              <span className="ic">{m.icon}</span>
+              <span className="ic"><Ico e={m.icon} /></span>
               {m.label}
               {!!m.badge && <span className="badge">{m.badge}</span>}
             </button>

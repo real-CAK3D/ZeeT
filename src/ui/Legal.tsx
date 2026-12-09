@@ -6,6 +6,7 @@ import { sb } from '../lib/supabase'
 import { refreshMe, toast } from '../lib/app'
 import { DOCS, DOC_TITLES, LEGAL_UPDATED, LEGAL_VERSION, LEGAL_CHANGES, MIN_AGE, type DocId } from '../lib/legal'
 import { Sheet } from './kit'
+import { Ico, iconize } from './icons'
 
 const ORDER: DocId[] = ['conduct', 'terms', 'privacy']
 
@@ -38,7 +39,7 @@ export function AcceptRules({ onAccept, busy, title, intro, back, changes }: { o
   const jump = (id: DocId) => box.current?.querySelector('#legal-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   return (
     <div className="col" style={{ gap: 10 }}>
-      <h2 style={{ margin: 0 }}>{title}</h2>
+      <h2 style={{ margin: 0 }}>{iconize(title)}</h2>
       <p className="sub small" style={{ margin: 0 }}>
         {intro}
       </p>
@@ -64,7 +65,7 @@ export function AcceptRules({ onAccept, busy, title, intro, back, changes }: { o
           <LegalDoc key={id} id={id} />
         ))}
         <div className="center small sub" style={{ padding: '16px 0 4px' }}>
-          ✅ That's everything. Thanks for reading!
+          <Ico e="✅" /> That's everything. Thanks for reading!
         
           <div className="tiny" style={{ marginTop: 6 }}>{COPYRIGHT}</div>
         </div>
@@ -78,7 +79,7 @@ export function AcceptRules({ onAccept, busy, title, intro, back, changes }: { o
           I'm {MIN_AGE} or older, and I have read and agree to the <b>Code of Conduct</b>, <b>Terms of Service</b> and <b>Privacy Policy</b>. I won't harass, bully or use racist or hateful language. I understand my messages are saved for 90 days so staff can keep ZeeT safe.
         </span>
       </label>
-      {!read && <div className="tiny sub">⬇️ Scroll to the bottom to unlock the checkbox.</div>}
+      {!read && <div className="tiny sub"><Ico e="⬇" /> Scroll to the bottom to unlock the checkbox.</div>}
       <div className="row">
         {back && (
           <button type="button" className="btn" onClick={back}>

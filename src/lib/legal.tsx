@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
 import { OWNER } from './brand'
+import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-09.2'
+export const LEGAL_VERSION = '2026-12-09.3'
 export const LEGAL_UPDATED = 'December 9, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'New names: points are now called aura (aura points), the flair shop is the Swag shop, flair is drip, the badge market is the Drip market and the monthly pool is the pot. How they work has not changed.',
   'New points games: scratch-off tickets, the ZeeT Lotto and a monthly pool. They use points only, which have no money value.',
   'ZeeT is owned and run by ZayneCreations, who is named in these documents.',
   "Phone notifications: if you turn them on, we keep your device's notification address so we can tell you about messages, calls and events.",
@@ -49,10 +51,10 @@ export function Conduct() {
           <b>Sharing private info (doxxing)</b>: posting anyone's address, phone number, school, passwords, photos or private messages without their permission.
         </li>
         <li>
-          <b>Scams and cheating</b>: tricking people out of accounts, items, badges or money, exploiting bugs to get points, or using extra accounts to vote badges onto yourself or friends.
+          <b>Scams and cheating</b>: tricking people out of accounts, items, badges or money, exploiting bugs to get aura, or using extra accounts to vote badges onto yourself or friends.
         </li>
         <li>
-          <b>Selling for real money</b>: badges, points and accounts can only be traded inside ZeeT, for points. Never for real money or gift cards.
+          <b>Selling for real money</b>: badges, aura and accounts can only be traded inside ZeeT, for aura. Never for real money or gift cards.
         </li>
         <li>
           <b>Spam</b>: flooding chats, mass friend requests, or advertising.
@@ -73,7 +75,7 @@ export function Conduct() {
       </p>
       <H>If something's wrong</H>
       <p>
-        Use <b>🚩 Report</b> on someone's profile or contact staff in <b>Settings → Support</b>. Don't send fake or spam reports. Block anyone who bothers you, and leave any room that makes you uncomfortable. If you are in danger, tell a trusted adult and contact local emergency services.
+        Use <b><Ico e="🚩" /> Report</b> on someone's profile or contact staff in <b>Settings → Support</b>. Don't send fake or spam reports. Block anyone who bothers you, and leave any room that makes you uncomfortable. If you are in danger, tell a trusted adult and contact local emergency services.
       </p>
     </>
   )
@@ -97,13 +99,13 @@ export function Terms() {
       <p>
         You own what you post (messages, posts, pictures). You let us store and show it to the people you share it with so the app can work. Don't post anything you don't have the right to share. We can remove anything that breaks these Terms or the Code of Conduct.
       </p>
-      <H>4. Points, flair and badges</H>
+      <H>4. Aura, drip and badges</H>
       <p>
-        Points, XP, levels, flair and badges are just for fun inside ZeeT. They have no money value and can never be sold or traded for real money. Some badges are limited (only a set number will exist) and some can be traded with other people for points on the badge market: trades are final, and the market keeps a small fee. Badges handed out automatically go to people who really use the app, decided by our rules. We may change, rebalance or reset points and badges, and we can remove anything gained by cheating, extra accounts or bugs.
+        Aura (our points, also called aura points), XP, levels, drip (flair from the Swag shop) and badges are just for fun inside ZeeT. They have no money value and can never be sold or traded for real money. Some badges are limited (only a set number will exist) and some can be traded with other people for aura on the Drip market (the badge market): trades are final, and the market keeps a small fee. Badges handed out automatically go to people who really use the app, decided by our rules. We may change, rebalance or reset aura and badges, and we can remove anything gained by cheating, extra accounts or bugs.
       </p>
-      <H>4a. Scratch-offs, the ZeeT Lotto and the monthly pool</H>
+      <H>4a. Scratch-offs, the ZeeT Lotto and the pot</H>
       <p>
-        These are games played with points only. You can't pay real money for points, tickets or entries, and nothing you win can be cashed out. Results are random and decided by our server when you buy a ticket. There's a daily limit on tickets. The monthly pool is drawn on the 1st of each month: one ticket wins the whole pool. We may change prices, prizes, chances and limits at any time, and we can cancel wins that came from cheating, extra accounts or bugs.
+        These are games played with aura only. You can't pay real money for aura, tickets or entries, and nothing you win can be cashed out. Results are random and decided by our server when you buy a ticket. There's a daily limit on tickets. The pot (our monthly pool) is drawn on the 1st of each month: one ticket wins the whole pot. We may change prices, prizes, chances and limits at any time, and we can cancel wins that came from cheating, extra accounts or bugs.
       </p>
       <H>5. Staff, support and moderation</H>
       <p>
@@ -148,7 +150,7 @@ export function Privacy() {
           <b>Account:</b> a private sign-in ID, and if you set one, a scrambled (hashed) version of your password. We never see your actual password.
         </li>
         <li>
-          <b>Your activity in the app:</b> friends, blocks, rooms and groups you're in, board posts and reactions, event RSVPs, points, XP, streaks, flair you own, gifts, roles and badges, badge votes you cast, scratch-off tickets and what they won, what you put into the monthly pool, how many minutes you spend in calls, and how many minutes a day you have the app open (used for streaks, rewards and badges like Day One).
+          <b>Your activity in the app:</b> friends, blocks, rooms and groups you're in, board posts and reactions, event RSVPs, aura, XP, streaks, drip you own, gifts, roles and badges, badge votes you cast, scratch-off tickets and what they won, what you put into the pot (monthly pool), how many minutes you spend in calls, and how many minutes a day you have the app open (used for streaks, rewards and badges like Day One).
         </li>
         <li>
           <b>Saved messages (safety records):</b> a copy of every private message and every room chat message is saved on our servers for <b>90 days</b>, including disappearing messages. We save the text, who sent it, who it went to and when. Photos and voice notes are saved only as a note that one was sent, not the photo or audio itself. These records are put together into one file per day. Only staff with the "read transcripts" permission (admins and creators) can search or read them, only to check reports and stop abuse, and every search and download is logged so staff can't snoop without it showing. After 90 days they're deleted automatically.

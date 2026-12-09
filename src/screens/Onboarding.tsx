@@ -5,6 +5,7 @@ import { sb } from '../lib/supabase'
 import { config } from '../lib/roles'
 import { LEGAL_VERSION } from '../lib/legal'
 import { AcceptRules } from '../ui/Legal'
+import { Ico } from '../ui/icons'
 import { Avatar, COLORS, EMOJIS, confetti } from '../ui/kit'
 
 export default function Onboarding() {
@@ -44,7 +45,7 @@ export default function Onboarding() {
             </h1>
             <p className="sub">{welcome}</p>
             <button className="btn primary block" onClick={() => setStep(agreed ? 1 : 5)}>
-              Let's go →
+              Wsg, let's go →
             </button>
             <button className="btn ghost block" onClick={() => setStep(9)}>
               I already have an account · Log in
@@ -56,7 +57,7 @@ export default function Onboarding() {
         )}
         {step === 5 && (
           <AcceptRules
-            title="📜 Our rules"
+            title="Our rules"
             intro="ZeeT is for being kind and having fun. Read these, then tick the box to make your account."
             back={() => setStep(0)}
             onAccept={() => {
@@ -68,9 +69,9 @@ export default function Onboarding() {
         {step === 9 && <LoginForm onBack={() => setStep(0)} />}
         {step === 1 && (
           <div className="col">
-            <h2 style={{ marginTop: 0 }}>What should friends call you?</h2>
+            <h2 style={{ marginTop: 0 }}>What should the gang call you?</h2>
             <input className="in" placeholder="Your name" maxLength={32} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-            <label className="sub small">Username (friends can add you with it)</label>
+            <label className="sub small">Username (the gang can add you with it)</label>
             <input className="in" placeholder={h || 'username'} value={handle} onChange={(e) => setHandle(e.target.value)} />
             <div className="tiny sub">@{h || '...'} · 3–20 letters, numbers or _</div>
             {err && <div style={{ color: 'var(--danger)' }}>{err}</div>}
@@ -81,7 +82,7 @@ export default function Onboarding() {
         )}
         {step === 2 && (
           <div className="col">
-            <h2 style={{ marginTop: 0 }}>Pick your look</h2>
+            <h2 style={{ marginTop: 0 }}>Pick your drip</h2>
             <div className="row" style={{ justifyContent: 'center', margin: '6px 0' }}>
               <motion.div key={avatar + color} initial={{ scale: 0.6, rotate: -20 }} animate={{ scale: 1, rotate: 0 }}>
                 <Avatar emoji={avatar} color={color} size={96} />
@@ -99,14 +100,14 @@ export default function Onboarding() {
                 <button key={c} onClick={() => setColor(c)} style={{ width: 32, height: 32, borderRadius: '50%', background: c, outline: c === color ? '3px solid var(--text)' : 'none', outlineOffset: 2 }} aria-label={c} />
               ))}
             </div>
-            <label className="sub small">Birthday (optional, for birthday confetti 🎂)</label>
+            <label className="sub small">Birthday (optional, for birthday confetti <Ico e="🎂" />)</label>
             <input className="in" type="date" value={bday} onChange={(e) => setBday(e.target.value)} />
             <div className="row">
               <button className="btn" onClick={() => setStep(1)}>
                 Back
               </button>
               <button className="btn primary grow" disabled={busy} onClick={finish}>
-                {busy ? 'Setting up…' : 'Start hanging out'}
+                {busy ? 'Cooking…' : 'Pull up'}
               </button>
             </div>
           </div>

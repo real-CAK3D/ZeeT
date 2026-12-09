@@ -6,6 +6,7 @@ import { sb } from '../lib/supabase'
 import { config } from '../lib/roles'
 import { confetti } from './kit'
 import { sfx } from '../lib/sounds'
+import { Ico } from './icons'
 
 // shown until the server answers; the server's ladder (zt_daily_reward_ladder) is the real one
 export const LADDER = [2000, 3000, 5000, 7500, 10000, 15000, 25000]
@@ -39,13 +40,13 @@ export function DailyReward({ compact }: { compact?: boolean }) {
     if (!data?.ok) return toast(data?.reason || 'Try again later', '🎁')
     sfx('done')
     confetti({ count: 120 })
-    toast(`Daily reward: +${data.amount.toLocaleString()} points!`, '🎁')
+    toast(`Daily W: +${data.amount.toLocaleString()} aura, bet!`, '🎁')
     refreshMe()
   }
   return (
     <motion.div className="card daily-reward" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
       <div className="row between">
-        <h3 style={{ margin: 0 }}>🎁 Daily reward</h3>
+        <h3 style={{ margin: 0 }}><Ico e="🎁" /> Daily W</h3>
         {mult !== 1 && <span className="chip on tiny">×{mult} boost</span>}
       </div>
       <div className="dr-ladder">
@@ -55,17 +56,17 @@ export function DailyReward({ compact }: { compact?: boolean }) {
           return (
             <div key={day} className={'dr-day ' + state}>
               <span className="tiny">Day {day}</span>
-              <b>{day === 7 ? '💎' : '🪙'}</b>
+              <b><Ico e={day === 7 ? "💎" : "🪙"} /></b>
               <span className="tiny">{short(Math.round(v * mult))}</span>
             </div>
           )
         })}
       </div>
       {claimed ? (
-        <div className="tiny sub">Claimed today. Come back tomorrow for day {(next % ladder.length) + 1}. Miss a day and it starts again at day 1.</div>
+        <div className="tiny sub">Claimed today, locked in. W return tomorrow for day {(next % ladder.length) + 1}. Miss a day and the streak is fumbled: it starts again at day 1.</div>
       ) : (
         <button className="btn primary block" disabled={busy} onClick={claim}>
-          {busy ? 'Opening…' : `Claim ${Math.round((ladder[next - 1] || 0) * mult).toLocaleString()} points`}
+          {busy ? 'Cooking…' : `Claim ${Math.round((ladder[next - 1] || 0) * mult).toLocaleString()} aura`}
         </button>
       )}
     </motion.div>

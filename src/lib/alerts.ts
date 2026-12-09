@@ -42,8 +42,8 @@ export function checkAlerts(
   if (first || quiet()) return
   const cfg = alerts.get()
   for (const id of cfg.people) {
-    if (next[id] && !prev[id]) fire(`${names.person(id) || 'A friend'} just came online`, '🟢')
-    else if (next[id]?.room && prev[id]?.room !== next[id].room) fire(`${names.person(id) || 'A friend'} joined ${next[id].roomName || 'a room'}`, '🔴', next[id].room!)
+    if (next[id] && !prev[id]) fire(`${names.person(id) || 'Someone from the gang'} just pulled up (online)`, '🟢')
+    else if (next[id]?.room && prev[id]?.room !== next[id].room) fire(`${names.person(id) || 'Someone from the gang'} joined ${next[id].roomName || 'a room'}`, '🔴', next[id].room!)
   }
   const pc = roomCounts(prev)
   const nc = roomCounts(next)

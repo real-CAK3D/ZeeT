@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react'
 import { app, toast, report } from '../lib/app'
 import { sb, roleRank, type Profile } from '../lib/supabase'
 import { Avatar, PollView, Sheet, confetti, timeAgo, Name, TitleTag, busyClick } from '../ui/kit'
+import { Ico } from '../ui/icons'
 
 type Post = { id: number; author_id: string; room_id: string | null; body: string; poll: { options: string[]; closes_at?: string } | null; pinned: boolean; created_at: string; zt_profiles: Profile }
 const REACTS = ['❤️', '😂', '🔥', '👀', '💯', '😮']
@@ -46,12 +47,12 @@ export default function Board() {
       <div className="row between">
         <h1>Board</h1>
         <button className="btn primary" onClick={() => setCompose(true)}>
-          ✏️ Post
+          <Ico e="✏️" /> Post
         </button>
       </div>
       <div className="tabs">
         <button className={'chip' + (scope === 'public' ? ' on' : '')} onClick={() => setScope('public')}>
-          🌍 Everyone
+          <Ico e="🌍" /> Everyone
         </button>
         {s.rooms.map((r) => (
           <button key={r.id} className={'chip' + (scope === r.id ? ' on' : '')} onClick={() => setScope(r.id)}>
@@ -61,8 +62,8 @@ export default function Board() {
       </div>
       {visible.length === 0 && (
         <div className="card empty">
-          <div className="big">📌</div>
-          Nothing posted yet. Start something!
+          <div className="big"><Ico e="📌" size={40} /></div>
+          Nothing posted yet, no cap. Start something!
         </div>
       )}
       <AnimatePresence>
@@ -76,7 +77,7 @@ export default function Board() {
               <div className="row">
                 <Avatar emoji={p.zt_profiles?.avatar} color={p.zt_profiles?.color} size={38} url={p.zt_profiles?.avatar_url} flair={p.zt_profiles?.flair} uid={p.author_id} />
                 <div className="grow">
-                  <b>{p.zt_profiles?.display_name}</b> {p.pinned && <span className="chip" style={{ padding: '1px 8px' }}>📌 pinned</span>}
+                  <b>{p.zt_profiles?.display_name}</b> {p.pinned && <span className="chip" style={{ padding: '1px 8px' }}><Ico e="📌" /> pinned</span>}
                   <div className="tiny sub">@{p.zt_profiles?.handle} · {timeAgo(p.created_at)}</div>
                 </div>
                 <select
@@ -142,7 +143,7 @@ export default function Board() {
         <div className="col">
           <textarea className="in" rows={4} maxLength={1000} placeholder="What's up?" value={body} onChange={(e) => setBody(e.target.value)} autoFocus />
           <button className={'chip' + (pollOn ? ' on' : '')} style={{ alignSelf: 'flex-start' }} onClick={() => setPollOn(!pollOn)}>
-            📊 Add a poll
+            <Ico e="📊" /> Add a poll
           </button>
           {pollOn && (
             <div className="col" style={{ gap: 6 }}>

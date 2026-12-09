@@ -4,6 +4,7 @@ import { createStore } from '../lib/store'
 import { helpFor, HELP, type HelpEntry } from '../lib/help'
 import { config } from '../lib/roles'
 import { startTour } from './Tour'
+import { Ico, iconize } from './icons'
 
 type Bubble = HelpEntry & { x: number; y: number; w: number; h: number }
 export const help = createStore({ on: false, bubble: null as Bubble | null })
@@ -24,7 +25,7 @@ export function HelpButton({ inCall }: { inCall?: boolean }) {
       aria-label={on ? 'Turn off help mode' : 'Help: tap anything to learn what it does'}
       onClick={() => setHelp(!on)}
     >
-      {on ? '✕' : '?'}
+      {on ? <Ico e="✖" /> : '?'}
     </button>
   )
 }
@@ -79,7 +80,7 @@ export function HelpBubble() {
       <AnimatePresence>
         {on && !bubble && (
           <motion.div className="helphint" data-help-ui initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -30, opacity: 0 }}>
-            <b>❓ Help mode</b> · tap anything to see what it does
+            <b><Ico e="❓" /> Help mode</b> · tap anything to see what it does
             {tourOn && (
               <button className="btn sm" style={{ marginLeft: 8 }} onClick={() => (setHelp(false), startTour())}>
                 Take the tour
@@ -106,8 +107,8 @@ export function HelpBubble() {
               <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
                 <img src="/icon-192.png" alt="" className="helpguide" />
                 <div className="grow">
-                  <b>{bubble.title}</b>
-                  <div className="small" style={{ marginTop: 4 }}>{bubble.text}</div>
+                  <b>{iconize(bubble.title)}</b>
+                  <div className="small" style={{ marginTop: 4 }}>{iconize(bubble.text)}</div>
                 </div>
               </div>
               <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
@@ -133,14 +134,14 @@ export function Announcement() {
   if (!a.on || !a.text.trim() || hidden === a.text) return null
   const body = (
     <>
-      📣 <span className="grow">{a.text}</span>
+      <Ico e="📣" /> <span className="grow">{a.text}</span>
     </>
   )
   return (
     <div className="announce row" style={{ ['--ac' as string]: a.color }} data-help="announce">
       {a.link ? (
         <a className="row grow" href={a.link} target="_blank" rel="noreferrer" style={{ color: 'inherit', gap: 8 }}>
-          {body} ↗
+          {body} <Ico e="↗" />
         </a>
       ) : (
         <span className="row grow" style={{ gap: 8 }}>{body}</span>

@@ -4,6 +4,7 @@ import type { Profile } from '../lib/supabase'
 import { app, updateProfile, toast } from '../lib/app'
 import { GAMES, PLATFORMS, PLATFORM_ICON, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, type LanyardCheck } from '../lib/nowplaying'
 import { Sheet, Toggle } from './kit'
+import { Ico } from './icons'
 
 /** small "now playing" lines under a friend */
 export function NowPlayingLine({ p, compact }: { p: Profile; compact?: boolean }) {
@@ -15,7 +16,7 @@ export function NowPlayingLine({ p, compact }: { p: Profile; compact?: boolean }
     <div className="col" style={{ gap: 3 }}>
       {music && (
         <a className="row tiny" href={music.url} target="_blank" rel="noreferrer" style={{ color: 'var(--text)', textDecoration: 'none', gap: 6 }} onClick={(e) => !music.url && e.preventDefault()}>
-          {music.art ? <img src={music.art} alt="" style={{ width: 18, height: 18, borderRadius: 4 }} /> : <span>🎵</span>}
+          {music.art ? <img src={music.art} alt="" style={{ width: 18, height: 18, borderRadius: 4 }} /> : <span><Ico e="🎵" /></span>}
           <span className="eq" aria-hidden>
             <i />
             <i />
@@ -29,7 +30,7 @@ export function NowPlayingLine({ p, compact }: { p: Profile; compact?: boolean }
       )}
       {game && (
         <div className="row tiny" style={{ gap: 6 }}>
-          <span>{PLATFORM_ICON[game.platform] || '🎮'}</span>
+          <span><Ico e={PLATFORM_ICON[game.platform] || '🎮'} /></span>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             Playing <b>{game.title}</b>
             {!compact && <span className="sub"> · {game.platform}</span>}
@@ -46,10 +47,10 @@ function Guide({ icon, title, sub, on, children }: { icon: string; title: string
   return (
     <div className="card" style={{ padding: 12 }}>
       <button className="row" style={{ width: '100%', textAlign: 'left', gap: 10 }} onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span style={{ fontSize: 22 }}>{icon}</span>
+        <span style={{ fontSize: 22 }}><Ico e={icon} /></span>
         <span className="grow">
           <b>{title}</b>
-          {sub && <div className="tiny sub">{on ? '✅ ' : ''}{sub}</div>}
+          {sub && <div className="tiny sub">{on && <><Ico e="✅" /> </>}{sub}</div>}
         </span>
         <span className="sub">{open ? '▲' : '▼'}</span>
       </button>
@@ -88,7 +89,7 @@ function DiscordGuide({ music }: { music?: boolean }) {
     setSeen(c)
     if (!c.ok) return toast(c.why || 'Lanyard cannot see you yet', '💬')
     await updateProfile({ discord_id: clean })
-    toast(c.game ? `Linked! Lanyard sees you playing ${c.game} (${c.platform})` : c.song ? `Linked! Lanyard sees you listening to ${c.song}` : 'Linked! Start a game and it shows up within a minute', '🎮')
+    toast(c.game ? `Linked, bet. Lanyard sees you playing ${c.game} (${c.platform})` : c.song ? `Linked, bet. Lanyard sees you listening to ${c.song}` : 'Linked, bet. Start a game and it shows up within a minute', '🎮')
   }
   return (
     <Guide icon="💬" title={music ? 'Spotify through Discord' : 'Xbox, PlayStation & PC (through Discord)'} sub={me.discord_id ? 'Linked' : music ? "No Spotify app needed if your Spotify is connected to Discord" : 'Covers Xbox, PlayStation, Rockstar, Epic, Battle.net, Minecraft…'} on={!!me.discord_id}>
@@ -111,7 +112,7 @@ function DiscordGuide({ music }: { music?: boolean }) {
           . Just stay in it, nothing else to do.
         </li>
         <li>
-          Turn on <b>Developer Mode</b>: on a computer it's <b>User Settings → Advanced</b>; on a phone, tap your picture (bottom right) → ⚙️ → <b>Advanced</b>.
+          Turn on <b>Developer Mode</b>: on a computer it's <b>User Settings → Advanced</b>; on a phone, tap your picture (bottom right) → <Ico e="⚙" /> → <b>Advanced</b>.
         </li>
         <li>
           Copy your ID: on a computer, right-click your name (bottom left) → <b>Copy User ID</b>. On a phone, open your profile → <b>⋯</b> → <b>Copy User ID</b>. Paste it here:
@@ -124,18 +125,18 @@ function DiscordGuide({ music }: { music?: boolean }) {
         </button>
       </div>
       <button className="btn sm ghost" disabled={busy} onClick={test}>
-        🔍 Check what ZeeT can see
+        <Ico e="🔍" /> Check what ZeeT can see
       </button>
       {seen && (
         <div className="card small" style={{ borderColor: seen.ok ? 'var(--accent)' : 'var(--danger)' }}>
           {!seen.ok ? (
-            <>❌ {seen.why}</>
+            <><Ico e="❌" /> {seen.why}</>
           ) : seen.game ? (
-            <>✅ Working. Right now you're playing <b>{seen.game}</b> ({seen.platform}).</>
+            <><Ico e="✅" /> Working. Right now you're playing <b>{seen.game}</b> ({seen.platform}).</>
           ) : seen.song ? (
-            <>✅ Working. Right now you're listening to <b>{seen.song}</b>.</>
+            <><Ico e="✅" /> Working. Right now you're listening to <b>{seen.song}</b>.</>
           ) : (
-            <>✅ Lanyard can see you. Nothing playing right now: start a game or a song and check again.</>
+            <><Ico e="✅" /> Lanyard can see you. Nothing playing right now: start a game or a song and check again.</>
           )}
         </div>
       )}
@@ -169,10 +170,10 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
     <Sheet open={open} onClose={onClose} title="Now playing">
       <div className="tabs" style={{ marginBottom: 12 }}>
         <button className={'chip' + (tab === 'game' ? ' on' : '')} onClick={() => setTab('game')}>
-          🎮 Game
+          <Ico e="🎮" /> Game
         </button>
         <button className={'chip' + (tab === 'music' ? ' on' : '')} onClick={() => setTab('music')}>
-          🎵 Music
+          <Ico e="🎵" /> Music
         </button>
       </div>
       {tab === 'game' ? (
@@ -180,7 +181,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
           {me.game && (
             <div className="card row between" style={{ padding: 12 }}>
               <span>
-                {PLATFORM_ICON[me.game.platform]} <b>{me.game.title}</b> <span className="sub small">· {me.game.platform}</span>
+                <Ico e={PLATFORM_ICON[me.game.platform]} /> <b>{me.game.title}</b> <span className="sub small">· {me.game.platform}</span>
               </span>
               <button className="btn sm" onClick={() => updateProfile({ game: null })}>
                 Stop
@@ -190,7 +191,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
           <div className="tabs">
             {PLATFORMS.map((p) => (
               <button key={p} className={'chip' + (platform === p ? ' on' : '')} onClick={() => setPlatform(p)}>
-                {PLATFORM_ICON[p]} {p}
+                <Ico e={PLATFORM_ICON[p]} /> {p}
               </button>
             ))}
           </div>
@@ -232,7 +233,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
                 disabled={!/^[A-Fa-f0-9]{32}$/.test(steamKey)}
                 onClick={() =>
                   saveMyKeys({ steam_key: steamKey })
-                    .then(() => (setSteamKey(''), toast('Steam key saved', '🔑')))
+                    .then(() => (setSteamKey(''), toast('Steam key saved, locked in', '🔑')))
                     .catch((e) => toast(e.message, '⚠️'))
                 }
               >
@@ -254,7 +255,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
                   const id = await resolveSteam(steam)
                   if (!id) return toast(myKeys().steam_key ? 'Could not find that Steam profile' : 'Could not find that profile. Add your Steam key first, or paste the 17-digit ID', '🚂')
                   await updateProfile({ steam_id: id })
-                  toast('Steam linked!', '🚂')
+                  toast('Steam linked, bet', '🚂')
                 }}
               >
                 {me.steam_id ? 'Update' : 'Link'}
@@ -262,7 +263,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
             </div>
           </Guide>
           <div className="setrow">
-            <span className="grow">Show my game to friends</span>
+            <span className="grow">Show my game to the gang</span>
             <Toggle on={me.show_game} onChange={(v) => updateProfile({ show_game: v })} />
           </div>
         </div>
@@ -271,7 +272,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
           {me.listening && (
             <div className="card row between" style={{ padding: 12 }}>
               <span>
-                🎵 <b>{me.listening.track}</b> <span className="sub small">· {me.listening.artist}</span>
+                <Ico e="🎵" /> <b>{me.listening.track}</b> <span className="sub small">· {me.listening.artist}</span>
               </span>
               <button className="btn sm" onClick={() => updateProfile({ listening: null })}>
                 Clear
@@ -279,7 +280,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
             </div>
           )}
           <div className="card" style={{ background: '#1db95422', borderColor: '#1db95466' }}>
-            <h3>🟢 Spotify</h3>
+            <h3><Ico e="🟢" /> Spotify</h3>
             {spotifyLinked() ? (
               <div className="row between">
                 <span className="small">Connected: what you play shows up live.</span>
@@ -335,7 +336,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
                     .then(() => {
                       setSpId('')
                       disconnectSpotify()
-                      toast('Saved! Now press Connect Spotify', '🎵')
+                      toast('Bet, saved. Now press Connect Spotify', '🎵')
                     })
                     .catch((e) => toast(e.message, '⚠️'))
                 }
@@ -360,7 +361,7 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
             Set song
           </button>
           <div className="setrow">
-            <span className="grow">Show my music to friends</span>
+            <span className="grow">Show my music to the gang</span>
             <Toggle on={me.show_listening} onChange={(v) => updateProfile({ show_listening: v })} />
           </div>
         </div>

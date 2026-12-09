@@ -104,7 +104,7 @@ async function dailyCheckin() {
   if (data.new) {
     await refreshMe()
     const s = data.streak as number
-    toast(s > 1 ? `🔥 ${s} day streak! +${data.bonus} points${data.mult > 1 ? ` · ${data.mult}× XP` : ''}` : `Welcome back! +${data.bonus} points`, '🎁')
+    toast(s > 1 ? `🔥 ${s} day streak, locked in! +${data.bonus} aura${data.mult > 1 ? ` · ${data.mult}× XP` : ''}` : `W return! +${data.bonus} aura`, '🎁')
     if ([7, 14, 30, 60, 100, 365].includes(s)) window.dispatchEvent(new CustomEvent('zeet:milestone', { detail: s }))
   }
 }
@@ -194,7 +194,7 @@ export async function addFriend(code: string) {
   const { data, error } = await sb.rpc('zt_add_friend', { p_code: code })
   if (error) return toast(error.message, '⚠️')
   if (!data.ok) return toast(data.reason, '🤔')
-  toast(data.status === 'accepted' ? `You and ${data.name} are friends now!` : `Friend request sent to ${data.name}`, '🤝')
+  toast(data.status === 'accepted' ? `${data.name} is in your gang now, bet!` : `Gang request sent to ${data.name}`, '🤝')
   await loadFriends()
   const f = app.get().friends.find((x) => x.profile.display_name === data.name)
   if (f) sendToUserLive(f.profile.id, 'friend', {})
@@ -313,7 +313,7 @@ async function joinLobby() {
       label: 'Let in',
       run: async () => {
         await sb.rpc('zt_answer_knock', { p_knock: k.id, p_approve: true })
-        toast('Let in!', '✅')
+        toast('Let in, bet!', '✅')
       }
     })
     window.dispatchEvent(new CustomEvent('zeet:knock', { detail: { room: r.id } }))
@@ -361,7 +361,7 @@ async function joinUserChannel() {
       vibrate([80, 40, 80, 40, 160])
       document.body.classList.add('shake')
       setTimeout(() => document.body.classList.remove('shake'), 700)
-      toast(`${payload.name} nudged you!`, '👉')
+      toast(`${payload.name} nudged you`, '👉')
     })
     .on('broadcast', { event: 'ring' }, ({ payload }) => {
       if (app.get().blocked.includes(payload.from)) return

@@ -4,6 +4,7 @@ import { createStore } from '../lib/store'
 import { app, go } from '../lib/app'
 import { config } from '../lib/roles'
 import { confetti } from './kit'
+import { iconize } from './icons'
 
 // The first-time walkthrough. New accounts get it once; anyone can replay it from help mode or Settings.
 type Step = { target?: string; title: string; text: string; tab?: 'home' }
@@ -24,17 +25,17 @@ function steps(): Step[] {
   const name = app.get().me?.display_name || 'friend'
   const { shop, nowplaying } = config.get().features
   const list: (Step | false)[] = [
-    { title: `Hey ${name}! 👋`, text: "Welcome to ZeeT. Here's a one-minute tour of the good stuff. You can skip it any time." },
-    { target: 'hero', tab: 'home', title: 'Your card', text: 'Your level, streak and points live here. Hang out in rooms to earn XP. Workouts count 2× and studying 1.5×. Come back every day to grow your 🔥 streak.' },
-    nowplaying && { target: 'np', tab: 'home', title: 'Now playing', text: 'Show friends the game you’re playing or the song you’re listening to. Link Spotify, Steam or Discord and it updates by itself.' },
-    { target: 'new-room', tab: 'home', title: 'Make a room', text: 'Rooms are where you video or voice chat. Pick study, workout, gaming or chill, then share the code or QR so friends can join.' },
-    { target: 'add-friend', tab: 'home', title: 'Add friends', text: 'Swap friend codes or scan each other’s QR. Friends show up under “Who’s around” when they’re online.' },
+    { title: `Wsg ${name}! 👋`, text: "Welcome to ZeeT. Here's a one-minute tour of the good stuff. You can skip it any time." },
+    { target: 'hero', tab: 'home', title: 'Your card', text: 'Your level, streak and aura live here. Hang out in rooms to earn XP. Workouts count 2× and studying 1.5×. Come back every day to stay locked in on your 🔥 streak.' },
+    nowplaying && { target: 'np', tab: 'home', title: 'Now playing', text: 'Show your gang the game you’re playing or the song you’re listening to. Link Spotify, Steam or Discord and it updates by itself.' },
+    { target: 'new-room', tab: 'home', title: 'Make a room', text: 'Rooms are where you video or voice chat. Pick study, workout, gaming or chill, then pull up with the gang by sharing the code or QR.' },
+    { target: 'add-friend', tab: 'home', title: 'Add to gang', text: 'Swap friend codes or scan each other’s QR. Your gang shows up under “Who’s around” when they’re online.' },
     { target: 'nav-rooms', title: 'Rooms & groups', text: 'All your rooms and groups are here. Groups keep a few rooms together for the same crew.' },
-    { target: 'nav-chats', title: 'Chats', text: 'Private messages with friends: text, voice notes, photos.' },
-    { target: 'nav-progress', title: 'Quests & rewards', text: 'Daily quests, badges and your level. Finish quests for bonus points.' },
-    shop && { target: 'nav-shop', title: 'Flair shop', text: 'Spend points on name colours, avatar frames, effects and titles. The fancy stuff costs a lot, so save up!' },
+    { target: 'nav-chats', title: 'Chats', text: 'Private messages with your gang: text, voice notes, photos.' },
+    { target: 'nav-progress', title: 'Grind & side quests', text: 'Daily side quests, badges and your level. Finish side quests for bonus aura and glow up.' },
+    shop && { target: 'nav-shop', title: 'Swag shop', text: 'Spend aura on name colours, avatar frames, effects and titles. The fancy drip costs a lot, so save up!' },
     { target: 'help', title: 'Stuck? Tap ❓', text: 'Turn on help mode and tap anything on screen to find out what it does. You can replay this tour from there too.' },
-    { title: "You're all set! 🎉", text: 'Make a room or add a friend to get started. Have fun!' }
+    { title: "You're all set, W! 🎉", text: 'Make a room or add someone to your gang to get started. Have fun!' }
   ]
   return list.filter(Boolean) as Step[]
 }
@@ -121,8 +122,8 @@ export default function Tour() {
           <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
             <img src="/icon-192.png" alt="" className="helpguide big" />
             <div className="grow">
-              <b style={{ fontSize: '1.1em' }}>{cur.title}</b>
-              <div className="small" style={{ marginTop: 6 }}>{cur.text}</div>
+              <b style={{ fontSize: '1.1em' }}>{iconize(cur.title)}</b>
+              <div className="small" style={{ marginTop: 6 }}>{iconize(cur.text)}</div>
             </div>
           </div>
           <div className="row between" style={{ marginTop: 14 }}>

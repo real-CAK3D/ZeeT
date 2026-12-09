@@ -1,4 +1,4 @@
-// Scratch-offs, the ZeeT Lotto and the monthly pool (Shop → 🎟️ Scratch-offs).
+// Scratch-offs, the ZeeT Lotto and the monthly pot (Shop → 🎟️ Scratch-offs).
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { motion } from 'motion/react'
 import { app, toast, refreshMe } from '../lib/app'
@@ -6,6 +6,7 @@ import { fmtPts } from '../lib/shop'
 import { sfx } from '../lib/sounds'
 import { Sheet, confetti, PointsCounter } from './kit'
 import Scratch from '../fx/Scratch'
+import { Ico } from './icons'
 import {
   DEFS, MATCH_SYMS, TREASURE_SYMS, short, layout, loadCatalog, buyTicket, revealTicket, unrevealed, poolInfo, poolContribute,
   type Box, type Catalog, type CatalogCard, type Ticket, type Spot
@@ -52,13 +53,13 @@ function CardFace({ card, ticket, revealed, onDone }: { card: CatalogCard; ticke
   )
 }
 
-/** Small silver strip under a ticket: did it hit the ZeeT Lotto? (Points Blowout uses its bonus stars instead.) */
+/** Small silver strip under a ticket: did it hit the ZeeT Lotto? (Aura Blowout uses its bonus stars instead.) */
 function LottoStrip({ ticket, share, revealed, onDone }: { ticket: Ticket; share: number; revealed: boolean; onDone: () => void }) {
   const hit = ticket.lotto > 0
   return (
     <div>
       <div className="sc-lotto">
-        <div className={'sc-lotto-under' + (hit ? ' hit' : '')}>{hit ? `🎰 LOTTO! +${fmtPts(ticket.lotto)}` : 'No lotto this time'}</div>
+        <div className={'sc-lotto-under' + (hit ? ' hit' : '')}>{hit ? <><Ico e="🎰" /> LOTTO! +{fmtPts(ticket.lotto)}</> : 'No lotto, L this time'}</div>
         <Scratch areas={[{ x: 0, y: 0, w: 512, h: 512 }]} threshold={0.45} label="LOTTO" done={revealed} onDone={onDone} />
       </div>
       <div className="tiny sub sc-lotto-note">ZeeT Lotto spot · this card wins {Math.round(share * 100)}% of the jackpot</div>
@@ -101,11 +102,11 @@ function Play({ card, ticket, onClose, onAgain }: { card: CatalogCard; ticket: T
         <motion.div className={'card sc-result' + (total > 0 ? ' won' : '')} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
           {total > 0 ? (
             <>
-              <h2 style={{ margin: 0 }}>You won 🪙 {fmtPts(total)}!</h2>
-              {ticket.lotto > 0 && <div className="small">Including 🎰 {fmtPts(ticket.lotto)} from the ZeeT Lotto</div>}
+              <h2 style={{ margin: 0 }}>Big W! You won <Ico e="🪙" /> {fmtPts(total)}</h2>
+              {ticket.lotto > 0 && <div className="small">Including <Ico e="🎰" /> {fmtPts(ticket.lotto)} from the ZeeT Lotto</div>}
             </>
           ) : (
-            <h3 style={{ margin: 0 }}>No win this time</h3>
+            <h3 style={{ margin: 0 }}>L this time. Run it back?</h3>
           )}
           <div className="row" style={{ marginTop: 10 }}>
             {onAgain && <button className="btn primary grow" onClick={onAgain}>Buy another</button>}
@@ -127,13 +128,13 @@ function Pool() {
   const month = info ? new Date(info.month + 'T00:00:00Z').toLocaleString([], { month: 'long', timeZone: 'UTC' }) : ''
   async function put() {
     const n = Math.floor(+amt)
-    if (!n || n < 1) return toast('Pick how many points to put in', '🏦')
-    if (n > me.points) return toast("You don't have that many points", '🏦')
+    if (!n || n < 1) return toast('Pick how much aura to throw in', '🏦')
+    if (n > me.points) return toast("You don't have that much aura", '🏦')
     setBusy(true)
     try {
       const r = await poolContribute(n)
       sfx('done')
-      toast(r.ticket ? `In! You got this week's pool ticket 🎟️` : `In! (You already have this week's ticket)`, '🏦')
+      toast(r.ticket ? `Bet, you're in! You got this week's pot ticket 🎟️` : `Bet, you're in! (You already have this week's ticket)`, '🏦')
       setAmt('')
       refreshMe()
       load()
@@ -145,24 +146,24 @@ function Pool() {
   return (
     <div className="card col sc-pool">
       <div className="row between">
-        <h3 style={{ margin: 0 }}>🏦 {month} pool</h3>
-        <b className="points">🪙 {fmtPts(info?.total || 0)}</b>
+        <h3 style={{ margin: 0 }}><Ico e="🏦" /> {month} pot</h3>
+        <b className="points"><Ico e="🪙" /> {fmtPts(info?.total || 0)}</b>
       </div>
       <div className="tiny sub">
-        Put in as much or as little as you like. Your first put-in each week earns a ticket. On the 1st of next month one ticket is drawn and that
-        person takes the whole pool.
+        Throw in the pot as much or as little aura as you like. Your first throw-in each week earns a ticket. On the 1st of next month one ticket is drawn and that
+        person takes the whole pot.
       </div>
       <div className="row tiny">
-        <span className="chip">🎟️ Your tickets: {info?.my_tickets ?? 0}</span>
+        <span className="chip"><Ico e="🎟" /> Your tickets: {info?.my_tickets ?? 0}</span>
         <span className="chip">All tickets: {info?.tickets ?? 0}</span>
-        <span className="chip">You put in: {fmtPts(info?.my_total || 0)}</span>
+        <span className="chip">You threw in: {fmtPts(info?.my_total || 0)}</span>
       </div>
       <div className="row">
-        <input className="in grow" type="number" min={1} inputMode="numeric" placeholder="Points to put in" value={amt} onChange={(e) => setAmt(e.target.value)} />
-        <button className="btn primary" disabled={busy} onClick={put}>Put in</button>
+        <input className="in grow" type="number" min={1} inputMode="numeric" placeholder="Aura to throw in the pot" value={amt} onChange={(e) => setAmt(e.target.value)} />
+        <button className="btn primary" disabled={busy} onClick={put}>Throw in</button>
       </div>
-      <div className="tiny sub">{info?.ticket_this_week ? "✅ You have this week's ticket. Putting in more grows the pool." : "🎟️ Put in anything this week to get a ticket."}</div>
-      {info?.last?.winner && <div className="tiny">🏆 Last winner: <b>{info.last.winner}</b> took 🪙 {fmtPts(info.last.won)}</div>}
+      <div className="tiny sub">{info?.ticket_this_week ? <><Ico e="✅" /> You have this week's ticket. Throwing in more grows the pot.</> : <><Ico e="🎟" /> Throw anything in the pot this week to get a ticket.</>}</div>
+      {info?.last?.winner && <div className="tiny"><Ico e="🏆" /> Last winner: <b>{info.last.winner}</b> took <Ico e="🪙" /> {fmtPts(info.last.won)}</div>}
     </div>
   )
 }
@@ -200,16 +201,16 @@ export function ScratchShop() {
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
         <h1 style={{ margin: 0 }}>Scratch-offs</h1>
-        <b className="points" style={{ fontSize: '1.3em' }}>🪙 <PointsCounter value={me.points} /></b>
+        <b className="points" style={{ fontSize: '1.3em' }}><Ico e="🪙" /> <PointsCounter value={me.points} /></b>
       </div>
       <div className="card sc-jackpot">
-        <div className="tiny sub">🎰 ZeeT Lotto jackpot</div>
-        <div className="sc-jackpot-n">🪙 {fmtPts(cat?.jackpot || 0)}</div>
+        <div className="tiny sub"><Ico e="🎰" /> ZeeT Lotto jackpot</div>
+        <div className="sc-jackpot-n"><Ico e="🪙" /> {fmtPts(cat?.jackpot || 0)}</div>
         <div className="tiny sub">Every ticket has a lotto spot. The pricier the card, the bigger your share if it hits. The jackpot grows every day.</div>
       </div>
       <div className="row between tiny">
-        <span className="chip">🎟️ {left} of {cat?.daily_limit ?? 5} tickets left today</span>
-        {waiting.length > 0 && <span className="chip on">✋ {waiting.length} to finish scratching</span>}
+        <span className="chip"><Ico e="🎟" /> {left} of {cat?.daily_limit ?? 5} tickets left today</span>
+        {waiting.length > 0 && <span className="chip on"><Ico e="✋" /> {waiting.length} to finish scratching</span>}
       </div>
       {waiting.length > 0 && (
         <div className="row wrap">
@@ -221,25 +222,25 @@ export function ScratchShop() {
       )}
       <div className="sc-grid">
         {cat?.cards.map((c) => (
-          <button key={c.id} className="sc-pick" onClick={() => setPick(c)} aria-label={`${c.name}, ${fmtPts(c.price)} points`}>
+          <button key={c.id} className="sc-pick" onClick={() => setPick(c)} aria-label={`${c.name}, ${fmtPts(c.price)} aura`}>
             <CardFace card={c} />
             <div className="row between tiny">
               <b>{c.name}</b>
-              <span>🪙 {short(c.price)}</span>
+              <span><Ico e="🪙" /> {short(c.price)}</span>
             </div>
           </button>
         ))}
       </div>
       <Pool />
-      <div className="tiny sub">Points only. Points have no money value and can't be bought or cashed out. Results are random.</div>
+      <div className="tiny sub">Aura only. Aura has no money value and can't be bought or cashed out. Results are random.</div>
 
       <Sheet open={!!pick} onClose={() => setPick(null)} title={pick?.name}>
         {pick && (
           <div className="col">
             <CardFace card={pick} />
-            <div className="tiny sub">Win up to 🪙 {fmtPts(Math.max(...pick.amounts))}, plus {Math.round(pick.lotto_share * 100)}% of the 🎰 jackpot if the lotto spot hits.</div>
+            <div className="tiny sub">Win up to <Ico e="🪙" /> {fmtPts(Math.max(...pick.amounts))}, plus {Math.round(pick.lotto_share * 100)}% of the <Ico e="🎰" /> jackpot if the lotto spot hits.</div>
             <button className="btn primary block" disabled={busy || left <= 0 || me.points < pick.price} onClick={() => buy(pick)}>
-              {left <= 0 ? 'No tickets left today' : me.points < pick.price ? `You need ${fmtPts(pick.price - me.points)} more points` : `Buy for 🪙 ${fmtPts(pick.price)}`}
+              {left <= 0 ? 'No tickets left today' : me.points < pick.price ? `You need ${fmtPts(pick.price - me.points)} more aura` : <>Buy for <Ico e="🪙" /> {fmtPts(pick.price)}</>}
             </button>
           </div>
         )}

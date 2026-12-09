@@ -8,6 +8,7 @@ import { MODE_THEMES } from '../lib/theme'
 import { alerts, toggleAlert } from '../lib/alerts'
 import { sfx } from '../lib/sounds'
 import { Avatar, QR, Sheet, Toggle, confetti, timeAgo, Name, TitleTag } from '../ui/kit'
+import { Ico, iconize } from '../ui/icons'
 
 const openRoom = (r: Room) => window.dispatchEvent(new CustomEvent('zeet:open-room', { detail: r }))
 
@@ -47,7 +48,7 @@ function waitForKnock(roomId: string, code: string) {
     const { data } = await sb.from('zt_knocks').select('status').eq('room_id', roomId).eq('user_id', app.get().userId).order('id', { ascending: false }).limit(1).maybeSingle()
     if (data?.status === 'approved') {
       done()
-      toast('You were let in!', '🎉')
+      toast("You're in. W!", '🎉')
       const r = await joinByCode(code)
       if (r) openRoom(r)
     } else if (data?.status === 'denied') {
@@ -121,14 +122,14 @@ export function CreateRoomSheet({ open, onClose }: { open: boolean; onClose: () 
               onClick={() => setMode(m)}
               style={{ padding: 10, borderColor: mode === m ? MODE_THEMES[m].accent : undefined, background: mode === m ? `linear-gradient(135deg, ${MODE_THEMES[m].accent}55, ${MODE_THEMES[m].accent2}33)` : undefined }}
             >
-              <div style={{ fontSize: 24 }}>{MODE_THEMES[m].icon}</div>
+              <div style={{ fontSize: 24 }}>{iconize(MODE_THEMES[m].icon)}</div>
               <div className="small">{MODE_THEMES[m].label}</div>
             </motion.button>
           ))}
         </div>
         <div className="setrow">
           <div className="grow">
-            <b>🔒 Locked</b>
+            <b><Ico e="🔒" /> Locked</b>
             <div className="tiny sub">New people have to knock and get let in</div>
           </div>
           <Toggle on={locked} onChange={setLocked} />
@@ -192,20 +193,20 @@ export default function Rooms() {
         <h1>{view === 'rooms' ? 'Rooms' : 'Groups'}</h1>
         {view === 'rooms' && (
           <button className="btn primary" onClick={() => setCreate(true)}>
-            ✨ New
+            <Ico e="✨" /> New
           </button>
         )}
       </div>
       <div className="seg" style={{ alignSelf: 'flex-start' }}>
-        <button className={view === 'rooms' ? 'on' : ''} onClick={() => setView('rooms')}>🚪 My rooms {visible.length}</button>
-        <button className={view === 'groups' ? 'on' : ''} onClick={() => setView('groups')}>👥 Groups {s.groups.length}</button>
+        <button className={view === 'rooms' ? 'on' : ''} onClick={() => setView('rooms')}><Ico e="🚪" /> My rooms {visible.length}</button>
+        <button className={view === 'groups' ? 'on' : ''} onClick={() => setView('groups')}><Ico e="👥" /> Groups {s.groups.length}</button>
       </div>
       {view === 'groups' && <GroupsList onOpen={setGroup} />}
       {group && <GroupDetail groupId={group} onClose={() => setGroup(null)} />}
       {view === 'rooms' && s.rooms.length === 0 && (
         <div className="card empty">
-          <div className="big">🚪</div>
-          Rooms are private. You'll see one here when a friend invites you, adds you through a group, or you join with a room code.
+          <div className="big"><Ico e="🚪" size={40} /></div>
+          Nothing here yet, no cap. Rooms are private. You'll see one here when someone in your gang invites you, adds you through a group, or you join with a room code.
         </div>
       )}
       {view === 'rooms' && (
@@ -226,9 +227,9 @@ export default function Rooms() {
               <div className="row">
                 <div style={{ fontSize: 34 }}>{r.emoji}</div>
                 <div className="grow" style={{ minWidth: 0 }}>
-                  <b>{r.pinned && '📌 '}{r.name}</b>
+                  <b>{r.pinned && <><Ico e="📌" />{' '}</>}{r.name}</b>
                   <div className="small sub">
-                    {th.icon} {th.label} {r.locked && '· 🔒'} · {r.role}
+                    {iconize(th.icon)} {th.label} {r.locked && <>· <Ico e="🔒" /></>} · {r.role}
                     {groupName(r.group_id) && ` · ${groupName(r.group_id)!.emoji} ${groupName(r.group_id)!.name}`}
                   </div>
                 </div>
@@ -241,7 +242,7 @@ export default function Rooms() {
                     setRoomFlag(r.id, 'pinned', !r.pinned)
                   }}
                 >
-                  {r.pinned ? '📌' : '📍'}
+                  <Ico e={r.pinned ? '📌' : '📍'} />
                 </button>
                 <button
                   className="iconbtn"
@@ -252,11 +253,11 @@ export default function Rooms() {
                     toast(watched.includes(r.id) ? 'Alerts off for ' + r.name : `You'll get an alert when ${r.name} opens`, '🔔')
                   }}
                 >
-                  {watched.includes(r.id) ? '🔔' : '🔕'}
+                  <Ico e={watched.includes(r.id) ? '🔔' : '🔕'} />
                 </button>
               </div>
               <div className="row between" style={{ marginTop: 12 }}>
-                <span className="small">{n > 0 ? <><i className="dot live" style={{ display: 'inline-block', marginRight: 6 }} />{n} hanging out</> : <span className="sub">Empty</span>}</span>
+                <span className="small">{n > 0 ? <><i className="dot live" style={{ display: 'inline-block', marginRight: 6 }} />{n} yapping</> : <span className="sub">Empty</span>}</span>
                 <button
                   className="btn primary sm"
                   onClick={(e) => {
@@ -275,7 +276,7 @@ export default function Rooms() {
       {view === 'rooms' && hidden.length > 0 && (
         <div className="card">
           <button className="row between" style={{ width: '100%', background: 'none', color: 'inherit' }} onClick={() => setShowHidden(!showHidden)}>
-            <b>🙈 Hidden rooms ({hidden.length})</b>
+            <b><Ico e="🙈" /> Hidden rooms ({hidden.length})</b>
             <span>{showHidden ? '▲' : '▼'}</span>
           </button>
           {showHidden &&
@@ -382,7 +383,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
       <div className="tabs" style={{ marginBottom: 14 }}>
         {tabs.map(([id, l]) => (
           <button key={id} className={'chip' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>
-            {l}
+            {iconize(l)}
           </button>
         ))}
       </div>
@@ -408,11 +409,11 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                 toast('Link copied', '📋')
               }}
             >
-              📋 Copy link
+              <Ico e="📋" /> Copy link
             </button>
             {'share' in navigator && (
               <button className="btn" onClick={() => navigator.share({ title: 'Join me on ZeeT', text: `Hang out in ${room.name} on ZeeT`, url: link }).catch(() => {})}>
-                📤 Share
+                <Ico e="📤" /> Share
               </button>
             )}
             <button className="btn primary" onClick={() => { onClose(); openRoom(room) }}>
@@ -421,7 +422,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
           </div>
           {s.friends.filter((f) => f.status === 'accepted').length > 0 && (
             <div className="card" style={{ width: '100%', textAlign: 'left' }}>
-              <b>Ring a friend in</b>
+              <b>Pull up with the gang</b>
               <div className="col" style={{ marginTop: 8, gap: 6 }}>
                 {s.friends
                   .filter((f) => f.status === 'accepted')
@@ -441,7 +442,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                             load()
                           }}
                         >
-                          ➕ Add
+                          <Ico e="➕" /> Add
                         </button>
                       )}
                       <button
@@ -452,7 +453,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                           toast(`Ringing ${f.profile.display_name}…`, '📞')
                         }}
                       >
-                        📞 Ring
+                        <Ico e="📞" /> Ring
                       </button>
                     </div>
                   ))}
@@ -472,7 +473,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                 <div className="grow">
                   <b>{m.zt_profiles && <Name p={m.zt_profiles} />}</b> <TitleTag flair={m.zt_profiles?.flair} />
                   <div className="tiny sub">
-                    {m.role === 'owner' ? '👑 Owner' : m.role === 'admin' ? '⭐ Admin' : m.role === 'mod' ? '🛡️ Mod' : 'Member'}
+                    {m.role === 'owner' ? <><Ico e="👑" /> Owner</> : m.role === 'admin' ? <><Ico e="⭐" /> Admin</> : m.role === 'mod' ? <><Ico e="🛡️" /> Mod</> : 'Member'}
                     {m.banned && ' · banned'}
                     {m.muted_until && Date.parse(m.muted_until) > Date.now() && ' · muted'}
                   </div>
@@ -501,20 +502,20 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                 )}
               </div>
             ))}
-          <p className="tiny sub">Roles: 👑 Owner can do everything · ⭐ Admins change settings and pick mods · 🛡️ Mods let people in, mute and kick.</p>
+          <p className="tiny sub">Roles: <Ico e="👑" /> Owner can do everything · <Ico e="⭐" /> Admins change settings and pick mods · <Ico e="🛡️" /> Mods let people in, mute and kick.</p>
           <div className="card col" style={{ gap: 4 }}>
             <b>Just for me</b>
             <div className="setrow">
-              <span className="grow">📌 Pin to top of my list</span>
+              <span className="grow"><Ico e="📌" /> Pin to top of my list</span>
               <Toggle on={room.pinned} onChange={(v) => setRoomFlag(room.id, 'pinned', v)} />
             </div>
             <div className="setrow">
-              <span className="grow">🔔 Alerts from this room</span>
+              <span className="grow"><Ico e="🔔" /> Alerts from this room</span>
               <Toggle on={room.notify} onChange={(v) => setRoomFlag(room.id, 'notify', v)} />
             </div>
             <div className="setrow">
               <div className="grow">
-                🙈 Hide from my list
+                <Ico e="🙈" /> Hide from my list
                 <div className="tiny sub">You stay a member. Unhide any time from the bottom of Rooms.</div>
               </div>
               <Toggle on={room.hidden} onChange={(v) => { setRoomFlag(room.id, 'hidden', v); if (v) onClose() }} />
@@ -550,7 +551,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                   </div>
                   {(e.created_by === s.userId || myRank >= 2) && (
                     <button className="iconbtn" onClick={async () => { await sb.from('zt_events').delete().eq('id', e.id); load() }}>
-                      🗑️
+                      <Ico e="🗑️" />
                     </button>
                   )}
                 </div>
@@ -564,7 +565,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                         load()
                       }}
                     >
-                      {a === 'yes' ? '✅ Going' : a === 'maybe' ? '🤔 Maybe' : '❌ Can’t'} {Object.values(r).filter((x) => x === a).length || ''}
+                      {a === 'yes' ? <><Ico e="✅" /> Going</> : a === 'maybe' ? <><Ico e="🤔" /> Maybe</> : <><Ico e="❌" /> Can’t</>} {Object.values(r).filter((x) => x === a).length || ''}
                     </button>
                   ))}
                 </div>
@@ -584,7 +585,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
                 setEvTitle('')
                 setEvAt('')
                 load()
-                toast('Added! Anyone with ZeeT open gets a reminder 10 min before.', '📅')
+                toast('Locked in! Anyone with ZeeT open gets a reminder 10 min before.', '📅')
               }}
             >
               Add to calendar
@@ -596,18 +597,18 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
       {tab === 'streaks' && (
         <div className="col" style={{ gap: 8 }}>
           <div className="small sub">Last 30 days in this room</div>
-          {board.length === 0 && <div className="sub">No time logged yet. Hang out to start a streak!</div>}
+          {board.length === 0 && <div className="sub">No time logged yet. Hang out to start a streak, lock in!</div>}
           {board.map((b, i) => {
             const m = members.find((x) => x.user_id === b.id)
             const max = board[0].secs || 1
             return (
               <div key={b.id} className="card row" style={{ padding: 10 }}>
-                <div style={{ width: 26, textAlign: 'center', fontWeight: 900 }}>{['🥇', '🥈', '🥉'][i] || i + 1}</div>
+                <div style={{ width: 26, textAlign: 'center', fontWeight: 900 }}>{['🥇', '🥈', '🥉'][i] ? <Ico e={['🥇', '🥈', '🥉'][i]} /> : i + 1}</div>
                 <Avatar emoji={m?.zt_profiles?.avatar || '🙂'} color={m?.zt_profiles?.color || '#888'} size={32} url={m?.zt_profiles?.avatar_url} flair={m?.zt_profiles?.flair} />
                 <div className="grow">
                   <div className="row between">
                     <b>{m?.zt_profiles?.display_name || 'Former member'}</b>
-                    <span className="small">{Math.round(b.secs / 60)} min · 🔥{b.streak}</span>
+                    <span className="small">{Math.round(b.secs / 60)} min · <Ico e="🔥" />{b.streak}</span>
                   </div>
                   <div className="xpbar" style={{ background: 'var(--soft)', marginTop: 4 }}>
                     <motion.div style={{ background: 'var(--grad)' }} initial={{ width: 0 }} animate={{ width: (b.secs / max) * 100 + '%' }} transition={{ delay: i * 0.05, type: 'spring' }} />
@@ -656,20 +657,20 @@ function RoomSettings({ room, update }: { room: MyRoom; update: (p: Partial<Room
       <div className="tabs">
         {(Object.keys(MODE_THEMES) as Room['mode'][]).map((m) => (
           <button key={m} className={'chip' + (room.mode === m ? ' on' : '')} onClick={() => update({ mode: m })}>
-            {MODE_THEMES[m].icon} {MODE_THEMES[m].label}
+            {iconize(MODE_THEMES[m].icon)} {MODE_THEMES[m].label}
           </button>
         ))}
       </div>
       <div className="setrow">
         <div className="grow">
-          <b>🔒 Lock room</b>
+          <b><Ico e="🔒" /> Lock room</b>
           <div className="tiny sub">New people knock and wait to be let in</div>
         </div>
         <Toggle on={room.locked} onChange={(v) => update({ locked: v })} />
       </div>
       <div className="setrow">
         <div className="grow">
-          <b>⏰ Join deadline</b>
+          <b><Ico e="⏰" /> Join deadline</b>
           <div className="tiny sub">After this time members can't join (mods still can)</div>
           <input className="in" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} style={{ marginTop: 6 }} />
         </div>
@@ -680,7 +681,7 @@ function RoomSettings({ room, update }: { room: MyRoom; update: (p: Partial<Room
         <button className="btn" onClick={() => { const d = new Date(Date.now() + 10 * 60000); setDeadline(toLocal(d.toISOString())); update({ join_deadline: d.toISOString() }) }}>+10 min</button>
       </div>
       <div className="sep" />
-      <b>📨 Invite limits</b>
+      <b><Ico e="📨" /> Invite limits</b>
       <label className="tiny sub">Invite code expires at</label>
       <input className="in" type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} />
       <label className="tiny sub">Max uses (blank = unlimited)</label>
@@ -699,7 +700,7 @@ function RoomSettings({ room, update }: { room: MyRoom; update: (p: Partial<Room
         </button>
       </div>
       <div className="sep" />
-      <b>📋 Room rules & agenda</b>
+      <b><Ico e="📋" /> Room rules & agenda</b>
       <textarea className="in" rows={4} maxLength={600} placeholder="e.g. Cams on, mics off until break. Break at :50." value={rules} onChange={(e) => setRules(e.target.value)} />
       <button className="btn" onClick={() => update({ rules })}>Pin rules</button>
       {room.role === 'owner' && (

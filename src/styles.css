@@ -730,3 +730,25 @@ html.helpmode [data-help]:not([data-help-ui]) { outline: 2px dashed color-mix(in
 .sc-result.won { border-color: #ffe27a; box-shadow: 0 0 24px rgba(255, 226, 122, 0.35); }
 .sc-jackpot { text-align: center; background: linear-gradient(135deg, rgba(255, 184, 0, 0.16), rgba(192, 77, 255, 0.16)); }
 .sc-jackpot-n { font-size: 2em; font-weight: 900; color: #ffe27a; text-shadow: 0 0 18px rgba(255, 184, 0, 0.6); }
+
+/* ---------- line icons (src/ui/icons.tsx) ---------- */
+.ico { display: inline-block; vertical-align: -0.17em; flex: none; }
+.ico-emoji { font-style: normal; }
+.ico-gold { color: #ffc531; }
+.ico-silver { color: #c9d1dc; }
+.ico-bronze { color: #d08a4b; }
+.ico-warn { color: #ffb020; }
+.ico-good { color: #34d399; }
+.ico-bad { color: #ff5c6c; }
+.ico-hot { color: #ff7a2f; }
+.ico-love { color: #ff5ca8; }
+.ico-cool { color: #5cc8ff; }
+.ico-party { color: var(--accent); }
+.ico-dot { width: 0.6em !important; height: 0.6em !important; vertical-align: 0.05em; }
+.ico-dot-good { color: #34d399; width: 0.6em !important; height: 0.6em !important; vertical-align: 0.05em; }
+.ico-dot-bad { color: #ff5c6c; width: 0.6em !important; height: 0.6em !important; vertical-align: 0.05em; }
+.ico-dot-warn { color: #ffc531; width: 0.6em !important; height: 0.6em !important; vertical-align: 0.05em; }
+.ico-dot-cool { color: #5cc8ff; width: 0.6em !important; height: 0.6em !important; vertical-align: 0.05em; }
+.dock-face .ico { width: 46%; height: 46%; color: var(--dock-ink); }
+.toast-ic { font-size: 22px; display: grid; place-items: center; }
+.navbtn .ic .ico, .morecell .ic .ico { width: 1em; height: 1em; }

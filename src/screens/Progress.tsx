@@ -8,6 +8,7 @@ import { Avatar, confetti, Name, TitleTag, PointsCounter } from '../ui/kit'
 import { GiftSheet } from '../ui/ProfileCard'
 import { StatsPanel } from '../ui/Stats'
 import { DailyReward } from '../ui/DailyReward'
+import { Ico } from '../ui/icons'
 
 type Invitee = { id: string; display_name: string; avatar: string; color: string; paid: boolean; joined: string }
 
@@ -53,7 +54,7 @@ export default function Progress() {
     if (error) return toast(error.message, '⚠️')
     if (!data.ok) return toast(data.reason, '🤔')
     confetti({ count: 100 })
-    toast(`Quest done! +${data.reward} XP & points`, '✅')
+    toast(`Side quest done, ate! +${data.reward} XP & aura`, '✅')
     loadDaily()
     refreshMe()
   }
@@ -66,10 +67,10 @@ export default function Progress() {
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
-        <h1 style={{ margin: 0 }}>Progress</h1>
+        <h1 style={{ margin: 0 }}>Grind</h1>
         <div className="seg">
-          <button className={view === 'progress' ? 'on' : ''} onClick={() => setView('progress')}>🏆 Progress</button>
-          <button className={view === 'stats' ? 'on' : ''} onClick={() => setView('stats')}>📈 My stats</button>
+          <button className={view === 'progress' ? 'on' : ''} onClick={() => setView('progress')}><Ico e="🏆" /> Grind</button>
+          <button className={view === 'stats' ? 'on' : ''} onClick={() => setView('stats')}><Ico e="📈" /> My stats</button>
         </div>
       </div>
       {view === 'stats' ? <StatsPanel me={me} /> : <>
@@ -87,18 +88,18 @@ export default function Progress() {
           </div>
         </div>
         <div className="prog-stats">
-          <div><b className="points">🪙 <PointsCounter value={me.points} /></b><i>points</i></div>
-          <div><b>🔥 {me.active_streak}</b><i>day streak</i></div>
-          <div><b>⚡ {sm}×</b><i>multiplier</i></div>
-          <div><b>🏅 {BADGES.filter((b) => b.has(me)).length}</b><i>badges</i></div>
+          <div><b className="points"><Ico e="🪙" /> <PointsCounter value={me.points} /></b><i>aura</i></div>
+          <div><b><Ico e="🔥" /> {me.active_streak}</b><i>day streak</i></div>
+          <div><b><Ico e="⚡" /> {sm}×</b><i>multiplier</i></div>
+          <div><b><Ico e="🏅" /> {BADGES.filter((b) => b.has(me)).length}</b><i>badges</i></div>
         </div>
       </motion.div>
 
       <DailyReward />
 
       <div className="card">
-        <h3>🔥 Streak multiplier</h3>
-        <p className="small sub">Open ZeeT every day to keep your streak. Your multiplier boosts all XP and points from rooms.</p>
+        <h3><Ico e="🔥" /> Streak multiplier</h3>
+        <p className="small sub">Open ZeeT every day to stay locked in. Your multiplier boosts all XP and aura from rooms.</p>
         <div className="streakladder">
           {STREAK_STEPS.map((x) => {
             const on = me.active_streak >= x.days
@@ -115,7 +116,7 @@ export default function Progress() {
       </div>
 
       <div className="card">
-        <h3>🎯 Daily quests</h3>
+        <h3><Ico e="🎯" /> Daily side quests</h3>
         <div className="col" style={{ gap: 8 }}>
           {QUESTS.map((q) => {
             const val = q.key === 'checked_in' ? (daily?.checked_in || s.checkin ? 1 : 0) : Number((daily as Record<string, unknown> | null)?.[q.key] || 0)
@@ -123,7 +124,7 @@ export default function Progress() {
             const claimed = daily?.claimed?.includes(q.id)
             return (
               <div key={q.id} className={'quest' + (claimed ? ' claimed' : done ? ' done' : '')}>
-                <span className="qicon">{q.icon}</span>
+                <span className="qicon"><Ico e={q.icon} /></span>
                 <div className="grow">
                   <b>{q.name}</b> <span className="tiny sub">{q.desc}</span>
                   <div className="xpbar thin">
@@ -131,7 +132,7 @@ export default function Progress() {
                   </div>
                 </div>
                 {claimed ? (
-                  <span className="chip">✅</span>
+                  <span className="chip"><Ico e="✅" /></span>
                 ) : (
                   <button className={'btn sm' + (done ? ' primary' : '')} disabled={!done} onClick={() => claim(q.id)}>
                     +{q.reward}
@@ -141,30 +142,30 @@ export default function Progress() {
             )
           })}
         </div>
-        <div className="tiny sub" style={{ marginTop: 6 }}>Quests reset at midnight (UTC).</div>
+        <div className="tiny sub" style={{ marginTop: 6 }}>Side quests reset at midnight (UTC).</div>
       </div>
 
       <div className="card">
-        <h3>⚡ How to earn</h3>
+        <h3><Ico e="⚡" /> How to earn</h3>
         <table className="earn">
           <tbody>
-            <tr><td>💪 Workout rooms</td><td><b>{MODE_MULT.workout}×</b> XP per minute</td></tr>
-            <tr><td>📚 Study rooms</td><td><b>{MODE_MULT.study}×</b> XP per minute</td></tr>
-            <tr><td>🎮 Gaming & 🛋️ chill</td><td><b>1×</b> XP per minute</td></tr>
-            <tr><td>👯 With friends in the room</td><td><b>+25%</b></td></tr>
-            <tr><td>🔥 Streak</td><td>up to <b>2×</b> on everything above</td></tr>
-            <tr><td>💬 Chatting</td><td>1 XP per message (30 a day)</td></tr>
-            <tr><td>🎯 Quests & 👋 check-ins</td><td>bonus XP + points</td></tr>
+            <tr><td><Ico e="💪" /> Workout rooms</td><td><b>{MODE_MULT.workout}×</b> XP per minute</td></tr>
+            <tr><td><Ico e="📚" /> Study rooms</td><td><b>{MODE_MULT.study}×</b> XP per minute</td></tr>
+            <tr><td><Ico e="🎮" /> Gaming & <Ico e="🛋" /> chill</td><td><b>1×</b> XP per minute</td></tr>
+            <tr><td><Ico e="👯" /> With the gang in the room</td><td><b>+25%</b></td></tr>
+            <tr><td><Ico e="🔥" /> Streak</td><td>up to <b>2×</b> on everything above</td></tr>
+            <tr><td><Ico e="💬" /> Chatting</td><td>1 XP per message (30 a day)</td></tr>
+            <tr><td><Ico e="🎯" /> Side quests & <Ico e="👋" /> check-ins</td><td>bonus XP + aura</td></tr>
           </tbody>
         </table>
-        <div className="tiny sub">Points match the XP you earn. Spend them on gifts — XP never goes down.</div>
+        <div className="tiny sub">Aura matches the XP you earn. Spend it on gifts and drip. XP never goes down.</div>
       </div>
 
       <div className="card">
         <div className="row between">
-          <h3 style={{ margin: 0 }}>🏆 Leaderboard</h3>
+          <h3 style={{ margin: 0 }}><Ico e="🏆" /> GOATs</h3>
           <div className="seg">
-            <button className={scope === 'friends' ? 'on' : ''} onClick={() => setScope('friends')}>Friends</button>
+            <button className={scope === 'friends' ? 'on' : ''} onClick={() => setScope('friends')}>Gang</button>
             <button className={scope === 'everyone' ? 'on' : ''} onClick={() => setScope('everyone')}>Everyone</button>
           </div>
         </div>
@@ -172,7 +173,7 @@ export default function Progress() {
           <div className="seg">
             {(['xp', 'streak', 'workout', 'study', 'flex'] as const).map((b) => (
               <button key={b} className={board === b ? 'on' : ''} onClick={() => setBoard(b)}>
-                {b === 'xp' ? 'XP' : b === 'streak' ? '🔥' : b === 'workout' ? '💪' : b === 'study' ? '📚' : '💎'}
+                {b === 'xp' ? 'XP' : <Ico e={b === 'streak' ? '🔥' : b === 'workout' ? '💪' : b === 'study' ? '📚' : '💎'} />}
               </button>
             ))}
           </div>
@@ -180,26 +181,26 @@ export default function Progress() {
         <div className="col" style={{ gap: 6, marginTop: 10 }}>
           {ranked.map((p, i) => (
             <motion.div key={p.id} layout className={'lbrow' + (p.id === me.id ? ' me' : '')}>
-              <span className="rank">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</span>
+              <span className="rank">{i < 3 ? <Ico e={['🥇', '🥈', '🥉'][i]} /> : i + 1}</span>
               <Avatar emoji={p.avatar} color={p.color} size={32} url={p.avatar_url} flair={p.flair} uid={p.id} />
               <span className="grow ellipsis"><Name p={p} /> <span className="tiny sub">L{levelFor(p.xp)}</span></span>
-              <b>{board === 'xp' ? p.xp.toLocaleString() : board === 'streak' ? p.active_streak + 'd' : board === 'flex' ? '🪙 ' + (p.flair_value || 0).toLocaleString() : Math.round(key(p) / 6) / 10 + 'h'}</b>
+              <b>{board === 'xp' ? p.xp.toLocaleString() : board === 'streak' ? p.active_streak + 'd' : board === 'flex' ? <><Ico e="🪙" /> {(p.flair_value || 0).toLocaleString()}</> : Math.round(key(p) / 6) / 10 + 'h'}</b>
               {p.id !== me.id && (
                 <button className="iconbtn sm" aria-label={'Gift ' + p.display_name} onClick={() => setGiftTo(p)}>
-                  🎁
+                  <Ico e="🎁" />
                 </button>
               )}
             </motion.div>
           ))}
-          {scope === 'friends' && ranked.length === 1 && <div className="small sub">Add friends to compete!</div>}
-          {scope === 'everyone' && !ranked.some((p) => p.id === me.id) && <div className="tiny sub">You're not in the top 50 yet. Keep going!</div>}
+          {scope === 'friends' && ranked.length === 1 && <div className="small sub">Add some gang to compete, no cap.</div>}
+          {scope === 'everyone' && !ranked.some((p) => p.id === me.id) && <div className="tiny sub">You're not in the top 50 yet. Keep grinding!</div>}
         </div>
       </div>
 
       <div className="card invite-card">
-        <h3 style={{ marginTop: 0 }}>💌 Invite friends, earn points</h3>
+        <h3 style={{ marginTop: 0 }}><Ico e="💌" /> Pull up with the gang, earn aura</h3>
         <p className="small sub" style={{ marginTop: 0 }}>
-          Share your link. New people who join with it get <b>250 points</b>. You get <b>1,000 points</b> once they've earned 1,000 points of their own, so it only counts for real friends.
+          Share your link. New people who join with it get <b>250 aura</b>. You get <b>1,000 aura</b> once they've earned 1,000 aura of their own, so it only counts for real friends.
         </p>
         <div className="row">
           <input className="in grow" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
@@ -225,7 +226,7 @@ export default function Progress() {
               <div key={i.id} className="row small" style={{ gap: 8 }}>
                 <Avatar emoji={i.avatar} color={i.color} size={26} />
                 <span className="grow">{i.display_name}</span>
-                <span>{i.paid ? '✅ +1,000' : '⏳'}</span>
+                <span>{i.paid ? <><Ico e="✅" /> +1,000</> : <Ico e="⏳" />}</span>
               </div>
             ))}
           </div>
@@ -233,14 +234,14 @@ export default function Progress() {
       </div>
 
       <div className="card">
-        <h3>🏅 Badges</h3>
+        <h3><Ico e="🏅" /> Badges</h3>
         <div className="pc-badgegrid">
           {BADGES.map((b) => {
             const has = b.has(me)
             const pr = b.progress?.(me)
             return (
               <div key={b.id} className={'pc-bcell' + (has ? ' has' : '')} style={has ? { borderColor: TIER_COLOR[b.tier] } : undefined}>
-                <div className="pc-bicon">{has ? b.icon : '🔒'}</div>
+                <div className="pc-bicon"><Ico e={has ? b.icon : "🔒"} /></div>
                 <b className="tiny">{b.name}</b>
                 <div className="tiny sub">{b.desc}</div>
                 {!has && pr && (

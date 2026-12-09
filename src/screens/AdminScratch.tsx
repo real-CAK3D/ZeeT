@@ -1,9 +1,10 @@
-// Admin → 🎟️ Scratch & Lotto: prices, payouts and chances for each card, plus the lotto settings.
+// Admin → Scratch & Lotto: prices, payouts and chances for each card, plus the lotto settings.
 import { useEffect, useState } from 'react'
 import { sb } from '../lib/supabase'
 import { toast } from '../lib/app'
 import { fmtPts } from '../lib/shop'
 import { Toggle } from '../ui/kit'
+import { Ico } from '../ui/icons'
 
 type Prize = { amount: number; chance: number }
 type Card = { id: string; name: string; price: number; lotto_share: number; prizes: Prize[]; active: boolean; sort: number }
@@ -51,14 +52,14 @@ export function ScratchAdmin() {
       {sold && (
         <div className="card row wrap tiny">
           <span className="chip">Last 7 days: {sold.n} tickets</span>
-          <span className="chip">Spent 🪙 {fmtPts(sold.in)}</span>
-          <span className="chip">Won 🪙 {fmtPts(sold.out)}</span>
+          <span className="chip">Spent <Ico e="🪙" /> {fmtPts(sold.in)}</span>
+          <span className="chip">Won <Ico e="🪙" /> {fmtPts(sold.out)}</span>
           <span className="chip">{sold.in ? Math.round((100 * sold.out) / sold.in) : 0}% paid back</span>
         </div>
       )}
       {lotto && (
         <div className="card col">
-          <h3 style={{ margin: 0 }}>🎰 ZeeT Lotto</h3>
+          <h3 style={{ margin: 0 }}><Ico e="🎰" /> ZeeT Lotto</h3>
           <div className="tiny sub">Players see the jackpot and their card's share, never the odds.</div>
           {([
             ['jackpot', 'Jackpot right now'],
@@ -85,11 +86,11 @@ export function ScratchAdmin() {
               <Toggle on={c.active} onChange={(v) => setCard(i, { active: v })} />
             </div>
             <div className="row wrap tiny">
-              <span className={'chip' + (s.payback > 100 ? ' on' : '')}>Pays back {s.payback.toFixed(0)}% on average{s.payback > 100 ? ' ⚠️ gives away points' : ''}</span>
+              <span className={'chip' + (s.payback > 100 ? ' on' : '')}>Pays back {s.payback.toFixed(0)}% on average{s.payback > 100 && <> <Ico e="⚠" /> gives away aura</>}</span>
               <span className="chip">Wins {s.win.toFixed(1)}% of tickets</span>
             </div>
             <label className="setrow">
-              <span className="grow">Price (points)</span>
+              <span className="grow">Price (aura)</span>
               <input className="in" type="number" min={1} style={{ width: 130 }} value={c.price} onChange={(e) => setCard(i, { price: num(e.target.value) })} />
             </label>
             <label className="setrow">

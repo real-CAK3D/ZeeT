@@ -49,7 +49,7 @@ export async function checkForUpdate(manual = false) {
     if (!reg) updates.set({ ready: true })
   }
   updates.set({ checking: false, lastCheck: Date.now() })
-  if (manual) toast(newer ? `Update found: v${latest!.version}` : `You're on the newest version (${versionLabel()})`, newer ? '✨' : '✅')
+  if (manual) toast(newer ? `Update found: v${latest!.version}` : `You're on the newest version (${versionLabel()}), no cap`, newer ? '✨' : '✅')
   return newer
 }
 
@@ -116,7 +116,7 @@ function maybeAutoApply() {
 export function startUpdates() {
   // "What's new" after an update landed
   const last = localStorage.getItem('zeet:lastBuild')
-  if (last && last !== BUILD) setTimeout(() => toast(`ZeeT updated to ${versionLabel()}`, '🎉'), 1500)
+  if (last && last !== BUILD) setTimeout(() => toast(`ZeeT updated to ${versionLabel()}, glow up`, '🎉'), 1500)
   localStorage.setItem('zeet:lastBuild', BUILD)
   localStorage.removeItem('zeet:updating')
 

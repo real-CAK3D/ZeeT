@@ -6,6 +6,7 @@ import { alerts, toggleAlert } from '../lib/alerts'
 import { levelFor } from '../lib/theme'
 import { Avatar, QR, Scanner, Sheet, Name, TitleTag } from '../ui/kit'
 import { NowPlayingLine } from '../ui/NowPlaying'
+import { Ico } from '../ui/icons'
 import { handleScan } from './Rooms'
 
 export default function Friends() {
@@ -24,24 +25,24 @@ export default function Friends() {
 
   return (
     <div className="col" style={{ gap: 14 }}>
-      <h1>Friends</h1>
+      <h1>Gang</h1>
       <div className="card row wrap">
         <div className="grow">
-          <div className="small sub">Your friend code</div>
+          <div className="small sub">Your gang code</div>
           <div className="code" style={{ fontSize: 26 }}>
             {me.friend_code}
           </div>
           <div className="tiny sub">or @{me.handle}</div>
         </div>
         <button className="btn" onClick={() => setShowQR(true)}>
-          🔳 My QR
+          <Ico e="🔳" /> My QR
         </button>
         <button className="btn" onClick={() => setScan(true)}>
-          📷 Scan
+          <Ico e="📷" /> Scan
         </button>
       </div>
       <div className="row">
-        <input className="in grow" placeholder="Friend code or @username" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && code.trim() && addFriend(code.replace('@', '')).then(() => setCode(''))} />
+        <input className="in grow" placeholder="Gang code or @username" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && code.trim() && addFriend(code.replace('@', '')).then(() => setCode(''))} />
         <button className="btn primary" disabled={!code.trim()} onClick={() => addFriend(code.replace('@', '')).then(() => setCode(''))}>
           Add
         </button>
@@ -49,7 +50,7 @@ export default function Friends() {
 
       {incoming.length > 0 && (
         <section>
-          <h2>📬 Requests</h2>
+          <h2><Ico e="📬" /> Gang requests</h2>
           {incoming.map((f) => (
             <motion.div key={f.profile.id} className="card row" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} style={{ marginBottom: 8 }}>
               <Avatar emoji={f.profile.avatar} color={f.profile.color} size={40} url={f.profile.avatar_url} flair={f.profile.flair} uid={f.profile.id} />
@@ -69,8 +70,8 @@ export default function Friends() {
       )}
 
       <section>
-        <h2>👯 Your people ({friends.length})</h2>
-        {friends.length === 0 && <div className="card empty">Share your code or QR so friends can add you.</div>}
+        <h2><Ico e="👯" /> Your gang ({friends.length})</h2>
+        {friends.length === 0 && <div className="card empty">No gang yet. Touch grass and add some. Share your code or QR so they can add you.</div>}
         <div className="col" style={{ gap: 8 }}>
           {friends.map((f, i) => {
             const o = s.online[f.profile.id]
@@ -82,7 +83,7 @@ export default function Friends() {
                     <b><Name p={f.profile} /></b> <TitleTag flair={f.profile.flair} />
                     <span className="lvl">{levelFor(f.profile.xp)}</span>
                   </div>
-                  <div className="tiny sub">{o?.room ? `🔴 In ${o.roomName}` : o ? '🟢 Online' : `Seen ${new Date(f.profile.last_seen).toLocaleDateString()}`}</div>
+                  <div className="tiny sub">{o?.room ? <><Ico e="🔴" /> In {o.roomName}</> : o ? <><Ico e="🟢" /> Online</> :`Seen ${new Date(f.profile.last_seen).toLocaleDateString()}`}</div>
                   <NowPlayingLine p={f.profile} />
                 </div>
                 <button
@@ -90,13 +91,13 @@ export default function Friends() {
                   title="Alert me when they come online"
                   onClick={() => {
                     toggleAlert('people', f.profile.id)
-                    toast(watched.includes(f.profile.id) ? 'Alerts off' : `You'll get an alert when ${f.profile.display_name} is on`, '🔔')
+                    toast(watched.includes(f.profile.id) ? 'Alerts off' : `Bet. You'll get an alert when ${f.profile.display_name} is on`, '🔔')
                   }}
                 >
-                  {watched.includes(f.profile.id) ? '🔔' : '🔕'}
+                  <Ico e={watched.includes(f.profile.id) ? '🔔' : '🔕'} />
                 </button>
                 <button className="iconbtn" onClick={() => app.set({ tab: 'chats', openDM: f.profile.id })} aria-label="Message">
-                  💬
+                  <Ico e="💬" />
                 </button>
                 <button className="iconbtn" onClick={() => setMenu(f.profile.id)} aria-label="More">
                   ⋯
@@ -109,7 +110,7 @@ export default function Friends() {
 
       {outgoing.length > 0 && (
         <section>
-          <h2>⏳ Sent</h2>
+          <h2><Ico e="⏳" /> Sent</h2>
           {outgoing.map((f) => (
             <div key={f.profile.id} className="row small" style={{ marginBottom: 6 }}>
               <Avatar emoji={f.profile.avatar} color={f.profile.color} size={28} url={f.profile.avatar_url} flair={f.profile.flair} />
@@ -125,20 +126,20 @@ export default function Friends() {
       <Sheet open={showQR} onClose={() => setShowQR(false)} title="Add me on ZeeT">
         <div className="col center" style={{ alignItems: 'center' }}>
           <QR text={link} />
-          <p className="small sub">Friends scan this with their phone camera. If they don't have ZeeT, it opens the app so they can join, then adds you.</p>
+          <p className="small sub">Your gang scans this with their phone camera. If they don't have ZeeT, it opens the app so they can join, then adds you.</p>
           <div className="row">
             <button className="btn" onClick={() => { navigator.clipboard.writeText(link); toast('Link copied', '📋') }}>
-              📋 Copy link
+              <Ico e="📋" /> Copy link
             </button>
             {'share' in navigator && (
               <button className="btn primary" onClick={() => navigator.share({ title: 'Add me on ZeeT', url: link }).catch(() => {})}>
-                📤 Share
+                <Ico e="📤" /> Share
               </button>
             )}
           </div>
         </div>
       </Sheet>
-      <Sheet open={scan} onClose={() => setScan(false)} title="Scan a friend's QR">
+      <Sheet open={scan} onClose={() => setScan(false)} title="Scan a gang member's QR">
         {scan && (
           <Scanner
             onResult={(t) => {
@@ -152,16 +153,16 @@ export default function Friends() {
         {sel && (
           <div className="col">
             <button className="btn" onClick={() => sendToUserLive(sel.id, 'nudge', {}).then(() => { toast('Nudged!', '👉'); setMenu(null) })}>
-              👉 Nudge
+              <Ico e="👉" /> Nudge
             </button>
             <button className="btn" onClick={async () => { await removeFriend(sel.id); setMenu(null) }}>
-              💔 Remove friend
+              <Ico e="💔" /> Remove from gang
             </button>
             <button className="btn" onClick={async () => { const r = prompt('What happened?'); if (r) await report(sel.id, r); setMenu(null) }}>
-              🛡️ Report
+              <Ico e="🛡️" /> Report
             </button>
             <button className="btn danger" onClick={async () => { if (confirm(`Block ${sel.display_name}? They won't be able to message or add you.`)) { await blockUser(sel.id); setMenu(null) } }}>
-              🚫 Block
+              <Ico e="🚫" /> Block
             </button>
           </div>
         )}

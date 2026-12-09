@@ -3,6 +3,7 @@ import { signOutDevice } from '../lib/push'
 import { sb, type Profile } from '../lib/supabase'
 import { app, toast } from '../lib/app'
 import { useNow, timeAgo } from './kit'
+import { Ico } from './icons'
 
 export type Restriction = 'ban' | 'timeout' | 'mute' | null
 type ModFields = Pick<Profile, 'banned_at' | 'timeout_until' | 'muted_until'>
@@ -28,7 +29,7 @@ function useMyReason() {
 function Appeal() {
   const [text, setText] = useState('')
   const [sent, setSent] = useState(false)
-  if (sent) return <div className="small sub">✅ Appeal sent. Staff will reply in Support.</div>
+  if (sent) return <div className="small sub"><Ico e="✅" /> Appeal sent. Staff will reply in Support.</div>
   return (
     <div className="col" style={{ gap: 6 }}>
       <textarea className="in" rows={3} placeholder="Think this was a mistake? Tell the staff why." value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} />
@@ -53,14 +54,14 @@ export function BannedScreen() {
   return (
     <div className="center" style={{ minHeight: '100dvh', padding: 20, display: 'grid', placeItems: 'center' }}>
       <div className="card col" style={{ maxWidth: 420, gap: 12, textAlign: 'left' }}>
-        <div style={{ fontSize: 48, textAlign: 'center' }}>⛔</div>
+        <div style={{ fontSize: 48, textAlign: 'center' }}><Ico e="⛔" /></div>
         <h2 style={{ margin: 0, textAlign: 'center' }}>Your account is banned</h2>
         {r?.reason && (
           <div className="small">
             <b>Reason:</b> {r.reason}
           </div>
         )}
-        <div className="small sub">You can't use ZeeT while banned. Your friends, rooms and messages are kept in case the ban is lifted.</div>
+        <div className="small sub">You can't use ZeeT while banned. Your gang, rooms and messages are kept in case the ban is lifted.</div>
         <Appeal />
         <button className="btn ghost" onClick={() => signOutDevice().then(() => location.reload())}>
           Sign out
@@ -80,10 +81,10 @@ export function RestrictionBanner({ me }: { me: ModFields }) {
   return (
     <div className="card restrict-banner" data-restriction={r}>
       <div className="row">
-        <span style={{ fontSize: 22 }}>{r === 'timeout' ? '⏳' : '🔇'}</span>
+        <span style={{ fontSize: 22 }}>{r === 'timeout' ? <Ico e="⏳" /> : <Ico e="🔇" />}</span>
         <div className="grow small">
           <b>{r === 'timeout' ? "You're in a timeout" : "You're muted"}</b> until {until(end)}.{' '}
-          {r === 'timeout' ? "You can't send messages, post, join rooms, add friends or send gifts." : "You can't send messages or post, but you can still hang out."}
+          {r === 'timeout' ? "You can't send messages, post, join rooms, add to your gang or send gifts." : "You can't send messages or post, but you can still hang out."}
         </div>
         <button className="btn sm ghost" onClick={() => setOpen(!open)}>
           {open ? 'Close' : 'Appeal'}
@@ -125,7 +126,7 @@ export function ModPanel({ p, onDone }: { p: Profile; onDone?: () => void }) {
       <div className="small">
         Now:{' '}
         <b>
-          {r === 'ban' ? '⛔ Banned' : r === 'timeout' ? `⏳ Timeout until ${until(p.timeout_until)}` : r === 'mute' ? `🔇 Muted until ${until(p.muted_until)}` : '✅ No restrictions'}
+          {r === 'ban' ? <><Ico e="⛔" /> Banned</> : r === 'timeout' ? <><Ico e="⏳" /> Timeout until {until(p.timeout_until)}</> : r === 'mute' ? <><Ico e="🔇" /> Muted until {until(p.muted_until)}</> : <><Ico e="✅" /> No restrictions</>}
         </b>
         {cur && r && (
           <span className="sub">
@@ -144,13 +145,13 @@ export function ModPanel({ p, onDone }: { p: Profile; onDone?: () => void }) {
       </div>
       <div className="row wrap" style={{ gap: 6 }}>
         <button className="btn sm" disabled={busy} onClick={() => act('mute')}>
-          🔇 Mute
+          <Ico e="🔇" /> Mute
         </button>
         <button className="btn sm" disabled={busy} onClick={() => act('timeout')}>
-          ⏳ Timeout
+          <Ico e="⏳" /> Timeout
         </button>
         <button className="btn sm danger" disabled={busy} onClick={() => act('ban')}>
-          ⛔ Ban
+          <Ico e="⛔" /> Ban
         </button>
       </div>
       {r && (

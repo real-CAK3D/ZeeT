@@ -39,7 +39,7 @@ async function onboard(page, name) {
   await page.getByPlaceholder('Your name').fill(name)
   await page.locator('input.in').nth(1).fill('t_' + name.toLowerCase().replace(/\W/g, '') + Math.floor(Math.random() * 1e5))
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Start hanging out' }).click()
+  await page.getByRole('button', { name: 'Pull up', exact: true }).click()
   await page.getByText("Who's around").waitFor({ timeout: 15000 })
   return page.evaluate(() => JSON.parse(localStorage.getItem('zeet-auth')).user.id)
 }
@@ -104,21 +104,21 @@ try {
   // stats + export + push setting (A, desktop)
   await A.goto(BASE)
   await A.getByText("Who's around").waitFor({ timeout: 15000 })
-  await A.locator('.side').getByRole('button', { name: /Progress/ }).click()
-  await A.locator('.seg').getByRole('button', { name: '📈 My stats' }).click()
+  await A.locator('.side').getByRole('button', { name: /Grind/ }).click()
+  await A.locator('.seg').getByRole('button', { name: 'My stats' }).click()
   ok('stats page charts', await vis(A.locator('.stats svg.chart.heat')) && (await A.locator('.stat-tile').count()) >= 6)
   await A.waitForTimeout(1200)
   await A.screenshot({ path: `${OUT}/C-4-stats.png`, fullPage: true })
-  await A.locator('.seg').getByRole('button', { name: '🏆 Progress' }).click()
+  await A.locator('.seg').getByRole('button', { name: 'Grind' }).click()
   await A.getByRole('button', { name: 'Everyone' }).click()
   ok('global leaderboard', await vis(A.locator('.lbrow').first(), 8000))
-  ok('invite card', await vis(A.getByText(/Invite friends, earn points/)))
+  ok('invite card', await vis(A.getByText(/Pull up with the gang, earn aura/)))
   await A.locator('.side').getByRole('button', { name: /Settings/ }).click()
   const dl = A.waitForEvent('download', { timeout: 20000 }).catch(() => null)
   const exportBtn = A.getByRole('button', { name: /Download my data/ })
   if (!(await vis(exportBtn, 3000))) {
     // the button lives in the Account section
-    await A.getByRole('button', { name: '👤 Account' }).click()
+    await A.getByRole('button', { name: 'Account' }).click()
   }
   await exportBtn.first().click()
   const file = await dl

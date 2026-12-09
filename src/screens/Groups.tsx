@@ -4,6 +4,7 @@ import { app, toast, loadGroups, loadRooms, joinGroup, sendToUserLive } from '..
 import { sb, APP_URL, type Group, type Profile, type Room } from '../lib/supabase'
 import { MODE_THEMES } from '../lib/theme'
 import { Avatar, QR, Sheet, Toggle, confetti, Name, TitleTag, busyClick } from '../ui/kit'
+import { Ico, iconize } from '../ui/icons'
 
 const GROUP_EMOJIS = ['👥', '🏫', '🏋️', '🎮', '🎓', '🏀', '⚽', '🎸', '🧪', '🍕', '🌙', '🔥', '👑', '🐺', '🦄', '💜']
 
@@ -20,13 +21,13 @@ export function GroupsList({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="row">
-        <button className="btn primary grow" onClick={() => setCreate(true)}>✨ New group</button>
-        <button className="btn grow" onClick={() => setJoin(true)}>🔢 Join with code</button>
+        <button className="btn primary grow" onClick={() => setCreate(true)}><Ico e="✨" /> New group</button>
+        <button className="btn grow" onClick={() => setJoin(true)}><Ico e="🔢" /> Join with code</button>
       </div>
       {groups.length === 0 && (
         <div className="card empty">
-          <div className="big">👥</div>
-          Groups hold your crew and their rooms. Admins choose which rooms each member can get into.
+          <div className="big"><Ico e="👥" size={40} /></div>
+          No groups yet, no cap. Groups hold your gang and their rooms. Admins choose which rooms each member can get into.
         </div>
       )}
       {groups.map((g, i) => {
@@ -38,8 +39,8 @@ export function GroupsList({ onOpen }: { onOpen: (id: string) => void }) {
             <div className="grow">
               <b>{g.name}</b>
               <div className="small sub">
-                {g.role === 'owner' ? '👑 Owner' : g.role === 'admin' ? '⭐ Admin' : 'Member'} · {gRooms.length} room{gRooms.length === 1 ? '' : 's'} for you
-                {g.locked && ' · 🔒'}
+                {g.role === 'owner' ? <><Ico e="👑" /> Owner</> : g.role === 'admin' ? <><Ico e="⭐" /> Admin</> : 'Member'} · {gRooms.length} room{gRooms.length === 1 ? '' : 's'} for you
+                {g.locked && <> · <Ico e="🔒" /></>}
               </div>
             </div>
             {live > 0 && <span className="chip"><i className="dot live" style={{ display: 'inline-block', marginRight: 6 }} />{live}</span>}
@@ -185,7 +186,7 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
       <div className="tabs" style={{ marginBottom: 14 }}>
         {tabs.map(([id, l]) => (
           <button key={id} className={'chip' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>
-            {l}
+            {iconize(l)}
           </button>
         ))}
       </div>
@@ -205,13 +206,13 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
                     <div className="grow" style={{ minWidth: 0 }}>
                       <b>{p && <Name p={p} />}</b> <span className="tiny sub">@{p?.handle}</span>
                       <div className="tiny sub">
-                        {m.role === 'owner' ? '👑 Owner' : m.role === 'admin' ? '⭐ Admin' : 'Member'}
+                        {m.role === 'owner' ? <><Ico e="👑" /> Owner</> : m.role === 'admin' ? <><Ico e="⭐" /> Admin</> : 'Member'}
                         {m.banned ? ' · banned' : ` · ${has.size}/${gRooms.length} rooms`}
                       </div>
                     </div>
                     {canEdit && !m.banned && gRooms.length > 0 && (
                       <button className="btn sm" onClick={() => setEditing(editing === m.user_id ? null : m.user_id)}>
-                        🚪 Rooms
+                        <Ico e="🚪" /> Rooms
                       </button>
                     )}
                     {admin && m.user_id !== s.userId && me > rank(m.role) && (
@@ -232,7 +233,7 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
                         const locked = r.owner_id === m.user_id
                         return (
                           <label key={r.id} className="setrow" style={{ padding: '6px 0' }}>
-                            <span className="grow">{r.emoji} {r.name} <span className="tiny sub">{MODE_THEMES[r.mode].icon}</span></span>
+                            <span className="grow">{r.emoji} {r.name} <span className="tiny sub">{iconize(MODE_THEMES[r.mode].icon)}</span></span>
                             <Toggle
                               on={on}
                               onChange={(v) => {
@@ -257,7 +258,7 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
             })}
           {admin && nonMembers.length > 0 && (
             <div className="card">
-              <b>Add friends to {g.name}</b>
+              <b>Pull up with the gang: add them to {g.name}</b>
               <div className="col" style={{ gap: 6, marginTop: 8 }}>
                 {nonMembers.map((f) => (
                   <div key={f.profile.id} className="row">
@@ -273,7 +274,7 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
                         load()
                       }}
                     >
-                      ➕ Add
+                      <Ico e="➕" /> Add
                     </button>
                   </div>
                 ))}
@@ -307,17 +308,17 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
                 <div className="grow">
                   <b>{r.name}</b>
                   <div className="tiny sub">
-                    {MODE_THEMES[r.mode].icon} {MODE_THEMES[r.mode].label} · {Object.values(access).filter((x) => x.has(r.id)).length} members
-                    {r.group_default && ' · ⭐ default'}
+                    {iconize(MODE_THEMES[r.mode].icon)} {MODE_THEMES[r.mode].label} · {Object.values(access).filter((x) => x.has(r.id)).length} members
+                    {r.group_default && <> · <Ico e="⭐" /> default</>}
                   </div>
                 </div>
                 {admin && mine && rank(mine.role) >= 3 && (
                   <>
                     <button className={'chip' + (r.group_default ? ' on' : '')} title="New members get this room automatically" onClick={() => updateRoom(r.id, { group_default: !r.group_default })}>
-                      ⭐ Default
+                      <Ico e="⭐" /> Default
                     </button>
                     <button className="iconbtn sm" title="Detach from group" onClick={() => confirm(`Detach ${r.name} from ${g.name}? Members keep access until removed.`) && updateRoom(r.id, { group_id: null, group_default: false })}>
-                      ✂️
+                      <Ico e="✂️" />
                     </button>
                   </>
                 )}
@@ -353,10 +354,10 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
             <>
               <QR text={link} />
               <div className="code" style={{ fontSize: 28 }}>{g.code}</div>
-              <div className="small sub center">Anyone with this code joins {g.name} and gets its ⭐ default rooms.{g.locked && ' (Locked: code joining is off.)'}</div>
+              <div className="small sub center">Anyone with this code joins {g.name} and gets its <Ico e="⭐" /> default rooms.{g.locked && ' (Locked: code joining is off.)'}</div>
               <div className="row wrap" style={{ justifyContent: 'center' }}>
-                <button className="btn" onClick={() => { navigator.clipboard.writeText(link); toast('Link copied', '📋') }}>📋 Copy link</button>
-                {'share' in navigator && <button className="btn" onClick={() => navigator.share({ title: 'Join my ZeeT group', text: `Join ${g.name} on ZeeT`, url: link }).catch(() => {})}>📤 Share</button>}
+                <button className="btn" onClick={() => { navigator.clipboard.writeText(link); toast('Link copied', '📋') }}><Ico e="📋" /> Copy link</button>
+                {'share' in navigator && <button className="btn" onClick={() => navigator.share({ title: 'Join my ZeeT group', text: `Join ${g.name} on ZeeT`, url: link }).catch(() => {})}><Ico e="📤" /> Share</button>}
               </div>
             </>
           )}
@@ -391,8 +392,8 @@ function GroupSettings({ g, onDeleted }: { g: Group; onDeleted: () => void }) {
       </div>
       <div className="setrow">
         <div className="grow">
-          <b>🔒 Invite-only</b>
-          <div className="tiny sub">Turn off joining by code. Admins can still add friends directly.</div>
+          <b><Ico e="🔒" /> Invite-only</b>
+          <div className="tiny sub">Turn off joining by code. Admins can still add gang members directly.</div>
         </div>
         <Toggle on={g.locked} onChange={(v) => up({ locked: v })} />
       </div>

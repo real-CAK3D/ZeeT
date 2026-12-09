@@ -6,12 +6,12 @@ export const HELP: Record<string, HelpEntry> = {
   // navigation
   'nav-home': { title: 'Home', text: 'Your starting place: your level and streak, who is online, live rooms and what is coming up.' },
   'nav-rooms': { title: 'Rooms', text: 'Your hangout rooms and groups. A room is a place to video or voice chat. Make one for studying, working out, gaming or chilling.' },
-  'nav-chats': { title: 'Chats', text: 'Private messages with your friends. Messages are saved on your device.' },
+  'nav-chats': { title: 'Chats', text: 'Private messages with your gang. Messages are saved on your device.' },
   'nav-board': { title: 'Board', text: 'A shared wall for posts, polls and plans that everyone in your groups can see.' },
-  'nav-friends': { title: 'Friends', text: 'Add friends with their code or QR, see requests, and share your own code.' },
-  'nav-progress': { title: 'Progress & quests', text: 'Your level, badges, streak and the quests that earn you XP and points.' },
-  'nav-shop': { title: 'Flair shop', text: 'Spend points on name colours, avatar frames, effects and titles so your profile stands out. The Badge market is in here too.' },
-  'shop-mode': { title: 'Flair or badges', text: 'Switch between the flair shop and the badge market, where limited numbered badges are bought and sold for points.' },
+  'nav-friends': { title: 'Gang', text: 'Add friends to your gang with their code or QR, see gang requests, and share your own code.' },
+  'nav-progress': { title: 'Grind & side quests', text: 'Your level, badges, streak and the side quests that earn you XP and aura. Glow up here.' },
+  'nav-shop': { title: 'Swag shop', text: 'Spend aura on name colours, avatar frames, effects and titles so your drip stands out. The Drip market is in here too.' },
+  'shop-mode': { title: 'Drip or the market', text: 'Switch between the swag shop and the drip market, where limited numbered badges are bought and sold for aura.' },
   'vote-badges': { title: 'Vote badges', text: 'Vote a fun badge (Goated, Certified Yapper…) onto this person. When enough people vote for the same one, they get it.' },
   report: { title: 'Report', text: 'Tell the ZeeT staff about harassment, racism, threats or anything else against the rules. They never see who reported them. Follow it in Settings → Support.' },
   'flip-card': { title: 'Flip the card', text: 'Turns the profile card over. The back has their stats, gamertags, socials, badges and gifts.' },
@@ -19,13 +19,13 @@ export const HELP: Record<string, HelpEntry> = {
   'nav-settings': { title: 'Settings', text: 'Your profile, account and password, look and feel, camera and mic, alerts and privacy.' },
 
   // home
-  hero: { title: 'Your card', text: 'Your level, daily streak and points. Hang out in rooms to earn XP. Workouts earn 2× and studying 1.5×. Come back every day to keep your streak 🔥.' },
-  np: { title: 'Now playing', text: 'Show friends what game you are playing or what music you are listening to. You can link Spotify, Steam or Discord so it updates by itself.' },
-  'new-room': { title: 'New room', text: 'Make a new hangout room. Pick a mode (study, workout, gaming or chill), then share the code or QR with friends.' },
+  hero: { title: 'Your card', text: 'Your level, daily streak and aura. Hang out in rooms to earn XP. Workouts earn 2× and studying 1.5×. Come back every day to stay locked in 🔥.' },
+  np: { title: 'Now playing', text: 'Show your gang what game you are playing or what music you are listening to. You can link Spotify, Steam or Discord so it updates by itself.' },
+  'new-room': { title: 'New room', text: 'Make a new hangout room. Pick a mode (study, workout, gaming or chill), then pull up with the gang by sharing the code or QR.' },
   'join-code': { title: 'Join with a code', text: 'Type the 6-letter room code a friend gave you to jump into their room.' },
-  'scan-qr': { title: 'Scan a QR', text: 'Point your camera at a ZeeT QR code to join a room, add a friend or join a group.' },
-  'add-friend': { title: 'Add a friend', text: 'Opens the Friends page where you can type a friend code or show your own.' },
-  around: { title: "Who's around", text: 'Friends who are online right now, and which room they are in. Tap 👉 to nudge someone, or Join to drop into their room.' },
+  'scan-qr': { title: 'Scan a QR', text: 'Point your camera at a ZeeT QR code to join a room, add someone to your gang or join a group.' },
+  'add-friend': { title: 'Add to gang', text: 'Opens the Gang page where you can type a friend code or show your own.' },
+  around: { title: "Who's around", text: 'Your gang members who are online right now, and which room they are in. Tap 👉 to nudge someone, or Join to drop into their room.' },
 
   // help itself
   help: { title: 'Help mode', text: 'Turn this on and tap anything to learn what it does. Tap ❓ again (or press Esc) to go back to normal.' },
@@ -46,7 +46,7 @@ export const HELP: Record<string, HelpEntry> = {
   'Panic: hide everything (Esc Esc)': { title: 'Panic button', text: 'Instantly hides your camera, mutes you and covers the screen. Press Esc twice to do it fast.' },
   'Full screen': { title: 'Full screen', text: 'Make this video fill your screen.' },
   'Mute them': { title: 'Mute them', text: 'Room mods can mute someone who is being too loud.' },
-  Nudge: { title: 'Nudge', text: 'Send a friend a little buzz to get their attention.' },
+  Nudge: { title: 'Nudge', text: 'Send someone in your gang a little buzz to get their attention.' },
   Settings: { title: 'Settings', text: 'Your profile, account and password, look and feel, camera and mic, alerts and privacy.' },
   Back: { title: 'Back', text: 'Go back to the previous screen.' },
   'View profile': { title: 'Profile', text: 'Tap a picture to see that person’s profile card: their badges, level, now playing and more.' }

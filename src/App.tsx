@@ -33,13 +33,14 @@ import Settings from './screens/Settings'
 import LockScreen from './screens/LockScreen'
 import Call from './call/Call'
 import PreJoin from './call/PreJoin'
+import { Ico } from './ui/icons'
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'home', icon: '🏠', label: 'Home' },
   { id: 'rooms', icon: '🚪', label: 'Rooms' },
   { id: 'chats', icon: '💬', label: 'Chats' },
   { id: 'board', icon: '📌', label: 'Board' },
-  { id: 'friends', icon: '👯', label: 'Friends' }
+  { id: 'friends', icon: '👯', label: 'Gang' }
 ]
 
 /** links from push notifications: /?dm=<friend id> or /?join=<room code> */
@@ -139,7 +140,7 @@ export default function App() {
       // new accounts: count who invited them (welcome bonus); quietly ignored otherwise
       sb.rpc('zt_claim_invite', { p_code: code }).then(({ data }) => {
         if (data?.ok) {
-          toast(`Welcome bonus: +${data.bonus} points for joining with a friend's link`, '🎉')
+          toast(`Welcome bonus: +${data.bonus} aura for pulling up with a gang link`, '🎉')
           refreshMe()
         }
       })
@@ -158,14 +159,14 @@ export default function App() {
     if (!lvl) return
     if (lastLvl && lvl > lastLvl) {
       confetti({ count: 180 })
-      toast(`Level up! You're level ${lvl}`, '🆙')
+      toast(`Glow up! Level ${lvl}`, '🆙')
     }
     setLastLvl(lvl)
   }, [lvl])
   useEffect(() => {
     const ms = (e: Event) => {
       confetti({ count: 220, emoji: '🔥' })
-      toast(`${(e as CustomEvent).detail} day streak milestone! Bonus points added`, '🏅')
+      toast(`${(e as CustomEvent).detail} day streak milestone, locked in! Bonus aura added`, '🏅')
     }
     const xp = (e: Event) => {
       const d = (e as CustomEvent).detail
@@ -217,8 +218,8 @@ export default function App() {
   if (err) {
     content = (
       <div className="empty" style={{ paddingTop: 120 }}>
-        <div className="big">📡</div>
-        <h2>Can't connect</h2>
+        <div className="big"><Ico e="📡" size={48} /></div>
+        <h2>We're cooked, can't connect</h2>
         <p>{err}</p>
         <button className="btn primary" onClick={() => location.reload()}>
           Try again
@@ -245,9 +246,9 @@ export default function App() {
             <img src="/icon-192.png" alt="" />
             <span className="gradtext">ZeeT</span>
           </div>
-          {[...tabs, { id: 'progress' as Tab, icon: '🏆', label: 'Progress' }, ...(f.shop ? [{ id: 'shop' as Tab, icon: '🛍️', label: 'Flair shop' }] : []), ...(staff ? [{ id: 'admin' as Tab, icon: '🛠️', label: 'Admin' }] : []), { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
+          {[...tabs, { id: 'progress' as Tab, icon: '🏆', label: 'Grind' }, ...(f.shop ? [{ id: 'shop' as Tab, icon: '🛍️', label: 'Swag shop' }] : []), ...(staff ? [{ id: 'admin' as Tab, icon: '🛠️', label: 'Admin' }] : []), { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }].map((t) => (
             <button key={t.id} className={'navbtn' + (s.tab === t.id ? ' on' : '')} onClick={() => go(t.id)} data-help={'nav-' + t.id}>
-              <span className="ic">{t.icon}</span>
+              <span className="ic"><Ico e={t.icon} /></span>
               {t.label}
               {t.id === 'chats' && unread > 0 && <span className="badge" style={{ position: 'static', marginLeft: 'auto' }}>{unread}</span>}
               {t.id === 'friends' && incoming > 0 && <span className="badge" style={{ position: 'static', marginLeft: 'auto' }}>{incoming}</span>}
@@ -269,8 +270,8 @@ export default function App() {
             main={tabs.filter((t) => t.id !== 'board').map((t) => ({ ...t, badge: t.id === 'chats' ? unread : t.id === 'friends' ? incoming : 0 }))}
             more={[
               ...(tabs.some((t) => t.id === 'board') ? [{ id: 'board' as Tab, icon: '📌', label: 'Board' }] : []),
-              { id: 'progress' as Tab, icon: '🏆', label: 'Progress' },
-              ...(f.shop ? [{ id: 'shop' as Tab, icon: '🛍️', label: 'Flair shop' }] : []),
+              { id: 'progress' as Tab, icon: '🏆', label: 'Grind' },
+              ...(f.shop ? [{ id: 'shop' as Tab, icon: '🛍️', label: 'Swag shop' }] : []),
               ...(staff ? [{ id: 'admin' as Tab, icon: '🛠️', label: 'Admin' }] : []),
               { id: 'settings' as Tab, icon: '⚙️', label: 'Settings' }
             ]}

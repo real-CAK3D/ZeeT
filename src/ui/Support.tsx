@@ -7,6 +7,7 @@ import { Sheet, timeAgo, openProfile } from './kit'
 import { can } from '../lib/roles'
 import { ModPanel } from './Moderation'
 import { openBugReport } from './BugReport'
+import { Ico, iconize } from './icons'
 
 export type Ticket = {
   id: number
@@ -149,24 +150,24 @@ export function TicketThread({ t, staff, onChanged }: { t: Ticket; staff: boolea
       <div className="small">
         <b>{t.subject}</b>
         <div className="tiny sub">
-          #{t.id} · {STATUS[t.status]} · with {TIER_NAME(t.tier)} · opened {timeAgo(t.created_at)} ago
+          #{t.id} · {iconize(STATUS[t.status])} · with {TIER_NAME(t.tier)} · opened {timeAgo(t.created_at)} ago
           {staff && t.opener_name && <> · by {t.opener_name}</>}
         </div>
         {staff && t.target_id && (
           <button className="btn sm" style={{ marginTop: 6 }} onClick={() => openProfile(t.target_id!)}>
-            👤 {t.target_name || 'Reported person'}
+            <Ico e="👤" /> {t.target_name || 'Reported person'}
           </button>
         )}
         {modId && modId !== me.id && (
           <button className="btn sm ghost" style={{ marginTop: 6, marginLeft: 6 }} onClick={openMod}>
-            🛡️ {modP ? 'Hide' : t.kind === 'appeal' ? 'Review restriction' : 'Mute / timeout / ban'}
+            <Ico e="🛡" /> {modP ? 'Hide' : t.kind === 'appeal' ? 'Review restriction' : 'Mute / timeout / ban'}
           </button>
         )}
         {modP && <ModPanel p={modP} onDone={() => setModP(null)} />}
       </div>
       {staff && t.evidence?.messages?.length ? (
         <details className="card tiny">
-          <summary>📎 {t.evidence.messages.length} attached messages</summary>
+          <summary><Ico e="📎" /> {t.evidence.messages.length} attached messages</summary>
           <div className="col" style={{ gap: 4, marginTop: 6 }}>
             {t.evidence.messages.map((m, i) => (
               <div key={i}>
@@ -179,7 +180,7 @@ export function TicketThread({ t, staff, onChanged }: { t: Ticket; staff: boolea
       ) : null}
       {staff && t.evidence?.bug ? (
         <details className="card tiny" open>
-          <summary>🐞 Bug details (attached automatically)</summary>
+          <summary><Ico e="🐞" /> Bug details (attached automatically)</summary>
           <div className="col" style={{ gap: 2, marginTop: 6 }}>
             {Object.entries(t.evidence.bug)
               .filter(([k, v]) => k !== 'screenshot' && k !== 'errors' && v !== null && v !== '' && v !== false)
@@ -211,7 +212,7 @@ export function TicketThread({ t, staff, onChanged }: { t: Ticket; staff: boolea
           ) : (
             <div key={m.id} className={'tmsg' + (m.author_id === me.id ? ' mine' : '') + (m.internal ? ' note' : '')}>
               <div className="tiny sub">
-                {m.internal && '🔒 Staff note · '}
+                {m.internal && <><Ico e="🔒" /> Staff note · </>}
                 {m.author_id === t.opener_id ? m.author_name : staff ? m.author_name : 'ZeeT staff'} · {timeAgo(m.created_at)}
               </div>
               <div style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div>
@@ -240,17 +241,17 @@ export function TicketThread({ t, staff, onChanged }: { t: Ticket; staff: boolea
           <>
             {t.assignee_id !== me.id && !closed && (
               <button className="btn sm" onClick={() => act('claim')}>
-                ✋ Claim
+                <Ico e="✋" /> Claim
               </button>
             )}
             {t.tier < 100 && !closed && (
               <button className="btn sm" onClick={() => act('escalate')}>
-                ⬆️ Escalate to {TIER_NAME(t.tier >= 90 ? 100 : 90)}
+                <Ico e="⬆" /> Escalate to {TIER_NAME(t.tier >= 90 ? 100 : 90)}
               </button>
             )}
             {t.status !== 'resolved' && !closed && (
               <button className="btn sm" onClick={() => act('resolve')}>
-                ✅ Resolve
+                <Ico e="✅" /> Resolve
               </button>
             )}
             {!closed ? (
@@ -310,13 +311,13 @@ export function SupportCenter() {
   return (
     <div className="col">
       <div className="card col">
-        <button className="btn" onClick={openBugReport}>🐞 Report a bug (attaches the version and screen)</button>
-        <h3 style={{ margin: 0 }}>🛟 Contact the ZeeT team</h3>
-        <div className="tiny sub">Messages go to support, moderators and admins. If they can't sort it, they pass it up to the creators. To report a person, you can also tap 🚩 Report on their profile.</div>
+        <button className="btn" onClick={openBugReport}><Ico e="🐞" /> Report a bug (attaches the version and screen)</button>
+        <h3 style={{ margin: 0 }}><Ico e="🛟" /> Contact the ZeeT team</h3>
+        <div className="tiny sub">Messages go to support, moderators and admins. If they can't sort it, they pass it up to the creators. To report a person, you can also tap <Ico e="🚩" /> Report on their profile.</div>
         <div className="row wrap" style={{ gap: 6 }}>
           {KINDS.map((k) => (
             <button key={k.id} className={'chip' + (kind === k.id ? ' on' : '')} onClick={() => setKind(k.id)}>
-              {k.label}
+              {iconize(k.label)}
             </button>
           ))}
         </div>
@@ -332,7 +333,7 @@ export function SupportCenter() {
       {list?.map((t) => (
         <button key={t.id} className="card ticketrow" onClick={() => setOpen(t)}>
           <b className="grow ellipsis">{t.subject}</b>
-          <span className="tiny">{STATUS[t.status]}</span>
+          <span className="tiny">{iconize(STATUS[t.status])}</span>
           <span className="tiny sub">{timeAgo(t.updated_at)}</span>
         </button>
       ))}

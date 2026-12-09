@@ -36,7 +36,7 @@ async function onboard(page, name, shotPrefix) {
   await page.locator('input.in').nth(1).fill('t_' + name.toLowerCase().replace(/\W/g, '') + Math.floor(Math.random() * 1e5))
   await page.getByRole('button', { name: 'Next' }).click()
   await page.screenshot({ path: `${OUT}/${shotPrefix}-1-look.png` })
-  await page.getByRole('button', { name: 'Start hanging out' }).click()
+  await page.getByRole('button', { name: 'Pull up', exact: true }).click()
   await page.getByText("Who's around").waitFor({ timeout: 15000 })
   const uid = await page.evaluate(() => JSON.parse(localStorage.getItem('zeet-auth')).user.id)
   ids.push(uid)
@@ -63,13 +63,13 @@ try {
   ok('room created', /^[A-Z0-9]{6}$/.test(code), code)
   await A.screenshot({ path: `${OUT}/A-3-invite.png` })
   await A.getByRole('button', { name: 'Go in →' }).click()
-  await A.getByRole('button', { name: /Start the hangout|Join the hangout/ }).click({ timeout: 15000 })
+  await A.getByRole('button', { name: /Start the hangout|Pull up to the hangout/ }).click({ timeout: 15000 })
   await A.locator('.call .tile').first().waitFor({ timeout: 20000 })
   ok('A in call', true)
 
   // B joins via the QR/link URL
   await B.goto(`${BASE}/j/${code}`)
-  await B.getByRole('button', { name: /Join the hangout|Start the hangout/ }).click({ timeout: 25000 })
+  await B.getByRole('button', { name: /Pull up to the hangout|Start the hangout/ }).click({ timeout: 25000 })
   await B.locator('.call .tile').first().waitFor({ timeout: 20000 })
   ok('B in call via link', true)
 
@@ -110,7 +110,7 @@ try {
   await A.getByRole('button', { name: /Do stuff/ }).click()
   await A.getByText('Pomodoro 25/5').click()
   await B.getByRole('button', { name: /Do stuff/ }).click()
-  ok('timer synced', await B.getByText('Focus').first().waitFor({ timeout: 8000 }).then(() => true, () => false))
+  ok('timer synced', await B.getByText('Locked in').first().waitFor({ timeout: 8000 }).then(() => true, () => false))
   await B.screenshot({ path: `${OUT}/B-5-timer.png` })
 
   // reactions + hand
@@ -165,7 +165,7 @@ try {
   await B.locator('.sheet .card', { hasText: 'Alpha Tester' }).locator('.avatar').click()
   ok('B opens A profile card', await vis(B.locator('.holo-flip__face--front .pcard').getByText('Alpha Tester')))
   await B.getByRole('button', { name: /Flip for stats/ }).click({ force: true })
-  ok('gamertag hidden from non-friend', await vis(B.locator('.pc-back').getByText(/visible to friends/), 4000))
+  ok('gamertag hidden from non-friend', await vis(B.locator('.pc-back').getByText(/visible to the gang/), 4000))
   // community badges: B votes one onto A
   await B.locator('.pc-back .pc-tabs').getByRole('button', { name: /^Badges/ }).click()
   await B.locator('.pc-back').getByRole('button', { name: /Vote badges/ }).click()
@@ -173,9 +173,14 @@ try {
   ok('voted a badge onto a friend', await vis(B.locator('.backdrop.top .votecell', { hasText: 'Goated' }).getByText(/1\/\d+ · your vote/), 8000))
   await B.screenshot({ path: `${OUT}/B-vote-badges.png` })
   await B.locator('.backdrop.top .sheet').getByRole('button', { name: 'Close' }).click()
-  await B.locator('.pc-back .pc-tabs').getByRole('button', { name: /^About/ }).click()
+  await B.locator('.pc-back .pc-tabs').getByRole('button', { name: /^Lore/ }).click()
   await B.locator('.pc-back').getByRole('button', { name: /Front/ }).click()
-  await B.locator('.holo-flip__face--front .pcard').getByRole('button', { name: '🎁 Gift', exact: true }).click({ force: true })
+  // the flip back can be missed while the vote sheet is still closing; make sure the front is showing
+  for (let i = 0; i < 3 && (await B.locator('.holo-flip__face--front[aria-hidden]').count()); i++) {
+    await B.waitForTimeout(500)
+    if (await B.locator('.holo-flip__face--front[aria-hidden]').count()) await B.locator('.pc-back').getByRole('button', { name: /Front/ }).click({ force: true })
+  }
+  await B.locator('.holo-flip__face--front .pcard').getByRole('button', { name: 'Gift', exact: true }).click({ force: true })
   await B.locator('.giftcell', { hasText: 'Rose' }).click()
   await B.getByRole('button', { name: /Send 🌹/ }).click()
   ok('gift sent', await vis(B.getByText(/Sent 🌹 to Alpha Tester/), 8000))
@@ -186,8 +191,8 @@ try {
   await B.keyboard.press('Escape')
 
   // progress page
-  await nav(A, 'Progress')
-  ok('progress quests', await vis(A.getByText('Daily quests')))
+  await nav(A, 'Grind')
+  ok('progress quests', await vis(A.getByText('Daily side quests')))
   await A.waitForTimeout(1200)
   await A.screenshot({ path: `${OUT}/A-8-progress.png`, fullPage: true })
 
@@ -197,15 +202,15 @@ try {
   await A.getByRole('button', { name: /New group/ }).click()
   await A.getByPlaceholder(/Group name/).fill('E2E Squad')
   await A.getByRole('button', { name: 'Create group' }).click()
-  await A.getByRole('button', { name: /^📨 Invite$/ }).click()
+  await A.getByRole('button', { name: /^Invite$/ }).click()
   const gcode = (await A.locator('.sheet .code').innerText({ timeout: 10000 })).trim()
   ok('group created', /^[A-Z0-9]{7}$/.test(gcode), gcode)
-  await A.locator('.sheet').getByRole('button', { name: /^🚪 Rooms/ }).click()
+  await A.locator('.sheet').getByRole('button', { name: /^Rooms/ }).click()
   await A.locator('.sheet .chip', { hasText: 'E2E Study Room' }).click()
   ok('room attached to group', await vis(A.locator('.sheet .card', { hasText: 'E2E Study Room' }).getByRole('button', { name: /Default/ })))
   await B.goto(`${BASE}/g/${gcode}`)
   ok('B joined group by link', await vis(B.getByText("You're in E2E Squad!"), 20000))
-  await A.locator('.sheet').getByRole('button', { name: /^👥 Members/ }).click()
+  await A.locator('.sheet').getByRole('button', { name: /^Members/ }).click()
   await A.waitForTimeout(800)
   await A.keyboard.press('Escape')
   await A.waitForTimeout(400)
@@ -221,8 +226,8 @@ try {
   A.on('dialog', (d) => d.accept())
   await A.keyboard.press('Escape')
   await A.waitForTimeout(500)
-  await nav(A, 'Flair shop')
-  ok('shop opens', await vis(A.getByRole('heading', { name: 'Flair shop' })))
+  await nav(A, 'Swag shop')
+  ok('shop opens', await vis(A.getByRole('heading', { name: 'Swag shop' })))
   await A.locator('.shopcell', { hasText: 'Sky ring' }).click()
   ok('too poor shows need-more', await vis(A.getByRole('button', { name: /^Need .* more$/ })))
   // the runner credits points to this user through SQL, then the test continues
@@ -234,7 +239,7 @@ try {
     await A.getByRole('button', { name: new RegExp(tab) }).first().click()
     await A.locator('.shopcell', { hasText: name }).first().click()
     await A.getByRole('button', { name: /^Buy · / }).click()
-    return vis(A.getByText(`${name} unlocked and equipped!`), 8000)
+    return vis(A.getByText(`${name} unlocked and equipped`), 8000)
   }
   ok('buy frame', await buy('Frames', 'Rainbow spin'))
   ok('buy avatar fx', await buy('Avatar FX', 'Royal crown'))

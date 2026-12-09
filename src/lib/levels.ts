@@ -10,12 +10,12 @@ export const STREAK_STEPS = [
 ]
 
 export const QUESTS = [
-  { id: 'checkin', icon: '👋', name: 'Show up', desc: 'Open ZeeT today', reward: 50, goal: 1, key: 'checked_in' },
-  { id: 'workout15', icon: '💪', name: 'Get moving', desc: '15 min in a Workout room', reward: 600, goal: 15, key: 'mins_workout' },
-  { id: 'study30', icon: '📚', name: 'Lock in', desc: '30 min in a Study room', reward: 500, goal: 30, key: 'mins_study' },
+  { id: 'checkin', icon: '👋', name: 'Show up', desc: 'Open ZeeT today, easy W', reward: 50, goal: 1, key: 'checked_in' },
+  { id: 'workout15', icon: '💪', name: 'Get moving', desc: '15 min in a Workout room, no excuses', reward: 600, goal: 15, key: 'mins_workout' },
+  { id: 'study30', icon: '📚', name: 'Lock in', desc: '30 min in a Study room, let him cook', reward: 500, goal: 30, key: 'mins_study' },
   { id: 'hangout20', icon: '🛋️', name: 'Hang out', desc: '20 min in any room', reward: 250, goal: 20, key: 'mins_any' },
-  { id: 'chat10', icon: '💬', name: 'Chatty', desc: 'Send 10 messages', reward: 150, goal: 10, key: 'chat_xp' },
-  { id: 'gift1', icon: '🎁', name: 'Generous', desc: 'Send a gift', reward: 100, goal: 1, key: 'gifts' }
+  { id: 'chat10', icon: '💬', name: 'Yap sesh', desc: 'Send 10 messages', reward: 150, goal: 10, key: 'chat_xp' },
+  { id: 'gift1', icon: '🎁', name: 'Generous', desc: 'Send a gift to the gang', reward: 100, goal: 1, key: 'gifts' }
 ] as const
 
 export const GIFTS: { id: string; emoji: string; name: string; cost: number }[] = [
@@ -44,24 +44,24 @@ export const BADGES: Badge[] = [
   { id: 'gym3', icon: '🦾', name: 'Iron', desc: '50 hours of workouts', tier: T('gold'), has: (p) => p.mins_workout >= 3000, progress: (p) => [p.mins_workout, 3000] },
   { id: 'study1', icon: '📖', name: 'Bookworm', desc: '2 hours studying', tier: T('bronze'), has: (p) => p.mins_study >= 120, progress: (p) => [p.mins_study, 120] },
   { id: 'study2', icon: '🎓', name: 'Scholar', desc: '20 hours studying', tier: T('silver'), has: (p) => p.mins_study >= 1200, progress: (p) => [p.mins_study, 1200] },
-  { id: 'study3', icon: '🧠', name: 'Big brain', desc: '100 hours studying', tier: T('gold'), has: (p) => p.mins_study >= 6000, progress: (p) => [p.mins_study, 6000] },
-  { id: 'game1', icon: '🎮', name: 'Player 2', desc: '5 hours gaming together', tier: T('bronze'), has: (p) => p.mins_gaming >= 300, progress: (p) => [p.mins_gaming, 300] },
+  { id: 'study3', icon: '🧠', name: 'Big brain', desc: '100 hours studying, goated', tier: T('gold'), has: (p) => p.mins_study >= 6000, progress: (p) => [p.mins_study, 6000] },
+  { id: 'game1', icon: '🎮', name: 'Player 2', desc: '5 hours gaming with the gang', tier: T('bronze'), has: (p) => p.mins_gaming >= 300, progress: (p) => [p.mins_gaming, 300] },
   { id: 'game2', icon: '🕹️', name: 'Squad up', desc: '50 hours gaming together', tier: T('silver'), has: (p) => p.mins_gaming >= 3000, progress: (p) => [p.mins_gaming, 3000] },
   { id: 'chill1', icon: '🛋️', name: 'Couch potato', desc: '10 hours chilling', tier: T('bronze'), has: (p) => p.mins_chill >= 600, progress: (p) => [p.mins_chill, 600] },
-  { id: 'streak7', icon: '🔥', name: 'On a roll', desc: '7 day streak', tier: T('silver'), has: (p) => p.best_streak >= 7, progress: (p) => [p.best_streak, 7] },
+  { id: 'streak7', icon: '🔥', name: 'Locked in', desc: '7 day streak', tier: T('silver'), has: (p) => p.best_streak >= 7, progress: (p) => [p.best_streak, 7] },
   { id: 'streak30', icon: '☄️', name: 'Unstoppable', desc: '30 day streak', tier: T('gold'), has: (p) => p.best_streak >= 30, progress: (p) => [p.best_streak, 30] },
   { id: 'streak100', icon: '🌋', name: 'Legend', desc: '100 day streak', tier: T('legend'), has: (p) => p.best_streak >= 100, progress: (p) => [p.best_streak, 100] },
-  { id: 'chat1', icon: '💬', name: 'Talker', desc: '100 messages', tier: T('bronze'), has: (p) => p.msgs_sent >= 100, progress: (p) => [p.msgs_sent, 100] },
+  { id: 'chat1', icon: '💬', name: 'Yapper', desc: '100 messages', tier: T('bronze'), has: (p) => p.msgs_sent >= 100, progress: (p) => [p.msgs_sent, 100] },
   { id: 'chat2', icon: '📣', name: 'Loudmouth', desc: '1,000 messages', tier: T('silver'), has: (p) => p.msgs_sent >= 1000, progress: (p) => [p.msgs_sent, 1000] },
   { id: 'gift1', icon: '🎁', name: 'Sweetheart', desc: 'Sent 5 gifts', tier: T('bronze'), has: (p) => p.gifts_sent >= 5, progress: (p) => [p.gifts_sent, 5] },
   { id: 'gift2', icon: '💝', name: 'Santa', desc: 'Sent 50 gifts', tier: T('gold'), has: (p) => p.gifts_sent >= 50, progress: (p) => [p.gifts_sent, 50] },
   { id: 'loved', icon: '🥰', name: 'Beloved', desc: 'Got 25 gifts', tier: T('silver'), has: (p) => p.gifts_received >= 25, progress: (p) => [p.gifts_received, 25] },
-  { id: 'lvl10', icon: '🌟', name: 'Rising star', desc: 'Reach level 10', tier: T('silver'), has: (p) => p.xp >= 810, progress: (p) => [p.xp, 810] },
-  { id: 'lvl25', icon: '👑', name: 'Royalty', desc: 'Reach level 25', tier: T('legend'), has: (p) => p.xp >= 5760, progress: (p) => [p.xp, 5760] }
+  { id: 'lvl10', icon: '🌟', name: 'Rising star', desc: 'Glow up to level 10', tier: T('silver'), has: (p) => p.xp >= 810, progress: (p) => [p.xp, 810] },
+  { id: 'lvl25', icon: '👑', name: 'Royalty', desc: 'Glow up to level 25', tier: T('legend'), has: (p) => p.xp >= 5760, progress: (p) => [p.xp, 5760] }
 ]
 export const TIER_COLOR = { bronze: '#cd7f32', silver: '#c0c7d1', gold: '#fbbf24', legend: '#e879f9' }
 
-export const TITLES = ['Newbie', 'Regular', 'Homie', 'Squad member', 'Day one', 'MVP', 'Legend', 'Icon', 'Mythic', 'ZeeT Royalty']
+export const TITLES = ['NPC', 'Regular', 'Homie', 'Gang member', 'Day one', 'Main character', 'Legend', 'Goated', 'Mythic', 'ZeeT Royalty']
 export const titleFor = (lvl: number) => TITLES[Math.min(TITLES.length - 1, Math.floor((lvl - 1) / 3))]
 
 // platforms for gamertags; slug = simpleicons.org icon name

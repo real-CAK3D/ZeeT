@@ -43,7 +43,7 @@ try {
   await page.getByPlaceholder('Your name').fill('Scratch Tester')
   await page.locator('input.in').nth(1).fill('t_scr' + Math.floor(Math.random() * 1e5))
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Start hanging out' }).click()
+  await page.getByRole('button', { name: 'Pull up', exact: true }).click()
   await page.getByText("Who's around").waitFor({ timeout: 15000 })
   const me = await page.evaluate(() => JSON.parse(localStorage.getItem('zeet-auth')).user.id)
   console.log('GRANT_ME=' + me)
@@ -55,12 +55,12 @@ try {
 
   // the shop tab
   await goTab('shop')
-  await page.locator('.seg').getByRole('button', { name: '🎟️ Scratch-offs' }).click()
+  await page.locator('.seg').getByRole('button', { name: 'Scratch-offs' }).click()
   ok('six cards on sale', await vis(page.locator('.sc-pick').nth(5)) && (await page.locator('.sc-pick').count()) === 6)
   ok('price printed on the card art', (await page.locator('.sc-pick').first().locator('.sc-price').textContent()) === '2.5K')
   ok('top prize printed on the card art', (await page.locator('.sc-pick').first().locator('.sc-win').textContent()) === '50,000')
   ok('legend amounts on Match 3X', (await page.locator('.sc-pick').nth(2).locator('.sc-legend').count()) === 5)
-  ok('jackpot shown', /🪙 [\d,]+/.test(await page.locator('.sc-jackpot-n').textContent()))
+  ok('jackpot shown', /[\d,]+/.test(await page.locator('.sc-jackpot-n').textContent()))
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${OUT}/S-0-cards.png`, fullPage: true })
 
@@ -93,7 +93,7 @@ try {
     const res = page.locator('.sc-result')
     const shown = await vis(res, 8000)
     const text = shown ? await res.textContent() : ''
-    const expect = tk.prize + tk.lotto > 0 ? /You won/ : /No win this time/
+    const expect = tk.prize + tk.lotto > 0 ? /You won/ : /L this time/
     ok(`${cards[i]}: result matches the server (${tk.prize}+${tk.lotto})`, shown && expect.test(text), text.slice(0, 60))
     if (tk.lotto > 0) ok(`${cards[i]}: lotto hit shown`, /ZeeT Lotto/.test(text) || tk.card_id === 'blowout')
     await page.waitForTimeout(900)
@@ -112,31 +112,31 @@ try {
   await page.waitForTimeout(400)
 
   // monthly pool
-  await page.getByPlaceholder('Points to put in').fill('1000')
-  await page.getByRole('button', { name: 'Put in' }).click()
-  ok('pool: first put-in this week earns a ticket', await vis(page.getByText(/got this week's pool ticket/)))
+  await page.getByPlaceholder('Aura to throw in the pot').fill('1000')
+  await page.getByRole('button', { name: 'Throw in' }).click()
+  ok('pool: first put-in this week earns a ticket', await vis(page.getByText(/got this week's pot ticket/)))
   await page.waitForTimeout(800)
-  await page.getByPlaceholder('Points to put in').fill('500')
-  await page.getByRole('button', { name: 'Put in' }).click()
+  await page.getByPlaceholder('Aura to throw in the pot').fill('500')
+  await page.getByRole('button', { name: 'Throw in' }).click()
   ok('pool: second put-in this week gives no extra ticket', await vis(page.getByText(/already have this week's ticket/)))
-  ok('pool: 1 ticket counted', await vis(page.getByText('🎟️ Your tickets: 1')))
+  ok('pool: 1 ticket counted', await vis(page.getByText('Your tickets: 1')))
   await page.locator('.sc-pool').screenshot({ path: `${OUT}/S-4-pool.png` })
 
   // admin: change a price and see it on the card
   await goTab('admin')
-  await page.getByRole('button', { name: '🎟️ Scratch & Lotto' }).click()
+  await page.getByRole('button', { name: 'Scratch & Lotto' }).click()
   const quick = page.locator('.card', { hasText: 'Save Quick Points' })
   await quick.getByRole('spinbutton').first().fill('3000')
   await quick.getByRole('button', { name: 'Save Quick Points' }).click()
   ok('admin saved a new price', await vis(page.getByText('Quick Points saved')))
   await page.screenshot({ path: `${OUT}/S-5-admin.png`, fullPage: true })
   await goTab('shop')
-  await page.locator('.seg').getByRole('button', { name: '🎟️ Scratch-offs' }).click()
+  await page.locator('.seg').getByRole('button', { name: 'Scratch-offs' }).click()
   await page.locator('.sc-pick').first().waitFor()
   ok('new price shows on the card', (await page.locator('.sc-pick').first().locator('.sc-price').textContent()) === '3K')
   // put it back
   await goTab('admin')
-  await page.getByRole('button', { name: '🎟️ Scratch & Lotto' }).click()
+  await page.getByRole('button', { name: 'Scratch & Lotto' }).click()
   await quick.getByRole('spinbutton').first().fill('2500')
   await quick.getByRole('button', { name: 'Save Quick Points' }).click()
   ok('price put back', await vis(page.getByText('Quick Points saved')))

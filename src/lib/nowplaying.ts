@@ -77,7 +77,7 @@ export async function finishSpotifyLogin() {
   })
   if (!r.ok) return toast('Spotify sign-in failed. Check the Redirect URI in your Spotify app is exactly ' + redirect(), '🎵')
   saveTok(await r.json(), saved.cid)
-  toast('Spotify connected! Your music shows on your profile.', '🎵')
+  toast('Spotify connected, locked in. Your music shows on your profile.', '🎵')
 }
 
 function saveTok(j: any, cid?: string) {

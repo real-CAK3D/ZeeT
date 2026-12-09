@@ -10,6 +10,7 @@ import { ReportSheet } from './Support'
 import { item, shortPts, type Flair } from '../lib/shop'
 import { NowPlayingLine } from './NowPlaying'
 import { sfx } from '../lib/sounds'
+import { Ico } from './icons'
 import { settings } from '../lib/settings'
 import { HeaderFx } from '../fx/HeaderFx'
 import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
@@ -19,7 +20,7 @@ type GiftRow = { id: number; from_id: string; gift: string; note: string; create
 
 const hrs = (m: number) => (m >= 60 ? `${Math.round(m / 6) / 10}h` : `${m}m`)
 
-/** animated background layer for a profile card (from the flair shop) */
+/** animated background layer for a profile card (from the swag shop) */
 export function CardFx({ flair }: { flair?: Flair | null }) {
   const it = item(flair?.card_fx)
   if (!it) return null
@@ -128,10 +129,10 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         <div className={'pc-header' + (p.flair?.header_fx ? ' has-fx' : '')} style={p.header_url && !p.flair?.header_fx ? { backgroundImage: `url(${p.header_url})` } : undefined}>
           {!p.flair?.header_fx && !p.header_url && <div className="pc-header-art" />}
           <button className="iconbtn pc-close" onClick={onClose} aria-label="Close">✕</button>
-          <button className={'iconbtn pc-shine' + (shine ? ' on' : '')} onClick={() => settings.set({ holoShine: !shine })} aria-label={shine ? 'Turn holo shine off' : 'Turn holo shine on'} title="Holo shine">✨</button>
+          <button className={'iconbtn pc-shine' + (shine ? ' on' : '')} onClick={() => settings.set({ holoShine: !shine })} aria-label={shine ? 'Turn holo shine off' : 'Turn holo shine on'} title="Holo shine"><Ico e="✨" /></button>
           {p.active_streak > 1 && (
             <motion.div className="pc-streak" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.35, type: 'spring' }}>
-              🔥 {p.active_streak}
+              <Ico e="🔥" /> {p.active_streak}
             </motion.div>
           )}
         </div>
@@ -187,7 +188,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
           <div className="pc-badges">
             {topBadges.map((b, i) => (
               <motion.div key={b.id} className="pc-badge" style={{ borderColor: TIER_COLOR[b.tier] }} title={b.name + ' — ' + b.desc} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4 + i * 0.08 }}>
-                {b.icon}
+                <Ico e={b.icon} />
               </motion.div>
             ))}
           </div>
@@ -203,7 +204,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                 setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:edit-profile')), 50)
               }}
             >
-              ✏️ Edit profile
+              <Ico e="✏" /> Edit profile
             </button>
           ) : null}
           {(isMe || Object.keys(p.flair || {}).length > 0) && (
@@ -214,7 +215,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                 app.set({ tab: 'shop' })
               }}
             >
-              🛍️ {isMe ? 'Flair shop' : 'Get flair like this'}
+              <Ico e="🛍" /> {isMe ? 'Swag shop' : 'Get drip like this'}
             </button>
           )}
           {isMe ? null : (
@@ -227,23 +228,23 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     app.set((st) => ({ tab: 'chats', openDM: uid, unread: { ...st.unread, [uid]: 0 } }))
                   }}
                 >
-                  💬 Message
+                  <Ico e="💬" /> Message
                 </button>
               )}
-              <button className="btn sm primary" onClick={() => setGiftOpen(true)}>🎁 Gift</button>
+              <button className="btn sm primary" onClick={() => setGiftOpen(true)}><Ico e="🎁" /> Gift</button>
               {isFriend && (
                 <button
                   className="btn sm"
                   onClick={() => {
                     sendToUserLive(uid, 'nudge', {})
-                    toast('Nudged!', '👉')
+                    toast('Nudged', '👉')
                   }}
                 >
-                  👉 Nudge
+                  <Ico e="👉" /> Nudge
                 </button>
               )}
               <button className="btn sm ghost" onClick={() => setReportOpen(true)} data-help="report">
-                🚩 Report
+                <Ico e="🚩" /> Report
               </button>
               {!friendRow && (
                 <button
@@ -253,7 +254,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     addFriend(p.friend_code)
                   }}
                 >
-                  ➕ Add friend
+                  <Ico e="➕" /> Add to gang
                 </button>
               )}
             </>
@@ -278,7 +279,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         <div className="seg pc-tabs">
           {(['about', 'badges', 'gifts'] as const).map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-              {t === 'about' ? 'About' : t === 'badges' ? `Badges ${earned.length}` : `Gifts ${gifts.length}`}
+              {t === 'about' ? 'Lore' : t === 'badges' ? `Badges ${earned.length}` : `Gifts ${gifts.length}`}
             </button>
           ))}
         </div>
@@ -296,12 +297,12 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     <Stat icon="🛋️" v={hrs(p.mins_chill)} l="Chill" />
                     <Stat icon="💬" v={p.msgs_sent.toLocaleString()} l="Messages" />
                     <Stat icon="🔥" v={String(p.best_streak)} l="Best streak" />
-                    <Stat icon="🤝" v={String(extra?.friends ?? '–')} l="Friends" />
+                    <Stat icon="🤝" v={String(extra?.friends ?? '–')} l="Gang" />
                     {!isMe && <Stat icon="👯" v={String(extra?.mutual ?? '–')} l="Mutual" />}
                     {!isMe && <Stat icon="🏠" v={String(extra?.rooms_shared ?? '–')} l="Shared rooms" />}
                     <Stat icon="🎁" v={String(p.gifts_received)} l="Gifts got" />
-                    <Stat icon="💎" v={shortPts(p.flair_value || 0)} l="Flair value" />
-                    <Stat icon="🪙" v={shortPts(p.points_earned || 0)} l="Points earned" />
+                    <Stat icon="💎" v={shortPts(p.flair_value || 0)} l="Drip value" />
+                    <Stat icon="🪙" v={shortPts(p.points_earned || 0)} l="Aura earned" />
                   </div>
                   {tags.length > 0 &&
                     (tagsVisible ? (
@@ -326,11 +327,11 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                                     toast(`Copied ${pl.name} tag`, '📋')
                                   }}
                                 >
-                                  📋
+                                  <Ico e="📋" />
                                 </button>
                                 {pl.link && (
                                   <a className="iconbtn sm" href={pl.link(v)} target="_blank" rel="noreferrer" aria-label={'Open ' + pl.name}>
-                                    ↗
+                                    <Ico e="↗" />
                                   </a>
                                 )}
                               </div>
@@ -339,7 +340,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                         </div>
                       </div>
                     ) : (
-                      <div className="tiny sub">🔒 Gamertags are visible to friends</div>
+                      <div className="tiny sub"><Ico e="🔒" /> Gamertags are visible to the gang</div>
                     ))}
                   {socials.length > 0 && (
                     <div>
@@ -351,14 +352,14 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                           const h = x.handle.replace(/^@/, '')
                           return (
                             <motion.a key={i} href={so.url(h)} target="_blank" rel="noreferrer noopener" className="pc-social" style={{ background: so.color }} title={so.name + ': ' + x.handle} whileHover={{ y: -3, scale: 1.08 }}>
-                              {so.slug ? <img src={iconUrl(so.slug)} alt={so.name} width={20} height={20} /> : '🌐'}
+                              {so.slug ? <img src={iconUrl(so.slug)} alt={so.name} width={20} height={20} /> : <Ico e="🌐" />}
                             </motion.a>
                           )
                         })}
                       </div>
                     </div>
                   )}
-                  {p.birthday && <div className="tiny sub">🎂 Birthday {new Date(p.birthday + 'T12:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</div>}
+                  {p.birthday && <div className="tiny sub"><Ico e="🎂" /> Birthday {new Date(p.birthday + 'T12:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</div>}
                 </div>
               )}
               {tab === 'badges' && (
@@ -371,7 +372,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     const pr = b.progress?.(p)
                     return (
                       <div key={b.id} className={'pc-bcell' + (has ? ' has' : '')} style={has ? { borderColor: TIER_COLOR[b.tier] } : undefined}>
-                        <div className="pc-bicon">{has ? b.icon : '🔒'}</div>
+                        <div className="pc-bicon"><Ico e={has ? b.icon : "🔒"} /></div>
                         <b className="tiny">{b.name}</b>
                         <div className="tiny sub">{b.desc}</div>
                         {!has && pr && (
@@ -387,7 +388,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
               )}
               {tab === 'gifts' && (
                 <div className="stack">
-                  {giftCounts.length === 0 && <div className="sub center" style={{ padding: 20 }}>No gifts yet{!isMe && ' — be the first!'}</div>}
+                  {giftCounts.length === 0 && <div className="sub center" style={{ padding: 20 }}>No gifts yet, no cap{!isMe && '. Be the first!'}</div>}
                   {giftCounts.length > 0 && (
                     <div className="pc-giftwall">
                       {giftCounts.map(([g, n], i) => (
@@ -454,7 +455,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
 function Stat({ icon, v, l }: { icon: string; v: string; l: string }) {
   return (
     <div className="pc-stat">
-      <span>{icon}</span>
+      <span><Ico e={icon} /></span>
       <b>{v}</b>
       <i>{l}</i>
     </div>
@@ -496,22 +497,22 @@ export function GiftSheet({ open, onClose, to, onSent }: { open: boolean; onClos
     <Sheet open={open} onClose={onClose} title={`Send ${to.display_name} a gift`}>
       <div className="row between" style={{ marginBottom: 10 }}>
         <span className="sub">Your balance</span>
-        <b className="points">🪙 {bal.toLocaleString()}</b>
+        <b className="points"><Ico e="🪙" /> {bal.toLocaleString()}</b>
       </div>
       <div className="giftgrid">
         {GIFTS.map((x) => (
           <motion.button key={x.id} className={'giftcell' + (pick === x.id ? ' on' : '') + (x.cost > bal ? ' poor' : '')} onClick={() => setPick(x.id)} whileTap={{ scale: 0.9 }} disabled={x.cost > bal}>
             <span className="ge">{x.emoji}</span>
             <span className="tiny">{x.name}</span>
-            <b className="tiny">🪙 {x.cost}</b>
+            <b className="tiny"><Ico e="🪙" /> {x.cost}</b>
           </motion.button>
         ))}
       </div>
       <input className="in" placeholder="Add a note (optional)" value={note} maxLength={80} onChange={(e) => setNote(e.target.value)} style={{ marginTop: 12 }} />
       <button className="btn primary block" style={{ marginTop: 10 }} disabled={!g || busy} onClick={send}>
-        {g ? `Send ${g.emoji} for 🪙 ${g.cost}` : 'Pick a gift'}
+        {g ? <>Send {g.emoji} for <Ico e="🪙" /> {g.cost}</> : 'Pick a gift'}
       </button>
-      <div className="tiny sub center" style={{ marginTop: 8 }}>Earn points by hanging out, working out, studying, quests and streaks.</div>
+      <div className="tiny sub center" style={{ marginTop: 8 }}>Earn aura by hanging out, working out, studying, side quests and streaks.</div>
       <AnimatePresence>
         {fly && (
           <motion.div className="giftfly" initial={{ y: 0, scale: 0.6, opacity: 1, rotate: 0 }} animate={{ y: -420, scale: 3, opacity: 0, rotate: 25 }} transition={{ duration: 1.1, ease: 'easeOut' }}>

@@ -5,6 +5,8 @@ import { motion } from 'motion/react'
 import { sb, type Profile } from '../lib/supabase'
 import { app } from '../lib/app'
 import { PointsCounter } from './kit'
+import { ChartPie } from 'lucide-react'
+import { Ico } from './icons'
 
 type Day = { day: string; mins_workout: number; mins_study: number; mins_any: number; chat_xp: number; gifts: number }
 type Att = { room_id: string; day: string; seconds: number }
@@ -62,13 +64,13 @@ export function StatsPanel({ me }: { me: Profile }) {
         <Tile label="Gifts sent" value={me.gifts_sent} />
         <Tile label="Gifts got" value={me.gifts_received} />
         <Tile label="Best streak" value={me.best_streak} suffix="d" />
-        <Tile label="Points earned" value={me.points_earned} />
-        <Tile label="Friends invited" value={me.invites_count || 0} />
+        <Tile label="Aura earned" value={me.points_earned} />
+        <Tile label="Gang invited" value={me.invites_count || 0} />
       </div>
 
       <div className="card">
         <div className="row between">
-          <h3 style={{ margin: 0 }}>⏱️ Time in rooms</h3>
+          <h3 style={{ margin: 0 }}><Ico e="⏱" /> Time in rooms</h3>
           <div className="seg">
             {([14, 30] as const).map((r) => (
               <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
@@ -86,17 +88,17 @@ export function StatsPanel({ me }: { me: Profile }) {
       </div>
 
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>🗓️ Activity, last 16 weeks</h3>
+        <h3 style={{ marginTop: 0 }}><Ico e="🗓" /> Activity, last 16 weeks</h3>
         <Heatmap byDay={byDay} />
       </div>
 
       <div className="stat-two">
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>🍩 Your mix</h3>
+          <h3 style={{ marginTop: 0 }}><Ico i={ChartPie} /> Your mix</h3>
           <Donut parts={mix} />
         </div>
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>🏠 Top rooms</h3>
+          <h3 style={{ marginTop: 0 }}><Ico e="🏠" /> Top rooms</h3>
           {topRooms.length === 0 && <div className="small sub">Hang out in a room to see this.</div>}
           {topRooms.map((r, i) => (
             <div key={r.id} className="col" style={{ gap: 2, marginBottom: 8 }}>

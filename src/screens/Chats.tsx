@@ -6,6 +6,7 @@ import { db, threadMsgs, type LocalMsg } from '../lib/db'
 import { settings } from '../lib/settings'
 import { Avatar, Sheet, timeAgo, useNow, Name, TitleTag, PollView } from '../ui/kit'
 import { NowPlayingLine } from '../ui/NowPlaying'
+import { Ico } from '../ui/icons'
 
 export async function fileToDataURL(file: Blob, maxSide = 900, quality = 0.75): Promise<string> {
   const img = await createImageBitmap(file)
@@ -76,11 +77,11 @@ export default function Chats() {
   return (
     <div className="col" style={{ gap: 12 }}>
       <h1>Chats</h1>
-      <div className="tiny sub">🔐 Messages are saved on your device only. ZeeT just passes them along.</div>
+      <div className="tiny sub"><Ico e="🔐" /> Messages are saved on your device only. ZeeT just passes them along.</div>
       {sorted.length === 0 && (
         <div className="card empty">
-          <div className="big">💬</div>
-          Add friends to start chatting.
+          <div className="big"><Ico e="💬" size={40} /></div>
+          Add your gang to start yapping.
         </div>
       )}
       {sorted.map((f, i) => {
@@ -103,7 +104,12 @@ export default function Chats() {
                 {m && <span className="tiny sub">{timeAgo(m.ts)}</span>}
               </div>
               <div className="small sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {m ? (m.mine ? 'You: ' : '') + (m.kind === 'image' ? '📷 Photo' : m.kind === 'voice' ? '🎤 Voice note' : m.kind === 'sticker' ? '🖼️ Sticker' : m.kind === 'poll' ? '📊 ' + (m.poll?.q || 'Poll') : m.text) : <NowPlayingLine p={f.profile} compact />}
+                {m ? (
+                  <>
+                    {m.mine ? 'You: ' : ''}
+                    {m.kind === 'image' ? <><Ico e="📷" /> Photo</> : m.kind === 'voice' ? <><Ico e="🎤" /> Voice note</> : m.kind === 'sticker' ? <><Ico e="🖼️" /> Sticker</> : m.kind === 'poll' ? <><Ico e="📊" /> {m.poll?.q || 'Poll'}</> : m.text}
+                  </>
+                ) : <NowPlayingLine p={f.profile} compact />}
               </div>
             </div>
             {unread > 0 && <span className="badge" style={{ position: 'static' }}>{unread}</span>}
@@ -180,7 +186,7 @@ function Thread({ friendId }: { friendId: string }) {
           </button>
           <b>Chat unavailable</b>
         </div>
-        <div className="card empty">You're no longer friends with this person, so this chat is closed.</div>
+        <div className="card empty">This person isn't in your gang anymore, so this chat is closed.</div>
       </div>
     )
   const send = async (t = text) => {
@@ -237,7 +243,7 @@ function Thread({ friendId }: { friendId: string }) {
         throw e
       }
       setStickers(await myStickers())
-      toast('Sticker added', '🖼️')
+      toast('Sticker added. Bet.', '🖼️')
     } catch (e: any) {
       toast(e.message || 'Could not add that sticker', '⚠️')
     }
@@ -262,14 +268,14 @@ function Thread({ friendId }: { friendId: string }) {
           <NowPlayingLine p={f} compact />
         </div>
         <button className="iconbtn" title="Nudge" onClick={() => sendToUserLive(f.id, 'nudge', {}).then(() => toast('Nudged!', '👉'))}>
-          👉
+          <Ico e="👉" />
         </button>
         <button className="iconbtn" onClick={() => setOpts(true)} aria-label="Chat options">
           ⋯
         </button>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 0' }}>
-        {msgs.length === 0 && <div className="empty">Say hi to {f.display_name} 👋</div>}
+        {msgs.length === 0 && <div className="empty">Start yapping with {f.display_name} <Ico e="👋" /></div>}
         <AnimatePresence initial={false}>
           {msgs.map((m) => (
             <motion.div key={m.id} className={'msg' + (m.mine ? ' mine' : '')} initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
@@ -311,7 +317,7 @@ function Thread({ friendId }: { friendId: string }) {
                 {m.text}
                 <div className="tiny" style={{ opacity: 0.65, marginTop: 2 }}>
                   {new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                  {m.expiresAt && ` · 💨 ${Math.max(0, Math.round((m.expiresAt - Date.now()) / 1000))}s`}
+                  {m.expiresAt && <> · <Ico e="💨" /> {Math.max(0, Math.round((m.expiresAt - Date.now()) / 1000))}s</>}
                   {m === lastMine && m.readAt && ' · Seen'}
                 </div>
                 {m.reactions && Object.keys(m.reactions).length > 0 && (
@@ -357,7 +363,7 @@ function Thread({ friendId }: { friendId: string }) {
               <img src={u} alt="sticker" />
             </button>
           ))}
-          {stickers.length === 0 && <span className="tiny sub">Tap ＋ to make a sticker from a picture. Tap a friend's sticker to save it.</span>}
+          {stickers.length === 0 && <span className="tiny sub">Tap ＋ to make a sticker from a picture. Tap a sticker from the gang to save it.</span>}
           <input
             ref={stickIn}
             type="file"
@@ -380,13 +386,13 @@ function Thread({ friendId }: { friendId: string }) {
       </div>
       <div className="composer" style={{ padding: '8px 0 0' }}>
         <button className="iconbtn" onClick={() => fileIn.current?.click()} aria-label="Send photo">
-          📷
+          <Ico e="📷" />
         </button>
         <button className={'iconbtn' + (stickOpen ? ' on' : '')} onClick={() => setStickOpen((x) => !x)} aria-label="Stickers">
-          🖼️
+          <Ico e="🖼️" />
         </button>
         <button className="iconbtn" onClick={() => setPollOpen(true)} aria-label="Make a poll">
-          📊
+          <Ico e="📊" />
         </button>
         <input
           ref={fileIn}
@@ -400,18 +406,18 @@ function Thread({ friendId }: { friendId: string }) {
             await sendDM(friendId, { text: '', kind: 'image', data: await fileToDataURL(file), ttl: ttl || undefined })
           }}
         />
-        <input className="in" placeholder={ttl ? `💨 Disappears after ${TTLS.find((t) => t[0] === ttl)?.[1]}` : 'Message'} value={text} onChange={(e) => { setText(e.target.value); if (e.target.value) sendTyping(friendId) }} onKeyDown={(e) => e.key === 'Enter' && send()} />
+        <input className="in" placeholder={ttl ? `Disappears after ${TTLS.find((t) => t[0] === ttl)?.[1]}` : 'Message'} value={text} onChange={(e) => { setText(e.target.value); if (e.target.value) sendTyping(friendId) }} onKeyDown={(e) => e.key === 'Enter' && send()} />
         {text.trim() ? (
           <button className="iconbtn" style={{ background: 'var(--grad)' }} onClick={() => send()} aria-label="Send">
             ➤
           </button>
         ) : rec ? (
           <button className="btn danger sm" onClick={() => { rec.stop(); setRec(null) }}>
-            ⏹ {recSecs}s
+            <Ico e="⏹" /> {recSecs}s
           </button>
         ) : (
           <button className="iconbtn" onClick={startRec} aria-label="Voice note">
-            🎤
+            <Ico e="🎤" />
           </button>
         )}
       </div>
@@ -433,7 +439,7 @@ function Thread({ friendId }: { friendId: string }) {
         </div>
         {reactFor?.text && (
           <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => { navigator.clipboard?.writeText(reactFor.text); setReactFor(null); toast('Copied', '📋') }}>
-            📋 Copy text
+            <Ico e="📋" /> Copy text
           </button>
         )}
       </Sheet>
@@ -455,7 +461,7 @@ function Thread({ friendId }: { friendId: string }) {
       </Sheet>
       <Sheet open={opts} onClose={() => setOpts(false)} title="Chat options">
         <div className="col">
-          <b>💨 Disappearing messages</b>
+          <b><Ico e="💨" /> Disappearing messages</b>
           <div className="row wrap">
             {TTLS.map(([v, l]) => (
               <button key={v} className={'chip' + (ttl === v ? ' on' : '')} onClick={() => setTtl(v)}>
@@ -471,7 +477,7 @@ function Thread({ friendId }: { friendId: string }) {
               setOpts(false)
             }}
           >
-            🗑️ Delete chat on this device
+            <Ico e="🗑️" /> Delete chat on this device
           </button>
         </div>
       </Sheet>

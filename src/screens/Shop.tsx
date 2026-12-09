@@ -11,6 +11,7 @@ import { fmtPts as fmtP } from '../lib/shop'
 import { HeaderFx } from '../fx/HeaderFx'
 import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
 import { ScratchShop } from '../ui/ScratchCards'
+import { Ico } from '../ui/icons'
 
 export async function loadOwned(uid: string) {
   const { data } = await sb.from('zt_owned').select('item_id').eq('user_id', uid)
@@ -36,9 +37,9 @@ export default function Shop() {
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="seg" data-help="shop-mode">
-        <button className={mode === 'flair' ? 'on' : ''} onClick={() => setMode('flair')}>🛍️ Flair</button>
-        <button className={mode === 'badges' ? 'on' : ''} onClick={() => setMode('badges')}>🏅 Badge market</button>
-        <button className={mode === 'scratch' ? 'on' : ''} onClick={() => setMode('scratch')}>🎟️ Scratch-offs</button>
+        <button className={mode === 'flair' ? 'on' : ''} onClick={() => setMode('flair')}><Ico e="🛍" /> Drip</button>
+        <button className={mode === 'badges' ? 'on' : ''} onClick={() => setMode('badges')}><Ico e="🏅" /> Drip market</button>
+        <button className={mode === 'scratch' ? 'on' : ''} onClick={() => setMode('scratch')}><Ico e="🎟" /> Scratch-offs</button>
       </div>
       {mode === 'flair' ? (
         <FlairShop />
@@ -47,8 +48,8 @@ export default function Shop() {
       ) : (
         <>
           <div className="row between">
-            <h1 style={{ margin: 0 }}>Badge market</h1>
-            <b className="points" style={{ fontSize: '1.3em' }}>🪙 <PointsCounter value={me.points} /></b>
+            <h1 style={{ margin: 0 }}>Drip market</h1>
+            <b className="points" style={{ fontSize: '1.3em' }}><Ico e="🪙" /> <PointsCounter value={me.points} /></b>
           </div>
           <BadgeMarket />
         </>
@@ -77,7 +78,7 @@ function FlairShop() {
   const ownedCount = owned.size
 
   const buy = async (it: ShopItem) => {
-    if (!confirm(`Buy ${it.name} for ${fmtPts(it.price)} points? Points can't be refunded.`)) return
+    if (!confirm(`Buy ${it.name} for ${fmtPts(it.price)} aura? Aura can't be refunded.`)) return
     setBusy(true)
     const { data, error } = await sb.rpc('zt_buy_item', { p_item: it.id })
     setBusy(false)
@@ -87,7 +88,7 @@ function FlairShop() {
     sfx('done')
     if (it.slot === 'entrance') entranceBurst(it.glyphs?.[0] || '🎉')
     else confetti({ count: it.tier === 'mythic' ? 260 : it.tier === 'legendary' ? 180 : 100, emoji: it.glyphs?.[0] })
-    toast(`${it.name} unlocked and equipped!`, '🛍️')
+    toast(`Big W! ${it.name} unlocked and equipped`, '🛍️')
     await refreshMe()
   }
   const equip = async (s: Slot, id: string | null) => {
@@ -100,8 +101,8 @@ function FlairShop() {
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
-        <h1 style={{ margin: 0 }}>Flair shop</h1>
-        <b className="points" style={{ fontSize: '1.3em' }}>🪙 <PointsCounter value={me.points} /></b>
+        <h1 style={{ margin: 0 }}>Swag shop</h1>
+        <b className="points" style={{ fontSize: '1.3em' }}><Ico e="🪙" /> <PointsCounter value={me.points} /></b>
       </div>
 
       <motion.div className="card" style={{ position: 'relative', overflow: 'hidden' }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
@@ -144,7 +145,7 @@ function FlairShop() {
             </div>
             <TitleTag flair={preview} />
             <div className="tiny sub" style={{ marginTop: 6 }}>
-              {ownedCount} owned · collection worth 🪙 {fmtPts(me.flair_value || 0)}
+              {ownedCount} drip owned · collection worth <Ico e="🪙" /> {fmtPts(me.flair_value || 0)}
             </div>
             {item(preview.bubble)?.v && (
               <div className="bubble-prev" style={{ background: item(preview.bubble)!.v, display: 'inline-block', marginTop: 6 }}>
@@ -165,14 +166,14 @@ function FlairShop() {
           <div className="xpbar thin" style={{ height: 8 }}>
             <motion.i initial={{ width: 0 }} animate={{ width: Math.min(100, (me.points / next.price) * 100) + '%' }} transition={{ duration: 0.9 }} />
           </div>
-          <div className="tiny sub" style={{ marginTop: 4 }}>Workout rooms earn the fastest: about 1,200 points an hour, up to 3,000 with a streak and friends.</div>
+          <div className="tiny sub" style={{ marginTop: 4 }}>Workout rooms earn the fastest: about 1,200 aura an hour, up to 3,000 when you're locked in with a streak and the gang.</div>
         </div>
       )}
 
       <div className="tabs">
         {SLOTS.map((s) => (
           <button key={s.id} className={'chip' + (slot === s.id ? ' on' : '')} onClick={() => { setSlot(s.id); setSel(null) }}>
-            {s.icon} {s.name}
+            <Ico e={s.icon} /> {s.name}
           </button>
         ))}
       </div>
@@ -201,9 +202,9 @@ function FlairShop() {
               {has ? (
                 <span className="tiny sub">{on ? 'Equipped' : 'Owned'}</span>
               ) : streakLock ? (
-                <span className="tiny">🔥 {it.req_streak}-day streak · 🪙 {shortPts(it.price)}</span>
+                <span className="tiny"><Ico e="🔥" /> {it.req_streak}-day streak · <Ico e="🪙" /> {shortPts(it.price)}</span>
               ) : (
-                <span className={'price' + (can ? '' : ' cant')}>🪙 {fmtPts(it.price)}</span>
+                <span className={'price' + (can ? '' : ' cant')}><Ico e="🪙" /> {fmtPts(it.price)}</span>
               )}
             </motion.button>
           )
@@ -228,7 +229,7 @@ function FlairShop() {
             ) : off.has(sel.id) ? (
               <button className="btn" disabled>Not for sale</button>
             ) : me.points >= sel.price ? (
-              <button className="btn primary" disabled={busy} onClick={() => buy(sel)}>Buy · 🪙 {fmtPts(sel.price)}</button>
+              <button className="btn primary" disabled={busy} onClick={() => buy(sel)}>Buy · <Ico e="🪙" /> {fmtPts(sel.price)}</button>
             ) : (
               <button className="btn" disabled>Need {fmtPts(sel.price - me.points)} more</button>
             )}

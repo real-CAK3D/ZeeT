@@ -7,14 +7,16 @@ import { SOUNDBOARD, sfx, vibrate } from '../lib/sounds'
 import { roleRank } from '../lib/supabase'
 import { PollView, confetti, useNow } from '../ui/kit'
 import { fmt } from './PreJoin'
+import { Ico, iconize } from '../ui/icons'
+import { Play, Pause, RotateCcw, X, Eraser, Trash2, Save, Rewind, FastForward, Coins } from 'lucide-react'
 
 // ======================= TIMER (pomodoro / HIIT / countdown) =======================
 const PRESETS: { name: string; icon: string; kind: 'pomodoro' | 'interval' | 'countdown'; phases: Phase[]; rounds: number }[] = [
-  { name: 'Pomodoro 25/5', icon: '🍅', kind: 'pomodoro', phases: [{ label: 'Focus', secs: 1500, color: '#60a5fa' }, { label: 'Break', secs: 300, color: '#34d399' }], rounds: 4 },
-  { name: 'Deep work 50/10', icon: '🧠', kind: 'pomodoro', phases: [{ label: 'Focus', secs: 3000, color: '#818cf8' }, { label: 'Break', secs: 600, color: '#34d399' }], rounds: 3 },
+  { name: 'Pomodoro 25/5', icon: '⏱️', kind: 'pomodoro', phases: [{ label: 'Locked in', secs: 1500, color: '#60a5fa' }, { label: 'Break', secs: 300, color: '#34d399' }], rounds: 4 },
+  { name: 'Deep work 50/10', icon: '🧠', kind: 'pomodoro', phases: [{ label: 'Locked in', secs: 3000, color: '#818cf8' }, { label: 'Break', secs: 600, color: '#34d399' }], rounds: 3 },
   { name: 'HIIT 40/20 ×8', icon: '🔥', kind: 'interval', phases: [{ label: 'WORK', secs: 40, color: '#f97316' }, { label: 'Rest', secs: 20, color: '#22c55e' }], rounds: 8 },
   { name: 'Tabata 20/10 ×8', icon: '⚡', kind: 'interval', phases: [{ label: 'GO', secs: 20, color: '#ef4444' }, { label: 'Rest', secs: 10, color: '#22c55e' }], rounds: 8 },
-  { name: 'Plank 1 min', icon: '🪵', kind: 'countdown', phases: [{ label: 'Hold it', secs: 60, color: '#f59e0b' }], rounds: 1 },
+  { name: 'Plank 1 min', icon: '🏋️', kind: 'countdown', phases: [{ label: 'Hold it', secs: 60, color: '#f59e0b' }], rounds: 1 },
   { name: '5 min break', icon: '☕', kind: 'countdown', phases: [{ label: 'Break', secs: 300, color: '#34d399' }], rounds: 1 }
 ]
 
@@ -58,10 +60,10 @@ export function TimerView({ ses, big }: { ses: RoomSession; big?: boolean }) {
         <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--soft)" strokeWidth={10} fill="none" />
         <circle cx={size / 2} cy={size / 2} r={r} stroke={st.phase.color || 'var(--accent)'} strokeWidth={10} fill="none" strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={circ * (1 - frac)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
         <text x="50%" y="47%" textAnchor="middle" fill="var(--text)" fontSize={big ? 44 : 24} fontWeight={900}>
-          {st.done ? '🎉' : fmt(st.left * 1000)}
+          {st.done ? '✓' : fmt(st.left * 1000)}
         </text>
         <text x="50%" y={big ? '64%' : '68%'} textAnchor="middle" fill={st.phase.color || 'var(--sub)'} fontSize={big ? 18 : 12} fontWeight={800}>
-          {st.done ? 'Done!' : st.phase.label}
+          {st.done ? 'GG!' : st.phase.label}
         </text>
       </svg>
       <div className="tiny sub">
@@ -82,15 +84,15 @@ function TimerPanel({ ses }: { ses: RoomSession }) {
           <TimerView ses={ses} big />
           <div className="row" style={{ justifyContent: 'center' }}>
             {t.pausedAt ? (
-              <button className="btn primary" onClick={() => ses.dispatch({ t: 'timer/set', timer: { ...t, pausedTotal: t.pausedTotal + (Date.now() - t.pausedAt!), pausedAt: null } })}>▶ Resume</button>
+              <button className="btn primary" onClick={() => ses.dispatch({ t: 'timer/set', timer: { ...t, pausedTotal: t.pausedTotal + (Date.now() - t.pausedAt!), pausedAt: null } })}><Ico i={Play} /> Resume</button>
             ) : (
-              <button className="btn" onClick={() => ses.dispatch({ t: 'timer/set', timer: { ...t, pausedAt: Date.now() } })}>⏸ Pause</button>
+              <button className="btn" onClick={() => ses.dispatch({ t: 'timer/set', timer: { ...t, pausedAt: Date.now() } })}><Ico i={Pause} /> Pause</button>
             )}
-            <button className="btn" onClick={() => ses.dispatch({ t: 'timer/set', timer: { ...t, startedAt: Date.now(), pausedAt: null, pausedTotal: 0 } })}>↺ Restart</button>
-            <button className="btn danger" onClick={() => ses.dispatch({ t: 'timer/set', timer: null })}>✕</button>
+            <button className="btn" onClick={() => ses.dispatch({ t: 'timer/set', timer: { ...t, startedAt: Date.now(), pausedAt: null, pausedTotal: 0 } })}><Ico i={RotateCcw} /> Restart</button>
+            <button className="btn danger" aria-label="Stop timer" onClick={() => ses.dispatch({ t: 'timer/set', timer: null })}><Ico i={X} /></button>
           </div>
           <button className="btn sm" onClick={() => ses.dispatch({ t: 'activity/set', activity: ses.shared.get().activity === 'timer' ? null : 'timer' })}>
-            {ses.shared.get().activity === 'timer' ? 'Hide from stage' : '📺 Show big for everyone'}
+            {ses.shared.get().activity === 'timer' ? 'Hide from stage' : <><Ico e="📺" /> Show big for everyone</>}
           </button>
         </>
       ) : (
@@ -99,7 +101,7 @@ function TimerPanel({ ses }: { ses: RoomSession }) {
           <div className="grid3" style={{ gridTemplateColumns: '1fr 1fr' }}>
             {PRESETS.map((p) => (
               <motion.button key={p.name} whileTap={{ scale: 0.94 }} className="card tap" style={{ padding: 10, textAlign: 'left' }} onClick={() => start(p)}>
-                <div style={{ fontSize: 22 }}>{p.icon}</div>
+                <div style={{ fontSize: 22 }}><Ico e={p.icon} /></div>
                 <div className="small" style={{ fontWeight: 700 }}>{p.name}</div>
               </motion.button>
             ))}
@@ -135,26 +137,26 @@ function WorkoutPanel({ ses }: { ses: RoomSession }) {
   }, [allReady])
   return (
     <div className="col">
-      <h3>✅ Ready check</h3>
+      <h3><Ico e="✅" /> Vibe check</h3>
       {ready ? (
         <div className="card">
           <div className="row wrap">
             {everyone.map((u) => (
               <motion.span key={u} className={'chip' + (ready.yes.includes(u) ? ' on' : '')} animate={ready.yes.includes(u) ? { scale: [1, 1.2, 1] } : {}}>
-                {ready.yes.includes(u) ? '✅' : '⏳'} {names[u] || '🙂'}
+                <Ico e={ready.yes.includes(u) ? '✅' : '⏳'} /> {names[u] || '🙂'}
               </motion.span>
             ))}
           </div>
           <div className="row" style={{ marginTop: 10 }}>
             {!ready.yes.includes(me.id) && <button className="btn primary grow" onClick={() => ses.dispatch({ t: 'ready/yes', id: ready.id, uid: me.id })}>I'm ready!</button>}
-            {allReady && <b className="grow center">🚀 Everyone's ready!</b>}
+            {allReady && <b className="grow center"><Ico e="🚀" /> Everyone's ready. W!</b>}
             <button className="btn sm" onClick={() => ses.dispatch({ t: 'ready/start', ready: null })}>Clear</button>
           </div>
         </div>
       ) : (
-        <button className="btn" onClick={() => ses.dispatch({ t: 'ready/start', ready: { id: uid(), by: me.id, yes: [me.id], at: Date.now() } })}>Ask "everyone ready?"</button>
+        <button className="btn" onClick={() => ses.dispatch({ t: 'ready/start', ready: { id: uid(), by: me.id, yes: [me.id], at: Date.now() } })}>Start a vibe check ("everyone ready?")</button>
       )}
-      <h3>🔢 Rep counter</h3>
+      <h3><Ico e="🔢" /> Rep counter</h3>
       <div className="row" style={{ justifyContent: 'center', gap: 16 }}>
         <button className="iconbtn" style={{ width: 54, height: 54 }} onClick={() => ses.dispatch({ t: 'reps/set', uid: me.id, count: Math.max(0, mine - 1) })}>−</button>
         <motion.button
@@ -171,12 +173,12 @@ function WorkoutPanel({ ses }: { ses: RoomSession }) {
         >
           {mine}
         </motion.button>
-        <button className="iconbtn" style={{ width: 54, height: 54 }} onClick={() => ses.dispatch({ t: 'reps/set', uid: me.id, count: 0 })}>↺</button>
+        <button className="iconbtn" style={{ width: 54, height: 54 }} onClick={() => ses.dispatch({ t: 'reps/set', uid: me.id, count: 0 })} aria-label="Reset my count"><Ico i={RotateCcw} /></button>
       </div>
       <AnimatePresence>
         {board.map(([u, n], i) => (
           <motion.div key={u} layout className="row between small" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            <span>{['🥇', '🥈', '🥉'][i] || i + 1} {names[u] || 'Someone'}</span>
+            <span>{['🥇', '🥈', '🥉'][i] ? <Ico e={['🥇', '🥈', '🥉'][i]} /> : i + 1} {names[u] || 'Someone'}</span>
             <b>{n}</b>
           </motion.div>
         ))}
@@ -193,7 +195,7 @@ function TodoPanel({ ses }: { ses: RoomSession }) {
   const done = todos.filter((t) => t.done).length
   return (
     <div className="col">
-      <div className="small sub">Shared list: everyone can add and check off.</div>
+      <div className="small sub">Shared list: everyone can add and check off. Get locked in.</div>
       {todos.length > 0 && (
         <div className="xpbar" style={{ background: 'var(--soft)' }}>
           <motion.div style={{ background: 'var(--grad)' }} animate={{ width: (done / todos.length) * 100 + '%' }} />
@@ -300,11 +302,11 @@ export function Whiteboard({ ses }: { ses: RoomSession }) {
           <button key={c} onClick={() => { setColor(c); setErase(false) }} style={{ width: 26, height: 26, borderRadius: '50%', background: c, outline: !erase && color === c ? '3px solid var(--accent)' : '1px solid var(--line)', outlineOffset: 1 }} aria-label={c} />
         ))}
         <input type="range" min={2} max={20} value={size} onChange={(e) => setSize(+e.target.value)} style={{ width: 80 }} />
-        <button className={'chip' + (erase ? ' on' : '')} onClick={() => setErase(!erase)}>🧽</button>
-        <button className="chip" onClick={() => ses.dispatch({ t: 'wb/undo', by: ses.meProfile.id })}>↶</button>
-        <button className="chip" onClick={() => confirm('Clear the board for everyone?') && ses.dispatch({ t: 'wb/clear' })}>🗑️</button>
-        <button className="chip" onClick={() => { const a = document.createElement('a'); a.href = ref.current!.toDataURL('image/png'); a.download = 'zeet-board.png'; a.click() }}>💾</button>
-        <button className="chip" onClick={() => ses.dispatch({ t: 'activity/set', activity: null })}>✕ Close</button>
+        <button className={'chip' + (erase ? ' on' : '')} onClick={() => setErase(!erase)} aria-label="Eraser"><Ico i={Eraser} /></button>
+        <button className="chip" onClick={() => ses.dispatch({ t: 'wb/undo', by: ses.meProfile.id })} aria-label="Undo"><Ico e="↩" /></button>
+        <button className="chip" onClick={() => confirm('Clear the board for everyone?') && ses.dispatch({ t: 'wb/clear' })} aria-label="Clear board"><Ico i={Trash2} /></button>
+        <button className="chip" onClick={() => { const a = document.createElement('a'); a.href = ref.current!.toDataURL('image/png'); a.download = 'zeet-board.png'; a.click() }} aria-label="Save image"><Ico i={Save} /></button>
+        <button className="chip" onClick={() => ses.dispatch({ t: 'activity/set', activity: null })}><Ico i={X} /> Close</button>
       </div>
     </div>
   )
@@ -379,23 +381,23 @@ export function WatchTogether({ ses }: { ses: RoomSession }) {
     <div className="col" style={{ gap: 6, height: '100%' }}>
       <div style={{ flex: 1, minHeight: 180, borderRadius: 16, overflow: 'hidden', background: '#000', position: 'relative' }}>
         <div ref={holder} style={{ width: '100%', height: '100%' }} />
-        {!w && <div className="empty" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>Paste a YouTube link to watch together 🍿</div>}
+        {!w && <div className="empty" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>Paste a YouTube link to watch together <Ico e="🍿" /></div>}
       </div>
       <div className="row wrap" style={{ gap: 6 }}>
         <input className="in grow" style={{ minWidth: 160 }} placeholder="YouTube link" value={url} onChange={(e) => setUrl(e.target.value)} />
         <button className="btn sm" onClick={() => { const id = ytId(url); if (id) { open(id); setUrl('') } }}>Play</button>
         {w && (
           <>
-            <button className="chip" onClick={() => set({ t: Math.max(0, cur() - 10) })}>⏪ 10</button>
-            <button className="chip on" onClick={() => set({ playing: !w.playing })}>{w.playing ? '⏸' : '▶'}</button>
-            <button className="chip" onClick={() => set({ t: cur() + 10 })}>10 ⏩</button>
+            <button className="chip" onClick={() => set({ t: Math.max(0, cur() - 10) })}><Ico i={Rewind} /> 10</button>
+            <button className="chip on" onClick={() => set({ playing: !w.playing })} aria-label={w.playing ? 'Pause' : 'Play'}><Ico i={w.playing ? Pause : Play} /></button>
+            <button className="chip" onClick={() => set({ t: cur() + 10 })}>10 <Ico i={FastForward} /></button>
           </>
         )}
-        <button className="chip" onClick={() => ses.dispatch({ t: 'activity/set', activity: null })}>✕</button>
+        <button className="chip" onClick={() => ses.dispatch({ t: 'activity/set', activity: null })} aria-label="Close"><Ico i={X} /></button>
       </div>
       <div className="row wrap" style={{ gap: 6 }}>
         {LOFI.map((l) => (
-          <button key={l.id} className="chip" onClick={() => open(l.id)}>{l.name}</button>
+          <button key={l.id} className="chip" onClick={() => open(l.id)}>{iconize(l.name)}</button>
         ))}
       </div>
     </div>
@@ -417,23 +419,23 @@ function GamesPanel({ ses }: { ses: RoomSession }) {
   const colors = ['#8b5cf6', '#ec4899', '#f97316', '#22c55e', '#3b82f6', '#eab308', '#14b8a6', '#ef4444']
   return (
     <div className="col">
-      <h3>🎲 Dice</h3>
+      <h3><Ico e="🎲" /> Dice</h3>
       <div className="row">
         <select className="in" style={{ width: 'auto' }} value={dice} onChange={(e) => setDice(+e.target.value)}>
           {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} dice</option>)}
         </select>
         <button className="btn primary" onClick={() => ses.dispatch({ t: 'roll/set', roll: { by: ses.meProfile.id, name: ses.meProfile.display_name, faces: 6, values: Array.from({ length: dice }, () => 1 + Math.floor(Math.random() * 6)), at: Date.now() } })}>Roll</button>
-        <button className="btn" onClick={() => ses.dispatch({ t: 'roll/set', roll: { by: ses.meProfile.id, name: ses.meProfile.display_name, faces: 2, values: [1 + Math.floor(Math.random() * 2)], at: Date.now() } })}>🪙 Flip</button>
+        <button className="btn" onClick={() => ses.dispatch({ t: 'roll/set', roll: { by: ses.meProfile.id, name: ses.meProfile.display_name, faces: 2, values: [1 + Math.floor(Math.random() * 2)], at: Date.now() } })}><Ico i={Coins} /> Flip</button>
       </div>
       {roll && (
         <motion.div key={roll.at} className="card center" initial={{ rotate: -20, scale: 0.5 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring' }}>
-          <div style={{ fontSize: 44, letterSpacing: 6 }}>{roll.faces === 2 ? (roll.values[0] === 1 ? '🪙 Heads' : '🪙 Tails') : roll.values.map((v) => '⚀⚁⚂⚃⚄⚅'[v - 1]).join('')}</div>
+          <div style={{ fontSize: 44, letterSpacing: 6 }}>{roll.faces === 2 ? <><Ico i={Coins} /> {roll.values[0] === 1 ? 'Heads' : 'Tails'}</> : roll.values.map((v) => '⚀⚁⚂⚃⚄⚅'[v - 1]).join('')}</div>
           <div className="small sub">{roll.name} {roll.faces === 2 ? 'flipped' : `rolled ${roll.values.reduce((a, b) => a + b, 0)}`}</div>
         </motion.div>
       )}
-      <h3>🎡 Spinner</h3>
+      <h3><Ico e="🎡" /> Spinner</h3>
       <div style={{ position: 'relative', width: 220, height: 220, margin: '0 auto' }}>
-        <div style={{ position: 'absolute', left: '50%', top: -6, transform: 'translateX(-50%)', fontSize: 24, zIndex: 2 }}>🔻</div>
+        <div style={{ position: 'absolute', left: '50%', top: -6, transform: 'translateX(-50%)', fontSize: 24, zIndex: 2 }}><Ico e="🔻" /></div>
         <motion.svg key={spin?.at} viewBox="-100 -100 200 200" width={220} height={220} initial={{ rotate: 0 }} animate={{ rotate: rot }} transition={{ duration: 3.2, ease: [0.15, 0.6, 0.2, 1] }}>
           {options.map((o, i) => {
             const a0 = ((i * seg - 90) * Math.PI) / 180
@@ -463,10 +465,10 @@ function GamesPanel({ ses }: { ses: RoomSession }) {
 }
 function SpinResult({ spin }: { spin: NonNullable<ReturnType<RoomSession['shared']['get']>['spin']> }) {
   const now = useNow(300)
-  if (now - spin.at < 3200) return <div className="center sub">Spinning…</div>
+  if (now - spin.at < 3200) return <div className="center sub">Cooking…</div>
   return (
     <motion.div className="center" initial={{ scale: 0 }} animate={{ scale: 1 }} style={{ fontSize: '1.3em', fontWeight: 900 }}>
-      🎉 {spin.options[spin.result]}
+      <Ico e="🎉" /> {spin.options[spin.result]}
     </motion.div>
   )
 }
@@ -499,7 +501,7 @@ export function PollsPanel({ ses }: { ses: RoomSession }) {
                 p.by === ses.meProfile.id && (
                   <span className="row" style={{ gap: 4 }}>
                     {!p.closed && <button className="chip" onClick={() => { ses.dispatch({ t: 'poll/close', id: p.id }); confetti({ count: 70 }) }}>End</button>}
-                    <button className="chip" onClick={() => ses.dispatch({ t: 'poll/delete', id: p.id })}>🗑️</button>
+                    <button className="chip" onClick={() => ses.dispatch({ t: 'poll/delete', id: p.id })} aria-label="Delete poll"><Ico i={Trash2} /></button>
                   </span>
                 )
               }
@@ -515,7 +517,7 @@ export function PollsPanel({ ses }: { ses: RoomSession }) {
         ))}
         <div className="row">
           {opts.length < 8 && <button className="btn sm" onClick={() => setOpts([...opts, ''])}>+ Option</button>}
-          <button className={'chip' + (anon ? ' on' : '')} onClick={() => setAnon(!anon)}>🙈 Anonymous</button>
+          <button className={'chip' + (anon ? ' on' : '')} onClick={() => setAnon(!anon)}><Ico e="🙈" /> Anonymous</button>
         </div>
         <button
           className="btn primary"
@@ -617,14 +619,14 @@ export function ActivitiesPanel({ ses }: { ses: RoomSession }) {
             if (t === 'watch' || t === 'board') ses.dispatch({ t: 'activity/set', activity: t === 'watch' ? 'watch' : 'whiteboard' })
             setTab(t)
           }}>
-            {LABEL[t]}
+            {iconize(LABEL[t])}
           </button>
         ))}
       </div>
       {mode === 'study' && (
         <div className="setrow">
           <div className="grow">
-            <b>🎯 Focus mode</b>
+            <b><Ico e="🎯" /> Locked in mode</b>
             <div className="tiny sub">Silences sounds, reactions and chat pings for everyone</div>
           </div>
           <button className={'toggle' + (focus ? ' on' : '')} onClick={() => ses.dispatch({ t: 'focus/set', on: !focus })} />
@@ -637,7 +639,7 @@ export function ActivitiesPanel({ ses }: { ses: RoomSession }) {
       {tab === 'polls' && <PollsPanel ses={ses} />}
       {tab === 'sounds' && <SoundPanel ses={ses} />}
       {tab === 'breakout' && <BreakoutPanel ses={ses} />}
-      {(tab === 'watch' || tab === 'board') && <div className="small sub">Opened on the main stage for everyone. Close it there with ✕.</div>}
+      {(tab === 'watch' || tab === 'board') && <div className="small sub">Opened on the main stage for everyone. Close it there with the close button.</div>}
     </div>
   )
 }

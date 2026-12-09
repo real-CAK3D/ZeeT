@@ -10,6 +10,7 @@ import { ParticleNetwork } from '../fx/ParticleNetwork'
 import Counter from '../fx/bits/Counter'
 import { frameProps, item, nameProps, type Flair } from '../lib/shop'
 import { roles, roleByKey, badgesOf, config, type RoleDef } from '../lib/roles'
+import { iconize, Ico } from './icons'
 
 /** open someone's profile card from anywhere */
 export const openProfile = (uid: string) => window.dispatchEvent(new CustomEvent('zeet:profile', { detail: uid }))
@@ -159,7 +160,7 @@ export function Sheet({ open, onClose, children, title, portal }: { open: boolea
             <div className="grab" />
             {title && (
               <div className="row between" style={{ marginBottom: 12 }}>
-                <h3 style={{ margin: 0, fontSize: '1.2em' }}>{title}</h3>
+                <h3 style={{ margin: 0, fontSize: '1.2em' }}>{iconize(title)}</h3>
                 <button className="iconbtn" onClick={onClose} aria-label="Close">✕</button>
               </div>
             )}
@@ -179,8 +180,8 @@ export function Toasts() {
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div key={t.id} className="toast" initial={{ y: -30, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -20, opacity: 0 }} layout>
-            {t.icon && <span style={{ fontSize: 22 }}>{t.icon}</span>}
-            <span className="grow">{t.text}</span>
+            {t.icon && <span className="toast-ic">{iconize(t.icon)}</span>}
+            <span className="grow">{iconize(t.text)}</span>
             {t.action && (
               <button
                 className="btn primary sm"
@@ -464,7 +465,7 @@ export function PollView({
   const showResults = myChoice !== null || closed || !!reveal
   return (
     <div>
-      <h3 style={{ fontSize: '1.1em' }}>📊 {q}</h3>
+      <h3 style={{ fontSize: '1.1em' }}><Ico e="📊" /> {q}</h3>
       {options.map((o, i) => {
         const pct = total ? Math.round((counts[i] / total) * 100) : 0
         const win = closed && counts[i] === max && max > 0
@@ -483,7 +484,7 @@ export function PollView({
             <span>
               {win && (
                 <motion.span initial={{ scale: 0, rotate: -40 }} animate={{ scale: [0, 1.4, 1], rotate: 0 }} style={{ display: 'inline-block', marginRight: 6 }}>
-                  👑
+                  <Ico e="👑" />
                 </motion.span>
               )}
               {o} {myChoice === i && '✓'}

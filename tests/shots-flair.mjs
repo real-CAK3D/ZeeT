@@ -15,7 +15,7 @@ try {
   await page.getByPlaceholder('Your name').fill('Flair Tester')
   await page.locator('input.in').nth(1).fill('t_flair' + Math.floor(Math.random() * 1e5))
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Start hanging out' }).click()
+  await page.getByRole('button', { name: 'Pull up', exact: true }).click()
   await page.getByText("Who's around").waitFor({ timeout: 15000 })
   console.log('GRANT_ME=' + (await page.evaluate(() => JSON.parse(localStorage.getItem('zeet-auth')).user.id)))
   for (let i = 0; i < 60 && !existsSync('G:/ZeeT-work/go.txt'); i++) await page.waitForTimeout(2000)

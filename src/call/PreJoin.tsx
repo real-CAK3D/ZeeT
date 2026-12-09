@@ -6,6 +6,8 @@ import { settings } from '../lib/settings'
 import { MODE_THEMES } from '../lib/theme'
 import { getCam, getMic, levelMeter } from './media'
 import { useNow } from '../ui/kit'
+import { Ico } from '../ui/icons'
+import { Mic, MicOff, Video, VideoOff, X } from 'lucide-react'
 
 export default function PreJoin({ room, onJoin, onCancel }: { room: Room; onJoin: (mic: boolean, cam: boolean) => void; onCancel: () => void }) {
   const s = settings.get()
@@ -59,11 +61,11 @@ export default function PreJoin({ room, onJoin, onCancel }: { room: Room; onJoin
           <div className="grow">
             <h3 style={{ margin: 0, fontSize: '1.25em' }}>{room.name}</h3>
             <div className="small sub">
-              {th.icon} {th.label} {room.locked && '· 🔒 locked'} · {inside.length ? `${inside.length} inside` : 'nobody here yet'}
+              <Ico e={th.icon} /> {th.label} {room.locked && <>· <Ico e="🔒" /> locked</>} · {inside.length ? `${inside.length} inside` : 'nobody here yet, be early'}
             </div>
           </div>
           <button className="iconbtn" onClick={onCancel} aria-label="Close">
-            ✕
+            <Ico i={X} />
           </button>
         </div>
         <div style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', background: 'var(--card)', aspectRatio: '16/10', display: 'grid', placeItems: 'center' }}>
@@ -83,7 +85,7 @@ export default function PreJoin({ room, onJoin, onCancel }: { room: Room; onJoin
               const f = friends.find((x) => x.profile.id === o.uid)
               return (
                 <span key={o.uid} className="chip">
-                  {f ? `${f.profile.avatar} ${f.profile.display_name}` : '🙂 someone'}
+                  {f ? `${f.profile.avatar} ${f.profile.display_name}` : <><Ico e="🙂" /> someone</>}
                 </span>
               )
             })}
@@ -91,24 +93,24 @@ export default function PreJoin({ room, onJoin, onCancel }: { room: Room; onJoin
         )}
         {room.rules && (
           <div className="card small" style={{ marginTop: 10, whiteSpace: 'pre-wrap' }}>
-            📋 <b>Rules:</b> {room.rules}
+            <Ico e="📋" /> <b>Rules:</b> {room.rules}
           </div>
         )}
         {deadline && (
           <div className="small" style={{ marginTop: 8, color: late ? 'var(--danger)' : 'var(--warn)' }}>
-            ⏰ {late ? 'The join deadline has passed.' : `Doors close in ${fmt(deadline - now)}`}
+            <Ico e="⏰" /> {late ? 'The join deadline has passed.' : `Doors close in ${fmt(deadline - now)}`}
           </div>
         )}
         <div className="row" style={{ justifyContent: 'center', margin: '16px 0 10px', gap: 14 }}>
           <button className={'cbtn' + (mic ? '' : ' off')} onClick={() => setMic(!mic)} aria-label="Toggle mic">
-            {mic ? '🎙️' : '🔇'}
+            <Ico i={mic ? Mic : MicOff} />
           </button>
           <button className={'cbtn' + (cam ? '' : ' off')} onClick={() => setCam(!cam)} aria-label="Toggle camera">
-            {cam ? '📹' : '🚫'}
+            <Ico i={cam ? Video : VideoOff} />
           </button>
         </div>
         <button className="btn primary block" disabled={late} onClick={() => onJoin(mic, cam)} style={{ fontSize: '1.1em', padding: 14 }}>
-          {inside.length ? 'Join the hangout' : 'Start the hangout'} →
+          {inside.length ? 'Pull up to the hangout' : 'Start the hangout'} →
         </button>
       </motion.div>
     </motion.div>

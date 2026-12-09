@@ -21,6 +21,7 @@ import { listDevices, getCam, levelMeter } from '../call/media'
 import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag, RoleBadges } from '../ui/kit'
 import { NowPlayingEditor } from '../ui/NowPlaying'
 import { SupportCenter } from '../ui/Support'
+import { Ico, iconize } from '../ui/icons'
 
 type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'danger'
 const SECS: [Sec, string][] = [
@@ -38,7 +39,7 @@ const SECS: [Sec, string][] = [
   ['danger', '⚠️ Danger zone']
 ]
 
-function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
+function Row({ title, desc, children }: { title: React.ReactNode; desc?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="setrow">
       <div className="grow">
@@ -68,7 +69,7 @@ export default function Settings() {
       <div className="tabs">
         {SECS.map(([id, l]) => (
           <button key={id} className={'chip' + (sec === id ? ' on' : '')} onClick={() => setSec(id)}>
-            {l}
+            {iconize(l)}
           </button>
         ))}
       </div>
@@ -105,7 +106,7 @@ function ProfileSec() {
           <div className="sub small">@{me.handle} · <span className="lvl">LVL {lvl}</span> · {me.xp} XP</div>
         </div>
       </div>
-      <button className="btn" onClick={() => openProfile(me.id)}>👀 Preview my profile card</button>
+      <button className="btn" onClick={() => openProfile(me.id)}><Ico e="👀" /> Preview my profile card</button>
       <ImagesEditor />
       <label className="small sub">Display name (shown with @{me.handle})</label>
       <div className="row">
@@ -113,12 +114,12 @@ function ProfileSec() {
         <button className="btn" onClick={() => updateProfile({ display_name: name.trim() || me.display_name })}>Save</button>
       </div>
       <AboutEditor />
-      <label className="small sub">Status</label>
+      <label className="small sub">Vibe</label>
       <div className="row">
         <input className="in grow" placeholder="e.g. cramming for finals 😵" value={status} maxLength={80} onChange={(e) => setStatus(e.target.value)} />
         <button className="btn" onClick={() => updateProfile({ status_text: status })}>Save</button>
       </div>
-      <button className="btn" onClick={() => setNp(true)}>🎮🎵 Now playing (games & music)</button>
+      <button className="btn" onClick={() => setNp(true)}><Ico e="🎮" /> <Ico e="🎵" /> Now playing (games & music)</button>
       <label className="small sub">Avatar</label>
       <div className="tabs">
         {EMOJIS.map((e) => (
@@ -139,7 +140,7 @@ function ProfileSec() {
           ))}
         </select>
       </Row>
-      <Row title="Birthday" desc="Friends get a confetti banner on your day">
+      <Row title="Birthday" desc="Your gang gets a confetti banner on your day">
         <input className="in" type="date" style={{ width: 'auto' }} value={me.birthday || ''} onChange={(e) => updateProfile({ birthday: e.target.value || null })} />
       </Row>
       <TagsEditor />
@@ -171,13 +172,13 @@ function ImagesEditor() {
     <div className="imged">
       <label className="imged-header" style={me.header_url ? { backgroundImage: `url(${me.header_url})` } : { background: `linear-gradient(135deg, ${me.color}, var(--accent2))` }}>
         <input type="file" accept="image/*" hidden onChange={(e) => up('header', e.target.files?.[0])} />
-        <span className="chip">{busy === 'header' ? 'Uploading…' : '🖼️ Change header'}</span>
+        <span className="chip">{busy === 'header' ? 'Uploading…' : <><Ico e="🖼" /> Change header</>}</span>
       </label>
       <div className="row" style={{ marginTop: -34, paddingLeft: 14, alignItems: 'flex-end' }}>
         <label style={{ cursor: 'pointer', position: 'relative' }}>
           <input type="file" accept="image/*" hidden onChange={(e) => up('avatar', e.target.files?.[0])} />
           <Avatar emoji={me.avatar} color={me.color} size={76} url={me.avatar_url} flair={me.flair} />
-          <span className="imged-cam">{busy === 'avatar' ? '⏳' : '📷'}</span>
+          <span className="imged-cam">{busy === 'avatar' ? <Ico e="⏳" /> : <Ico e="📷" />}</span>
         </label>
         <div className="row wrap" style={{ gap: 6 }}>
           {me.avatar_url && <button className="chip" onClick={() => updateProfile({ avatar_url: null })}>Use emoji instead</button>}
@@ -194,11 +195,11 @@ function AboutEditor() {
   const [pron, setPron] = useState(me.pronouns || '')
   return (
     <>
-      <label className="small sub">About me</label>
+      <label className="small sub">Lore</label>
       <textarea className="in" rows={3} maxLength={300} placeholder="What are you into? What are you working on?" value={about} onChange={(e) => setAbout(e.target.value)} />
       <div className="row">
         <input className="in grow" placeholder="Pronouns (optional)" maxLength={20} value={pron} onChange={(e) => setPron(e.target.value)} />
-        <button className="btn" onClick={() => updateProfile({ about: about.trim(), pronouns: pron.trim() }).then(() => toast('Saved', '✅'))}>Save</button>
+        <button className="btn" onClick={() => updateProfile({ about: about.trim(), pronouns: pron.trim() }).then(() => toast('Bet, saved.', '✅'))}>Save</button>
       </div>
       <div className="tiny sub right">{about.length}/300</div>
     </>
@@ -217,11 +218,11 @@ function TagsEditor() {
   }
   return (
     <div className="col" style={{ gap: 8 }}>
-      <h3 style={{ margin: '10px 0 0' }}>🎮 Gamertags</h3>
+      <h3 style={{ margin: '10px 0 0' }}><Ico e="🎮" /> Gamertags</h3>
       {used.map((p) => (
         <div key={p.id} className="row" style={{ gap: 8 }}>
           <span className="tagicon" style={{ background: p.color }}>
-            {p.slug ? <img src={iconUrl(p.slug)} alt="" width={16} height={16} /> : p.emoji}
+            {p.slug ? <img src={iconUrl(p.slug)} alt="" width={16} height={16} /> : <Ico e={p.emoji} />}
           </span>
           <input className="in grow" placeholder={p.placeholder} value={tags[p.id] || ''} maxLength={40} onChange={(e) => setTags({ ...tags, [p.id]: e.target.value })} onBlur={() => save(tags)} aria-label={p.name} />
           <button
@@ -249,14 +250,14 @@ function TagsEditor() {
                 setAdding(false)
               }}
             >
-              {p.slug ? <img src={iconUrl(p.slug)} alt="" width={14} height={14} style={{ background: p.color, borderRadius: 4, padding: 1, verticalAlign: -2 }} /> : p.emoji} {p.name}
+              {p.slug ? <img src={iconUrl(p.slug)} alt="" width={14} height={14} style={{ background: p.color, borderRadius: 4, padding: 1, verticalAlign: -2 }} /> : <Ico e={p.emoji} />} {p.name}
             </button>
           ))}
         </div>
       ) : (
-        unused.length > 0 && <button className="btn sm" onClick={() => setAdding(true)}>➕ Add a platform</button>
+        unused.length > 0 && <button className="btn sm" onClick={() => setAdding(true)}><Ico e="➕" /> Add a platform</button>
       )}
-      <Row title="Show gamertags to everyone" desc="Off = only friends can see them">
+      <Row title="Show gamertags to everyone" desc="Off = only your gang can see them">
         <Toggle on={me.tags_public} onChange={(v) => updateProfile({ tags_public: v })} />
       </Row>
     </div>
@@ -269,12 +270,12 @@ function SocialsEditor() {
   const save = (l: typeof list) => updateProfile({ socials: l.filter((x) => x.handle.trim()).map((x) => ({ id: x.id, handle: x.handle.trim().slice(0, 120) })).slice(0, 10) })
   return (
     <div className="col" style={{ gap: 8 }}>
-      <h3 style={{ margin: '10px 0 0' }}>🔗 Socials & websites</h3>
+      <h3 style={{ margin: '10px 0 0' }}><Ico e="🔗" /> Socials & websites</h3>
       {list.map((x, i) => {
         const so = SOCIALS.find((y) => y.id === x.id)!
         return (
           <div key={i} className="row" style={{ gap: 8 }}>
-            <span className="tagicon" style={{ background: so.color }}>{so.slug ? <img src={iconUrl(so.slug)} alt="" width={16} height={16} /> : '🌐'}</span>
+            <span className="tagicon" style={{ background: so.color }}>{so.slug ? <img src={iconUrl(so.slug)} alt="" width={16} height={16} /> : <Ico e="🌐" />}</span>
             <input
               className="in grow"
               placeholder={so.id === 'website' ? 'yoursite.com' : '@handle'}
@@ -302,7 +303,7 @@ function SocialsEditor() {
         <div className="row wrap" style={{ gap: 6 }}>
           {SOCIALS.map((so) => (
             <button key={so.id} className="chip" onClick={() => setList([...list, { id: so.id, handle: '' }])} title={'Add ' + so.name}>
-              {so.slug ? <img src={iconUrl(so.slug)} alt="" width={14} height={14} style={{ background: so.color, borderRadius: 4, padding: 1, verticalAlign: -2 }} /> : '🌐'} {so.name}
+              {so.slug ? <img src={iconUrl(so.slug)} alt="" width={14} height={14} style={{ background: so.color, borderRadius: 4, padding: 1, verticalAlign: -2 }} /> : <Ico e="🌐" />} {so.name}
             </button>
           ))}
         </div>
@@ -318,13 +319,13 @@ function CardEditor() {
   const show = me.showcase || []
   return (
     <div className="col" style={{ gap: 8 }}>
-      <h3 style={{ margin: '10px 0 0' }}>🪪 Profile card</h3>
+      <h3 style={{ margin: '10px 0 0' }}><Ico e="🪪" /> Profile card</h3>
       <div className="row wrap" style={{ gap: 6 }}>
         {CARD_STYLES.map((c) => {
           const locked = (c.level || 0) > lvl
           return (
             <button key={c.id} className={'chip' + (me.card_style === c.id ? ' on' : '')} disabled={locked} onClick={() => updateProfile({ card_style: c.id })}>
-              {c.name} {locked && `🔒 ${c.level}`}
+              {c.name} {locked && <><Ico e="🔒" /> {c.level}</>}
             </button>
           )
         })}
@@ -369,7 +370,7 @@ function LookSec() {
             >
               <div style={{ height: 34, borderRadius: 10, background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})` }} />
               <div className="small" style={{ marginTop: 6, fontWeight: 700 }}>{p.name}</div>
-              {locked && <div className="tiny">🔒 Level {p.level}</div>}
+              {locked && <div className="tiny"><Ico e="🔒" /> Level {p.level}</div>}
             </motion.button>
           )
         })}
@@ -411,8 +412,8 @@ function LookSec() {
           <option value="rooms">Rooms</option>
           <option value="chats">Chats</option>
           <option value="board">Board</option>
-          <option value="friends">Friends</option>
-          <option value="progress">Progress</option>
+          <option value="friends">Gang</option>
+          <option value="progress">Grind</option>
         </select>
       </Row>
       <Row title="Sort my rooms">
@@ -432,13 +433,13 @@ function LookSec() {
       <Row title="Tap sparks" desc="A little burst of sparks wherever you tap">
         <Toggle on={s.clickSparks !== false} onChange={(v) => settings.set({ clickSparks: v })} />
       </Row>
-      <Row title="Bug button" desc="The 🐞 in the corner for reporting problems (also in Support)">
+      <Row title="Bug button" desc="The bug icon in the corner for reporting problems (also in Support)">
         <Toggle on={s.showBug !== false} onChange={(v) => settings.set({ showBug: v })} />
       </Row>
-      <Row title="Help button" desc="The ❓ in the corner that explains what things do">
+      <Row title="Help button" desc="The help icon in the corner that explains what things do">
         <Toggle on={s.showHelp !== false} onChange={(v) => settings.set({ showHelp: v })} />
       </Row>
-      <button className="btn" onClick={() => confetti()}>🎉 Test confetti</button>
+      <button className="btn" onClick={() => confetti()}><Ico e="🎉" /> Test confetti</button>
     </div>
   )
 }
@@ -499,7 +500,7 @@ function AVSec() {
           <button className="btn" onClick={() => setTesting(false)}>Stop test</button>
         </div>
       ) : (
-        <button className="btn primary" onClick={() => setTesting(true)}>🎥 Test camera & mic</button>
+        <button className="btn primary" onClick={() => setTesting(true)}><Ico e="🎥" /> Test camera & mic</button>
       )}
       {pick(devs.cams, s.camId, 'camId', 'Camera')}
       {pick(devs.mics, s.micId, 'micId', 'Microphone')}
@@ -527,10 +528,10 @@ function AVSec() {
       <Row title="Voice changer" desc="Fun for gaming nights">
         <select className="in" style={{ width: 'auto' }} value={s.voiceFx} onChange={(e) => settings.set({ voiceFx: e.target.value as never })}>
           <option value="none">Normal</option>
-          <option value="robot">🤖 Robot</option>
-          <option value="alien">👽 Alien</option>
-          <option value="radio">📻 Radio</option>
-          <option value="cave">🕳️ Cave echo</option>
+          <option value="robot">Robot</option>
+          <option value="alien">Alien</option>
+          <option value="radio">Radio</option>
+          <option value="cave">Cave echo</option>
         </select>
       </Row>
       <Row title="Noise suppression" desc="Filters out fans, typing and background noise"><Toggle on={s.noiseSuppression} onChange={(v) => settings.set({ noiseSuppression: v })} /></Row>
@@ -548,9 +549,9 @@ function PushRow() {
   const set = settings.use()
   const [busy, setBusy] = useState(false)
   if (!pushSupported())
-    return <div className="tiny sub">📵 Phone notifications aren't available in this browser. On iPhone, add ZeeT to your Home Screen, then open it from there.</div>
+    return <div className="tiny sub"><Ico e="📵" /> Phone notifications aren't available in this browser. On iPhone, add ZeeT to your Home Screen, then open it from there.</div>
   return (
-    <Row title="📲 Phone notifications" desc="Get DMs and calls on this device even when ZeeT is closed. Message text is never sent, just who it's from.">
+    <Row title={<><Ico e="📲" /> Phone notifications</>} desc="Get DMs and calls on this device even when ZeeT is closed. Message text is never sent, just who it's from.">
       <Toggle
         on={set.pushOn}
         onChange={async (v) => {
@@ -582,10 +583,10 @@ function AlertsSec() {
       {perm !== 'granted' && typeof Notification !== 'undefined' && (
         <button className="btn primary" onClick={() => Notification.requestPermission().then(setPerm)}>Allow notifications</button>
       )}
-      <Row title="Friend & room alerts"><Toggle on={set.notifyFriends} onChange={(v) => settings.set({ notifyFriends: v })} /></Row>
+      <Row title="Gang & room alerts"><Toggle on={set.notifyFriends} onChange={(v) => settings.set({ notifyFriends: v })} /></Row>
       <PushRow />
       <Row title="Message alerts"><Toggle on={set.notifyDMs} onChange={(v) => { settings.set({ notifyDMs: v }); syncPush() }} /></Row>
-      <Row title="Call alerts" desc="When a friend rings you into a room"><Toggle on={set.notifyCalls} onChange={(v) => { settings.set({ notifyCalls: v }); syncPush() }} /></Row>
+      <Row title="Call alerts" desc="When someone in your gang rings you into a room"><Toggle on={set.notifyCalls} onChange={(v) => { settings.set({ notifyCalls: v }); syncPush() }} /></Row>
       <Row title="Event reminders"><Toggle on={set.notifyEvents} onChange={(v) => { settings.set({ notifyEvents: v }); syncPush() }} /></Row>
       <h3>People</h3>
       {s.friends.filter((f) => f.status === 'accepted').map((f) => (
@@ -625,7 +626,7 @@ function PrivacySec() {
   }, [s.blocked])
   return (
     <div className="col">
-      <h3>🔢 Passcode on this device</h3>
+      <h3><Ico e="🔢" /> Passcode on this device</h3>
       <p className="tiny sub">Asks for a code when ZeeT opens. Stored only on this device.</p>
       {has ? (
         <>
@@ -638,7 +639,7 @@ function PrivacySec() {
             </select>
           </Row>
           <div className="row">
-            <button className="btn" onClick={() => app.set({ locked: true })}>🔒 Lock now</button>
+            <button className="btn" onClick={() => app.set({ locked: true })}><Ico e="🔒" /> Lock now</button>
             <button className="btn danger" onClick={() => { clearPasscode(); setHas(false); toast('Passcode removed', '🔓') }}>Remove passcode</button>
           </div>
         </>
@@ -672,13 +673,13 @@ function PrivacySec() {
         </div>
       )}
       <div className="sep" />
-      <Row title="👻 Ghost mode" desc="Look offline to everyone while you use ZeeT">
+      <Row title={<><Ico e="👻" /> Ghost mode</>} desc="Look offline to everyone while you use ZeeT">
         <Toggle on={me.ghost} onChange={(v) => updateProfile({ ghost: v })} />
       </Row>
-      <Row title="👀 Read receipts" desc="Let friends see “Seen” when you've read their messages">
+      <Row title={<><Ico e="👀" /> Read receipts</>} desc="Let your gang see “Seen” when you've read their messages">
         <Toggle on={set.readReceipts !== false} onChange={(v) => settings.set({ readReceipts: v })} />
       </Row>
-      <Row title="💨 Disappearing messages by default">
+      <Row title={<><Ico e="💨" /> Disappearing messages by default</>}>
         <select className="in" style={{ width: 'auto' }} value={set.disappearingDefault} onChange={(e) => settings.set({ disappearingDefault: +e.target.value })}>
           <option value={0}>Off</option>
           <option value={60}>1 minute</option>
@@ -686,10 +687,10 @@ function PrivacySec() {
           <option value={86400}>1 day</option>
         </select>
       </Row>
-      <Row title="🚨 Panic button" desc="In a call, tap 🫣 (or press Esc twice) to cut your camera and mic and lock ZeeT instantly">
-        <span className="chip">🫣</span>
+      <Row title={<><Ico e="🚨" /> Panic button</>} desc={<>In a call, tap <Ico e="🫣" /> (or press Esc twice) to cut your camera and mic and lock ZeeT instantly</>}>
+        <span className="chip"><Ico e="🫣" /></span>
       </Row>
-      <h3>🚫 Blocked</h3>
+      <h3><Ico e="🚫" /> Blocked</h3>
       {blocked.length === 0 && <div className="small sub">Nobody blocked.</div>}
       {blocked.map((b) => (
         <Row key={b.id} title={`${b.avatar} ${b.display_name}`}>
@@ -725,10 +726,10 @@ function DataSec() {
           a.click()
         }}
       >
-        💾 Export my messages
+        <Ico e="💾" /> Export my messages
       </button>
       <button className="btn danger" onClick={async () => { if (confirm('Delete every message saved on this device?')) { await db.msgs.clear(); setCount(0); toast('Cleared', '🧹') } }}>
-        🧹 Clear all messages on this device
+        <Ico e="🧹" /> Clear all messages on this device
       </button>
       <button className="btn" onClick={() => { if (confirm('Reset all settings to default?')) settings.set(defaultSettings) }}>
         ↺ Reset settings
@@ -798,7 +799,7 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
       <RoleBadges p={me} size={64} />
       {staff && (
         <button className="btn primary" onClick={() => go('admin')}>
-          🛠️ Open the admin page
+          <Ico e="🛠" /> Open the admin page
         </button>
       )}
       <h3 style={{ margin: '6px 0 0' }}>Username</h3>
@@ -808,12 +809,12 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
           Save
         </button>
       </div>
-      <div className="tiny sub">@{u || '...'} · friends add you with this. Your display name is in Profile.</div>
+      <div className="tiny sub">@{u || '...'} · your gang adds you with this. Your display name is in Profile.</div>
 
       <h3 style={{ margin: '10px 0 0' }}>{me.has_login ? 'Change password' : 'Set a password'}</h3>
       {!me.has_login && (
         <div className="card small" style={{ borderColor: 'var(--warn)' }}>
-          ⚠️ Right now this account only lives on this device. Set a password so you can log in on your phone, another computer, or after clearing your browser.
+          <Ico e="⚠" /> Right now this account only lives on this device. Set a password so you can log in on your phone, another computer, or after clearing your browser.
         </div>
       )}
       <form className="col" onSubmit={(e) => (e.preventDefault(), savePw())}>
@@ -842,7 +843,7 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
       </button>
 
       <button className="btn ghost" style={{ color: 'var(--danger)' }} onClick={onDanger}>
-        ⚠️ Danger zone: delete account and more →
+        <Ico e="⚠" /> Danger zone: delete account and more →
       </button>
     </div>
   )
@@ -853,8 +854,8 @@ function DataExport() {
   const [busy, setBusy] = useState(false)
   return (
     <div className="col" style={{ gap: 6, marginTop: 10 }}>
-      <h3 style={{ margin: 0 }}>📦 Your data</h3>
-      <div className="tiny sub">Download everything ZeeT keeps about you as a file: profile, friends, rooms, points, badges, stats, tickets and more.</div>
+      <h3 style={{ margin: 0 }}><Ico e="📦" /> Your data</h3>
+      <div className="tiny sub">Download everything ZeeT keeps about you as a file: profile, gang, rooms, aura, badges, stats, tickets and more.</div>
       <label className="row small" style={{ gap: 8 }}>
         <input type="checkbox" checked={msgs} onChange={(e) => setMsgs(e.target.checked)} />
         Include the messages saved on this device
@@ -874,7 +875,7 @@ function DataExport() {
           setBusy(false)
         }}
       >
-        {busy ? 'Packing…' : '⬇️ Download my data'}
+        {busy ? 'Packing…' : <><Ico e="⬇" /> Download my data</>}
       </button>
     </div>
   )
@@ -902,7 +903,7 @@ function DangerSec() {
     })
   const clearMessages = () =>
     run('msgs', async () => {
-      if (!confirm('Delete all chat messages saved on this device? Your friends keep their copies.')) return
+      if (!confirm('Delete all chat messages saved on this device? Your gang keeps their copies.')) return
       await db.msgs.clear()
       window.dispatchEvent(new CustomEvent('zeet:msgs'))
       toast('Messages on this device cleared', '🧹')
@@ -939,20 +940,20 @@ function DangerSec() {
   return (
     <div className="col dangerzone">
       <div className="row" style={{ gap: 10 }}>
-        <span style={{ fontSize: 28 }}>⚠️</span>
+        <span style={{ fontSize: 28 }}><Ico e="⚠" /></span>
         <div>
           <h3 style={{ margin: 0, color: 'var(--danger)' }}>Danger zone</h3>
           <div className="tiny sub">These can't be undone. Take a breath before tapping.</div>
         </div>
       </div>
       {item('Log out everywhere', 'Signs you out on every device, including this one.', 'Log out all', 'all', logoutEverywhere)}
-      {item('Clear messages on this device', 'Deletes the chat history saved here. Friends keep theirs.', 'Clear', 'msgs', clearMessages)}
+      {item('Clear messages on this device', 'Deletes the chat history saved here. Your gang keeps theirs.', 'Clear', 'msgs', clearMessages)}
       {item('Reset settings', 'Puts look & feel, sounds and alerts on this device back to the start.', 'Reset', 'reset', resetSettings)}
       <div className="dangerrow col" style={{ alignItems: 'stretch' }}>
         <div>
           <b>Delete my account</b>
           <div className="tiny sub">
-            Permanently deletes your profile, friends, points, flair, badges, posts and everything else linked to your account from ZeeT's servers. Messages already on your friends' devices stay with them.
+            Permanently deletes your profile, gang, aura, drip, badges, posts and everything else linked to your account from ZeeT's servers. Messages already on your gang's devices stay with them.
           </div>
         </div>
         <input className="in" placeholder={`Type ${me.handle} to confirm`} value={del} onChange={(e) => setDel(e.target.value)} autoCapitalize="none" />
@@ -1005,11 +1006,11 @@ function UpdateRow() {
   const u = updates.use()
   return u.ready ? (
     <button className="btn primary" onClick={applyUpdate}>
-      ✨ Install update{u.next ? ` v${u.next.version} (build ${u.next.build})` : ''}
+      <Ico e="✨" /> Install update{u.next ? ` v${u.next.version} (build ${u.next.build})` : ''}
     </button>
   ) : (
     <button className="btn" disabled={u.checking} onClick={() => checkForUpdate(true)}>
-      {u.checking ? 'Checking…' : '🔄 Check for updates'}
+      {u.checking ? 'Checking…' : <><Ico e="🔄" /> Check for updates</>}
     </button>
   )
 }
@@ -1026,42 +1027,42 @@ function AboutSec() {
         <img src="/icon-192.png" alt="" style={{ width: 64, borderRadius: 16 }} />
         <div>
           <b style={{ fontSize: '1.2em' }}>ZeeT</b>
-          <div className="small sub">Version {VERSION} · build {BUILD} · made for friends</div>
+          <div className="small sub">Version {VERSION} · build {BUILD} · made for the gang</div>
           <div className="tiny sub">Commit {COMMIT}</div>
         </div>
       </div>
       <UpdateRow />
       <div className="row wrap">
         <button className="btn" onClick={startTour}>
-          🧭 Take the tour again
+          <Ico e="🧭" /> Take the tour again
         </button>
         <button className="btn" onClick={() => setHelp(true)}>
-          ❓ Help mode
+          <Ico e="❓" /> Help mode
         </button>
       </div>
       <div className="row wrap">
-        <button className="btn sm ghost" onClick={() => setDoc('conduct')}>📜 Code of Conduct</button>
-        <button className="btn sm ghost" onClick={() => setDoc('terms')}>📄 Terms of Service</button>
-        <button className="btn sm ghost" onClick={() => setDoc('privacy')}>🔐 Privacy Policy</button>
+        <button className="btn sm ghost" onClick={() => setDoc('conduct')}><Ico e="📜" /> Code of Conduct</button>
+        <button className="btn sm ghost" onClick={() => setDoc('terms')}><Ico e="📄" /> Terms of Service</button>
+        <button className="btn sm ghost" onClick={() => setDoc('privacy')}><Ico e="🔐" /> Privacy Policy</button>
       </div>
       <LegalSheet id={doc} onClose={() => setDoc(null)} />
       {standalone ? (
-        <div className="small">✅ You're using the installed app.</div>
+        <div className="small"><Ico e="✅" /> You're using the installed app.</div>
       ) : s.installPrompt ? (
-        <button className="btn primary" onClick={() => s.installPrompt!.prompt()}>📲 Install ZeeT</button>
+        <button className="btn primary" onClick={() => s.installPrompt!.prompt()}><Ico e="📲" /> Install ZeeT</button>
       ) : isIOS ? (
-        <div className="card small">On iPhone/iPad: tap <b>Share</b> <span className="kbd">⬆️</span> in Safari, then <b>Add to Home Screen</b>.</div>
+        <div className="card small">On iPhone/iPad: tap <b>Share</b> <span className="kbd"><Ico e="⬆" /></span> in Safari, then <b>Add to Home Screen</b>.</div>
       ) : (
         <div className="card small">Use your browser menu → <b>Install app</b> or <b>Add to Home screen</b>. On Mac Safari: File → Add to Dock.</div>
       )}
-      <button className="btn" onClick={() => setQr(true)}>🔳 QR to get the app on another device</button>
+      <button className="btn" onClick={() => setQr(true)}><Ico e="🔳" /> QR to get the app on another device</button>
       <Sheet open={qr} onClose={() => setQr(false)} title="Get ZeeT">
         <div className="col center" style={{ alignItems: 'center' }}>
           <QR text={APP_URL} />
           <div className="small sub">{APP_URL.replace('https://', '')}</div>
         </div>
       </Sheet>
-      <p className="tiny sub">Calls connect directly between friends (peer-to-peer), so they're private and free. Best with up to about 6 people with cameras on at once.</p>
+      <p className="tiny sub">Calls connect directly between you and your gang (peer-to-peer), so they're private and free. Best with up to about 6 people with cameras on at once.</p>
       <div className="tiny sub about-credits">
         <b>{COPYRIGHT}</b> ZeeT and its name, logo and design belong to {OWNER}.
         <br />

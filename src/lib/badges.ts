@@ -1,4 +1,4 @@
-// Art badges: community-voted ones, limited runs with serial numbers, automatic rules, and the points market.
+// Art badges: community-voted ones, limited runs with serial numbers, automatic rules, and the aura market.
 import { sb } from './supabase'
 import { createStore } from './store'
 
@@ -104,7 +104,7 @@ export function howToEarn(b: Badge) {
   if (r?.type === 'age') return `Have your account for ${r.days} days${r.min_days ? ` and be active on ${r.min_days} days` : ''}.`
   if (r?.type === 'collector') return `Own ${r.count} or more badges.`
   if (r?.type === 'active') return `Be a regular: ${need(r.min_days, r.min_minutes)}.`
-  if (b.votable) return `Friends vote it onto you (${b.votes_needed || 'enough'} votes).`
+  if (b.votable) return `Your gang votes it onto you (${b.votes_needed || 'enough'} votes).`
   return 'Handed out by the ZeeT team.'
 }
 const fmtDay = (d: string) => new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })

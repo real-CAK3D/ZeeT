@@ -4,6 +4,7 @@ import { app, toast, refreshMe } from '../lib/app'
 import { badgeCat, loadBadges, ownedBy, tallyFor, voteBadge, listBadge, buyBadge, loadMarket, rarity, howToEarn, type Badge, type OwnedBadge, type Tally, type Listing, type Trade } from '../lib/badges'
 import { Sheet, confetti, timeAgo } from './kit'
 import { fmtPts } from '../lib/shop'
+import { Ico } from './icons'
 
 /** one badge picture, with its serial number for limited runs */
 export function BadgeImg({ b, size = 64, serial, dim }: { b: Badge; size?: number; serial?: number; dim?: boolean }) {
@@ -69,7 +70,7 @@ export function BadgeShelf({ uid, isMe, onClose }: { uid: string; isMe: boolean;
         <div className="row" style={{ gap: 6 }}>
           {!isMe && (
             <button className="btn sm" onClick={() => setVote(true)} data-help="vote-badges">
-              🗳️ Vote badges
+              <Ico e="🗳" /> Vote badges
             </button>
           )}
           {isMe && (
@@ -81,12 +82,12 @@ export function BadgeShelf({ uid, isMe, onClose }: { uid: string; isMe: boolean;
                 app.set({ tab: 'shop' })
               }}
             >
-              🏪 Badge market
+              <Ico e="🏪" /> Drip market
             </button>
           )}
         </div>
       </div>
-      {owned && !mine.length && <div className="tiny sub">{isMe ? 'No badges yet. Friends can vote them onto you, and limited ones come from events and the market.' : 'No badges yet. Vote one onto them!'}</div>}
+      {owned && !mine.length && <div className="tiny sub">{isMe ? 'No badges yet. Nothing here yet, no cap. Your gang can vote them onto you, and limited ones come from events and the drip market.' : 'No badges yet. Vote one onto them!'}</div>}
       <div className="bshelf">
         {mine.map(({ o, b }, i) => (
           <motion.button key={b.key} className="bcell" onClick={() => setInfo({ b, serial: o.serial })} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: i * 0.03 }}>
@@ -117,7 +118,7 @@ function VoteSheet({ uid, onClose, owned, onAwarded }: { uid: string; onClose: (
       setTally({ ...tally, [b.key]: { badge_key: b.key, votes: r.votes, needed: r.needed, mine: !t?.mine } })
       if (r.status === 'awarded') {
         confetti({ count: 140 })
-        toast(`Enough votes: they earned ${b.name}!`, '🏅')
+        toast(`Enough votes, they earned ${b.name}. Goated!`, '🏅')
         onAwarded()
         loadBadges()
       } else if (r.status === 'sold_out') toast('Enough votes, but that run is sold out', '🙈')
@@ -180,11 +181,11 @@ export function BadgeMarket() {
 
   async function buy(l: Listing) {
     const b = byKey(l.badge_key)
-    if (!b || !confirm(`Buy ${b.name}${l.serial ? ' #' + l.serial : ''} for ${fmtPts(l.price)} points from ${l.seller}? Trades are final.`)) return
+    if (!b || !confirm(`Buy ${b.name}${l.serial ? ' #' + l.serial : ''} for ${fmtPts(l.price)} aura from ${l.seller}? Trades are final.`)) return
     try {
       const r = await buyBadge(l.user_id, l.badge_key, l.price)
       confetti({ count: 180 })
-      toast(`${b.name} #${r.serial} is yours!`, '🏅')
+      toast(`Big W! ${b.name} #${r.serial} is yours`, '🏅')
       refreshMe()
       load()
     } catch (e: any) {
@@ -196,7 +197,7 @@ export function BadgeMarket() {
       if (listed) await listBadge(o.badge_key, null)
       else {
         const p = Math.round(+(price[o.badge_key] || '').replace(/[^\d]/g, ''))
-        if (!(p >= 100)) return toast('Set a price of at least 100 points', '🤔')
+        if (!(p >= 100)) return toast('Set a price of at least 100 aura', '🤔')
         await listBadge(o.badge_key, p)
       }
       toast(listed ? 'Taken off the market' : 'Listed on the market', listed ? '↩️' : '🏪')
@@ -210,7 +211,7 @@ export function BadgeMarket() {
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="card small">
-        🏪 Limited badges are numbered (#1, #2…) and only a few exist, so they're worth a lot. Buy and sell them for points. The market keeps {fee}% of each sale to keep points from piling up.
+        <Ico e="🏪" /> Limited badges are numbered (#1, #2…) and only a few exist, so they're worth a lot. Buy and sell them for aura. The drip market keeps {fee}% of each sale to keep aura from piling up.
       </div>
       <div className="seg">
         {(
@@ -226,7 +227,7 @@ export function BadgeMarket() {
           </button>
         ))}
       </div>
-      {!m && <div className="card sub">Loading the market…</div>}
+      {!m && <div className="card sub">Cooking the market…</div>}
       {m && tab === 'sale' && (
         <div className="mgrid">
           {!m.listings.length && <div className="card sub">Nothing for sale right now.</div>}
@@ -245,7 +246,7 @@ export function BadgeMarket() {
                 <div className="tiny sub ellipsis">{own ? 'Your listing' : l.seller}</div>
                 {ls && <div className="tiny sub">Last sold {fmtPts(ls.price)}</div>}
                 <button className="btn primary sm" disabled={own || me.points < l.price} onClick={() => buy(l)}>
-                  🪙 {fmtPts(l.price)}
+                  <Ico e="🪙" /> {fmtPts(l.price)}
                 </button>
               </div>
             )
@@ -269,7 +270,7 @@ export function BadgeMarket() {
                   <div className="tiny sub">
                     {rarity(b).label} · got it {timeAgo(o.awarded_at)} ago{o.via === 'trade' ? ' (bought)' : ''}
                   </div>
-                  {listed && <div className="tiny">Listed for 🪙 {fmtPts(listed.price)}</div>}
+                  {listed && <div className="tiny">Listed for <Ico e="🪙" /> {fmtPts(listed.price)}</div>}
                 </div>
                 {!b.tradable ? (
                   <span className="tiny sub">Not tradable</span>
@@ -307,7 +308,7 @@ export function BadgeMarket() {
                     · {t.seller_name || 'someone'} → {t.buyer_name || 'someone'}
                   </span>
                 </span>
-                <b>🪙 {fmtPts(t.price)}</b>
+                <b><Ico e="🪙" /> {fmtPts(t.price)}</b>
                 <span className="tiny sub">{timeAgo(t.at)}</span>
               </div>
             )
