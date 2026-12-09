@@ -6,10 +6,11 @@ import { roles, can, loadRoles, topPosition, PERMS, EFFECTS, config, saveConfig,
 import { Avatar, Name, RoleBadge, RoleArt, RoleBadges, Toggle, openProfile, timeAgo } from '../ui/kit'
 import { ModPanel, restrictionOf } from '../ui/Moderation'
 import { Tickets, BadgesAdmin, Transcripts, AuditLog, ShopAdmin, ROLE_ART_EXTRA } from './AdminExtra'
+import { ScratchAdmin } from './AdminScratch'
 
 const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`).concat(ROLE_ART_EXTRA)
 
-type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'shop' | 'app' | 'services'
+type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'shop' | 'scratch' | 'app' | 'services'
 
 // Supabase / Vercel free-tier limits, for the usage bars
 const DB_LIMIT = 500 * 1024 * 1024
@@ -30,6 +31,7 @@ export default function Admin() {
     ['transcripts', '📜 Transcripts', 'view_transcripts'],
     ['audit', '🕵️ Audit log', 'view_audit'],
     ['shop', '🛍️ Shop items', 'manage_app'],
+    ['scratch', '🎟️ Scratch & Lotto', 'manage_app'],
     ['app', '🎛️ App settings', 'manage_app'],
     ['services', '🔑 Services & keys', 'manage_services']
   ]
@@ -61,6 +63,7 @@ export default function Admin() {
         {sec === 'transcripts' && <Transcripts />}
         {sec === 'audit' && <AuditLog />}
         {sec === 'shop' && <ShopAdmin />}
+        {sec === 'scratch' && <ScratchAdmin />}
         {sec === 'app' && <AppSettings />}
         {sec === 'services' && <Services />}
       </motion.div>

@@ -10,6 +10,7 @@ import { BadgeMarket } from '../ui/Badges'
 import { fmtPts as fmtP } from '../lib/shop'
 import { HeaderFx } from '../fx/HeaderFx'
 import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
+import { ScratchShop } from '../ui/ScratchCards'
 
 export async function loadOwned(uid: string) {
   const { data } = await sb.from('zt_owned').select('item_id').eq('user_id', uid)
@@ -27,16 +28,22 @@ export function entranceBurst(glyph: string) {
 
 export default function Shop() {
   const me = app.use((s) => s.me)!
-  const [mode, setMode] = useState<'flair' | 'badges'>(() => (sessionStorage.getItem('zeet:shop-mode') === 'badges' ? 'badges' : 'flair'))
+  const [mode, setMode] = useState<'flair' | 'badges' | 'scratch'>(() => {
+    const m = sessionStorage.getItem('zeet:shop-mode')
+    return m === 'badges' || m === 'scratch' ? m : 'flair'
+  })
   useEffect(() => sessionStorage.removeItem('zeet:shop-mode'), [])
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="seg" data-help="shop-mode">
         <button className={mode === 'flair' ? 'on' : ''} onClick={() => setMode('flair')}>🛍️ Flair</button>
         <button className={mode === 'badges' ? 'on' : ''} onClick={() => setMode('badges')}>🏅 Badge market</button>
+        <button className={mode === 'scratch' ? 'on' : ''} onClick={() => setMode('scratch')}>🎟️ Scratch-offs</button>
       </div>
       {mode === 'flair' ? (
         <FlairShop />
+      ) : mode === 'scratch' ? (
+        <ScratchShop />
       ) : (
         <>
           <div className="row between">

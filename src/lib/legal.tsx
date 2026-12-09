@@ -3,10 +3,11 @@ import { OWNER } from './brand'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-09'
+export const LEGAL_VERSION = '2026-12-09.2'
 export const LEGAL_UPDATED = 'December 9, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'New points games: scratch-off tickets, the ZeeT Lotto and a monthly pool. They use points only, which have no money value.',
   'ZeeT is owned and run by ZayneCreations, who is named in these documents.',
   "Phone notifications: if you turn them on, we keep your device's notification address so we can tell you about messages, calls and events.",
   'Bug reports attach the app version, the screen you were on, your device type and recent errors, plus a screenshot if you add one.',
@@ -100,6 +101,10 @@ export function Terms() {
       <p>
         Points, XP, levels, flair and badges are just for fun inside ZeeT. They have no money value and can never be sold or traded for real money. Some badges are limited (only a set number will exist) and some can be traded with other people for points on the badge market: trades are final, and the market keeps a small fee. Badges handed out automatically go to people who really use the app, decided by our rules. We may change, rebalance or reset points and badges, and we can remove anything gained by cheating, extra accounts or bugs.
       </p>
+      <H>4a. Scratch-offs, the ZeeT Lotto and the monthly pool</H>
+      <p>
+        These are games played with points only. You can't pay real money for points, tickets or entries, and nothing you win can be cashed out. Results are random and decided by our server when you buy a ticket. There's a daily limit on tickets. The monthly pool is drawn on the 1st of each month: one ticket wins the whole pool. We may change prices, prizes, chances and limits at any time, and we can cancel wins that came from cheating, extra accounts or bugs.
+      </p>
       <H>5. Staff, support and moderation</H>
       <p>
         ZeeT staff can warn you, remove content, take away badges or features, mute you (you can't send messages), time you out (you can't post or join calls), or ban accounts that break the rules. You'll see the reason when it happens. To check reports, staff with permission can read saved messages (see the Privacy Policy). You can contact staff or appeal a decision in Settings → Support; support and moderators can pass a ticket up to the admins and creators. We try to be fair, but we decide what's allowed.
@@ -143,7 +148,7 @@ export function Privacy() {
           <b>Account:</b> a private sign-in ID, and if you set one, a scrambled (hashed) version of your password. We never see your actual password.
         </li>
         <li>
-          <b>Your activity in the app:</b> friends, blocks, rooms and groups you're in, board posts and reactions, event RSVPs, points, XP, streaks, flair you own, gifts, roles and badges, badge votes you cast, how many minutes you spend in calls, and how many minutes a day you have the app open (used for streaks, rewards and badges like Day One).
+          <b>Your activity in the app:</b> friends, blocks, rooms and groups you're in, board posts and reactions, event RSVPs, points, XP, streaks, flair you own, gifts, roles and badges, badge votes you cast, scratch-off tickets and what they won, what you put into the monthly pool, how many minutes you spend in calls, and how many minutes a day you have the app open (used for streaks, rewards and badges like Day One).
         </li>
         <li>
           <b>Saved messages (safety records):</b> a copy of every private message and every room chat message is saved on our servers for <b>90 days</b>, including disappearing messages. We save the text, who sent it, who it went to and when. Photos and voice notes are saved only as a note that one was sent, not the photo or audio itself. These records are put together into one file per day. Only staff with the "read transcripts" permission (admins and creators) can search or read them, only to check reports and stop abuse, and every search and download is logged so staff can't snoop without it showing. After 90 days they're deleted automatically.
