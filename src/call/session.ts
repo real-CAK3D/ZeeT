@@ -7,7 +7,8 @@ import { playJoin, sfx, SOUNDBOARD, vibrate } from '../lib/sounds'
 import { P2PEngine, type CallEngine, type Signal } from './engine'
 import { getMic, getCam, voiceFx, backgroundFx, levelMeter, type VoicePipe, type VideoPipe } from './media'
 import { reduce, emptyShared, type Action, type Shared } from './shared'
-import { app, chatXp, refreshMe } from '../lib/app'
+import { app, chatXp, refreshMe, cleanCard } from '../lib/app'
+import type { GameCard } from '../lib/commands'
 import { restrictionOf } from '../ui/Moderation'
 
 const toastEv = (text: string, icon: string) => window.dispatchEvent(new CustomEvent('zeet:toast', { detail: { text, icon } }))
@@ -70,6 +71,7 @@ function cleanRoomMsg(raw: any, roomId: string): LocalMsg | null {
     text: typeof raw.text === 'string' ? raw.text.slice(0, 4000) : '',
     name: typeof raw.name === 'string' ? raw.name.slice(0, 60) : '',
     ts: Number.isFinite(raw.ts) ? Math.min(raw.ts, Date.now() + 60000) : Date.now(),
+    game: raw.kind === 'game' ? cleanCard(raw.game) : undefined,
     mine: false
   }
 }
@@ -721,6 +723,23 @@ export class RoomSession {
     chatXp()
     // safety record (see Privacy Policy): room chat is peer-to-peer, so the sender files a copy
     sb.rpc('zt_log_room_chat', { p_room: this.room.id, p_text: text, p_kind: kind }).then(() => {}, () => {})
+  }
+  /** a slash-command card everyone in the room sees */
+  async sendCard(card: GameCard) {
+    if (appBlocked()) {
+      toastEv("You can't send messages right now", '🔇')
+      return
+    }
+    const m: LocalMsg = { id: uid(), thread: 'room:' + this.room.id, from: this.meProfile.id, name: this.meProfile.display_name, avatar: this.meProfile.avatar, text: card.title + ': ' + card.text, kind: 'game', game: { ...card, by: this.meProfile.id, byName: this.meProfile.display_name }, ts: Date.now(), mine: true }
+    await saveMsg(m)
+    this.store.set((s) => ({ chat: [...s.chat, m].slice(-300) }))
+    this.send('chat', m as unknown as Record<string, unknown>)
+    sb.rpc('zt_log_room_chat', { p_room: this.room.id, p_text: m.text, p_kind: 'text' }).then(() => {}, () => {})
+  }
+  /** a card only I see (bot replies) */
+  localCard(card: GameCard) {
+    const m: LocalMsg = { id: uid(), thread: 'room:' + this.room.id, from: this.meProfile.id, text: card.text, kind: 'game', game: card, ts: Date.now(), mine: true }
+    this.store.set((s) => ({ chat: [...s.chat, m].slice(-300) }))
   }
   react(emoji: string) {
     this.addReaction(emoji, this.meProfile.id, this.meProfile.display_name)

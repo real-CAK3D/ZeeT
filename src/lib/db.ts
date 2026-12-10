@@ -9,7 +9,7 @@ export type LocalMsg = {
   avatar?: string
   bubble?: string
   text: string
-  kind: 'text' | 'image' | 'gif' | 'voice' | 'system' | 'sticker' | 'poll'
+  kind: 'text' | 'image' | 'gif' | 'voice' | 'system' | 'sticker' | 'poll' | 'game'
   data?: string // dataURL for image / voice
   ts: number
   expiresAt?: number // disappearing
@@ -17,6 +17,8 @@ export type LocalMsg = {
   readAt?: number
   reactions?: Record<string, string> // user id -> emoji
   poll?: { q: string; options: string[]; votes: Record<string, number> }
+  /** slash-command result card (game moves, rolls, custom commands) */
+  game?: import('./commands').GameCard
   mine?: boolean
 }
 

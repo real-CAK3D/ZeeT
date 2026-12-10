@@ -95,6 +95,7 @@ export const SOCIALS: { id: string; name: string; slug: string; color: string; u
   { id: 'instagram', name: 'Instagram', slug: 'instagram', color: '#e1306c', url: (h) => `https://instagram.com/${h}` },
   { id: 'tiktok', name: 'TikTok', slug: 'tiktok', color: '#111', url: (h) => `https://tiktok.com/@${h}` },
   { id: 'youtube', name: 'YouTube', slug: 'youtube', color: '#ff0000', url: (h) => `https://youtube.com/@${h}` },
+  { id: 'twitch', name: 'Twitch', slug: 'twitch', color: '#9146ff', url: (h) => `https://twitch.tv/${h}` },
   { id: 'x', name: 'X', slug: 'x', color: '#111', url: (h) => `https://x.com/${h}` },
   { id: 'snapchat', name: 'Snapchat', slug: 'snapchat', color: '#fffc00', url: (h) => `https://snapchat.com/add/${h}` },
   { id: 'spotify', name: 'Spotify', slug: 'spotify', color: '#1db954', url: (h) => (h.startsWith('http') ? h : `https://open.spotify.com/user/${h}`) },

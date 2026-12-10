@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { SocialPreviews } from './SocialPreview'
 import { AnimatePresence, motion } from 'motion/react'
 import { sb, type Profile } from '../lib/supabase'
 import { app, toast, sendToUserLive, refreshMe } from '../lib/app'
@@ -387,6 +388,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                       </div>
                     </div>
                   )}
+                  <SocialPreviews socials={socials} twitchTag={tagsVisible ? (p.gamertags as Record<string, string> | null)?.twitch : undefined} />
                   {p.birthday && <div className="tiny sub"><Ico e="🎂" /> Birthday {new Date(p.birthday + 'T12:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</div>}
                 </div>
               )}

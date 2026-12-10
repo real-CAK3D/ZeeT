@@ -35,6 +35,7 @@ import Call from './call/Call'
 import PreJoin from './call/PreJoin'
 import { Ico } from './ui/icons'
 import { Ringer } from './call/Ringer'
+import { BotSheet } from './ui/Slash'
 import { gangMap } from './lib/gangmap'
 const GangMap = lazy(() => import('./ui/GangMap'))
 import { checkRinging } from './lib/calls'
@@ -324,6 +325,7 @@ export default function App() {
       </AnimatePresence>
       {roomDetail && s.me && <RoomDetail roomId={roomDetail} onClose={() => setRoomDetail(null)} />}
       {s.me && <Ringer />}
+      {s.me && <BotSheet />}
       {s.me && mapOpen && (
         <Suspense fallback={null}>
           <GangMap />

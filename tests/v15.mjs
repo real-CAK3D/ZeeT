@@ -106,10 +106,10 @@ try {
 
   // ---------- room-mate DM ----------
   await C.goto(`${BASE}/?dm=${a}`)
-  ok('room-mate thread opens', await vis(C.getByPlaceholder(/^Message$|Disappears/), 15000))
+  ok('room-mate thread opens', await vis(C.getByPlaceholder(/^Message( \(type \/\))?$|Disappears/), 15000))
   ok('no call buttons for non-gang', !(await C.getByRole('button', { name: 'Video call' }).count()))
-  await C.getByPlaceholder(/^Message$|Disappears/).first().fill('yo from your room')
-  await C.getByPlaceholder(/^Message$|Disappears/).first().press('Enter')
+  await C.getByPlaceholder(/^Message( \(type \/\))?$|Disappears/).first().fill('yo from your room')
+  await C.getByPlaceholder(/^Message( \(type \/\))?$|Disappears/).first().press('Enter')
   await A.goto(BASE)
   await nav(A, 'Chats')
   ok('A lists room-mate DM', await vis(A.locator('h3', { hasText: 'From your rooms' }), 20000))
@@ -124,8 +124,8 @@ try {
   await sw.click()
   ok('room DM switch off', await A.locator('.setrow', { hasText: 'DMs from people in my rooms' }).locator('[role=switch][aria-checked=false]').waitFor({ timeout: 8000 }).then(() => true, () => false))
   await A.waitForTimeout(1000)
-  await C.getByPlaceholder(/^Message$|Disappears/).first().fill('second try')
-  await C.getByPlaceholder(/^Message$|Disappears/).first().press('Enter')
+  await C.getByPlaceholder(/^Message( \(type \/\))?$|Disappears/).first().fill('second try')
+  await C.getByPlaceholder(/^Message( \(type \/\))?$|Disappears/).first().press('Enter')
   ok('blocked after switch off', await vis(C.getByText(/only take DMs from their gang/), 10000))
 
   // ---------- grouped settings tabs + keep screen on ----------

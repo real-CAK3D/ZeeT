@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ContactRound } from 'lucide-react'
+import { ContactsSheet } from '../ui/Contacts'
 import { motion } from 'motion/react'
 import { app, addFriend, acceptFriend, removeFriend, blockUser, report, sendToUserLive, toast } from '../lib/app'
 import { APP_URL } from '../lib/supabase'
@@ -23,13 +25,18 @@ export default function Friends() {
   const outgoing = s.friends.filter((f) => !f.incoming && f.status === 'pending')
   const friends = s.friends.filter((f) => f.status === 'accepted').sort((a, b) => Number(!!s.online[b.profile.id]) - Number(!!s.online[a.profile.id]))
   const sel = s.friends.find((f) => f.profile.id === menu)?.profile
+  const [contacts, setContacts] = useState(false)
 
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
         <h1>Gang</h1>
-        <button className="btn" onClick={openGangMap}><Ico e="🗺️" /> Gang map</button>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="btn" onClick={() => setContacts(true)} aria-label="Phone contacts"><Ico i={ContactRound} /> Contacts</button>
+          <button className="btn" onClick={openGangMap}><Ico e="🗺️" /> Gang map</button>
+        </div>
       </div>
+      <ContactsSheet open={contacts} onClose={() => setContacts(false)} />
       <div className="card row wrap">
         <div className="grow" style={{ minWidth: 170 }}>
           <div className="small sub">Your gang code</div>

@@ -15,6 +15,8 @@ import { fileToDataURL } from '../screens/Chats'
 import { NowPlayingLine } from '../ui/NowPlaying'
 import { restrictionOf } from '../ui/Moderation'
 import { Ico } from '../ui/icons'
+import { SlashMenu, GameCardView } from '../ui/Slash'
+import { runSlash, textCommand } from '../lib/commands'
 import { Mic, MicOff, Video as VideoIcon, VideoOff, ScreenShare, Hand, Smile, MessageCircle, Dices, Users, PhoneOff, Maximize, Ellipsis, Send, X, Footprints, Blend, Square, LayoutGrid, Presentation, Volume2, Camera } from 'lucide-react'
 
 const QUICK = ['👍', '😂', '❤️', '🔥', '👏', '😮', '🎉', '💀', '🙌', '😭', '💯', '🤯']
@@ -325,6 +327,26 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
   const groups = shared.groups
   const myGroup = groups?.[me.id] ?? ''
   const visiblePeers = Object.values(st.peers).filter((p) => (groups?.[p.uid] ?? '') === myGroup)
+  const sendRoom = async () => {
+    const t = chatText.trim()
+    if (!t) return
+    setChatText('')
+    if (t.startsWith('/')) {
+      const asText = textCommand(t)
+      if (asText) return ses.sendChat(asText)
+      const done = await runSlash(t, {
+        where: 'room',
+        people: Object.values(st.peers).map((p) => ({ id: p.uid, name: p.name })),
+        post: (card) => ses.sendCard(card),
+        local: (card) => ses.localCard(card)
+      }).catch((e) => {
+        toast('Command failed: ' + (e as Error).message, '⚠️')
+        return true
+      })
+      if (done) return
+    }
+    ses.sendChat(t)
+  }
   const tiles: TileInfo[] = []
   if (st.me) {
     tiles.push({ key: 'me', p: st.me, stream: st.localCam, isScreen: false, isMe: true })
@@ -559,16 +581,21 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                     {st.chat.map((m) => (
                       <div key={m.id} className={'msg' + (m.mine ? ' mine' : '')}>
                         {!m.mine && <span style={{ fontSize: 22 }}>{m.avatar}</span>}
-                        <div className="bubble" style={bubbleBg({ bubble: m.bubble }) ? { background: bubbleBg({ bubble: m.bubble }), color: '#fff' } : undefined}>
-                          {!m.mine && <div className="tiny" style={{ fontWeight: 800, opacity: 0.8 }}>{m.name}</div>}
-                          {m.kind === 'image' && m.data && <img src={m.data} alt="" />}
-                          {m.text}
-                        </div>
+                        {m.kind === 'game' && m.game ? (
+                          <div className="bubble bubble-game"><GameCardView g={m.game} from={m.from} mine={m.mine} /></div>
+                        ) : (
+                          <div className="bubble" style={bubbleBg({ bubble: m.bubble }) ? { background: bubbleBg({ bubble: m.bubble }), color: '#fff' } : undefined}>
+                            {!m.mine && <div className="tiny" style={{ fontWeight: 800, opacity: 0.8 }}>{m.name}</div>}
+                            {m.kind === 'image' && m.data && <img src={m.data} alt="" />}
+                            {m.text}
+                          </div>
+                        )}
                       </div>
                     ))}
                     <div ref={chatEnd} />
                   </div>
-                  <div className="composer">
+                  <div className="composer composer-wrap">
+                    <SlashMenu text={chatText} onPick={setChatText} />
                     <label className="iconbtn" style={{ cursor: 'pointer' }} aria-label="Send photo">
                       <Ico i={Camera} />
                       <input type="file" accept="image/*" hidden onChange={async (e) => {
@@ -577,13 +604,8 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                         if (f) ses.sendChat('', 'image', await fileToDataURL(f, 700, 0.7))
                       }} />
                     </label>
-                    <input className="in" placeholder="Message the room" value={chatText} onChange={(e) => setChatText(e.target.value)} onKeyDown={(e) => {
-                      if (e.key === 'Enter' && chatText.trim()) {
-                        ses.sendChat(chatText.trim())
-                        setChatText('')
-                      }
-                    }} />
-                    <button className="iconbtn" style={{ background: 'var(--grad)' }} onClick={() => { if (chatText.trim()) { ses.sendChat(chatText.trim()); setChatText('') } }} aria-label="Send"><Ico i={Send} /></button>
+                    <input className="in" placeholder="Message the room (type /)" value={chatText} onChange={(e) => setChatText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && sendRoom()} />
+                    <button className="iconbtn" style={{ background: 'var(--grad)' }} onClick={sendRoom} aria-label="Send"><Ico i={Send} /></button>
                   </div>
                 </>
               ) : (

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { app, sendDM, clearThread, sendToUserLive, toast, reactTo, votePoll, markRead, sendTyping } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
-import { db, threadMsgs, type LocalMsg } from '../lib/db'
+import { db, threadMsgs, saveMsg, type LocalMsg } from '../lib/db'
+import { runSlash, textCommand, cardMsg, type GameCard } from '../lib/commands'
+import { SlashMenu, GameCardView } from '../ui/Slash'
 import { settings } from '../lib/settings'
 import { Avatar, Sheet, timeAgo, useNow, Name, TitleTag, PollView } from '../ui/kit'
 import { NowPlayingLine } from '../ui/NowPlaying'
@@ -125,7 +127,7 @@ export default function Chats() {
                 {m ? (
                   <>
                     {m.mine ? 'You: ' : ''}
-                    {m.kind === 'image' ? <><Ico e="📷" /> Photo</> : m.kind === 'voice' ? <><Ico e="🎤" /> Voice note</> : m.kind === 'sticker' ? <><Ico e="🖼️" /> Sticker</> : m.kind === 'poll' ? <><Ico e="📊" /> {m.poll?.q || 'Poll'}</> : m.text}
+                    {m.kind === 'image' ? <><Ico e="📷" /> Photo</> : m.kind === 'voice' ? <><Ico e="🎤" /> Voice note</> : m.kind === 'sticker' ? <><Ico e="🖼️" /> Sticker</> : m.kind === 'poll' ? <><Ico e="📊" /> {m.poll?.q || 'Poll'}</> : m.kind === 'game' ? <><Ico e="🎮" /> {m.game?.title || 'Game'}</> : m.text}
                   </>
                 ) : <NowPlayingLine p={f.profile} compact />}
               </div>
@@ -229,7 +231,25 @@ function Thread({ friendId }: { friendId: string }) {
   const send = async (t = text) => {
     if (!t.trim()) return
     setText('')
-    await sendDM(friendId, { text: t.trim(), kind: 'text', ttl: ttl || undefined })
+    const raw = t.trim()
+    if (raw.startsWith('/')) {
+      const asText = textCommand(raw)
+      if (asText) return sendDM(friendId, { text: asText, kind: 'text', ttl: ttl || undefined })
+      const done = await runSlash(raw, {
+        where: 'dm',
+        friendId,
+        people: f ? [{ id: f.id, name: f.display_name, handle: f.handle }] : [],
+        post: (card: GameCard) => sendDM(friendId, { text: card.title + ': ' + card.text, kind: 'game', game: card, ttl: ttl || undefined }),
+        local: (card: GameCard) => {
+          saveMsg(cardMsg(card, 'dm:' + friendId)).then(() => window.dispatchEvent(new CustomEvent('zeet:msgs')))
+        }
+      }).catch((e) => {
+        toast('Command failed: ' + (e as Error).message, '⚠️')
+        return true
+      })
+      if (done) return
+    }
+    await sendDM(friendId, { text: raw, kind: 'text', ttl: ttl || undefined })
   }
   const startRec = async () => {
     try {
@@ -327,7 +347,7 @@ function Thread({ friendId }: { friendId: string }) {
           {msgs.map((m) => (
             <motion.div key={m.id} className={'msg' + (m.mine ? ' mine' : '') + (m.kind === 'system' ? ' sys' : '')} initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
               <div
-                className={'bubble' + (m.kind === 'poll' ? ' bubble-poll' : '')}
+                className={'bubble' + (m.kind === 'poll' ? ' bubble-poll' : '') + (m.kind === 'game' ? ' bubble-game' : '')}
                 data-msg={m.kind}
                 onPointerDown={() => holdStart(m)}
                 onPointerUp={holdEnd}
@@ -361,7 +381,7 @@ function Thread({ friendId }: { friendId: string }) {
                   />
                 )}
                 {m.kind === 'voice' && safeAudio(m.data) && <audio controls src={m.data} style={{ maxWidth: 220 }} />}
-                {typeof m.text === 'string' ? m.text : ''}
+                {m.kind === 'game' && m.game ? <GameCardView g={m.game} from={m.from} mine={m.mine} /> : typeof m.text === 'string' ? m.text : ''}
                 <div className="tiny" style={{ opacity: 0.65, marginTop: 2 }}>
                   {new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   {m.expiresAt && <> · <Ico e="💨" /> {Math.max(0, Math.round((m.expiresAt - Date.now()) / 1000))}s</>}
@@ -431,7 +451,8 @@ function Thread({ friendId }: { friendId: string }) {
           </button>
         ))}
       </div>
-      <div className="composer" style={{ padding: '8px 0 0' }}>
+      <div className="composer composer-wrap" style={{ padding: '8px 0 0' }}>
+        <SlashMenu text={text} onPick={setText} />
         <button className="iconbtn" onClick={() => fileIn.current?.click()} aria-label="Send photo">
           <Ico e="📷" />
         </button>
@@ -453,7 +474,7 @@ function Thread({ friendId }: { friendId: string }) {
             await sendDM(friendId, { text: '', kind: 'image', data: await fileToDataURL(file), ttl: ttl || undefined })
           }}
         />
-        <input className="in" placeholder={ttl ? `Disappears after ${TTLS.find((t) => t[0] === ttl)?.[1]}` : 'Message'} value={text} onChange={(e) => { setText(e.target.value); if (e.target.value) sendTyping(friendId) }} onKeyDown={(e) => e.key === 'Enter' && send()} />
+        <input className="in" placeholder={ttl ? `Disappears after ${TTLS.find((t) => t[0] === ttl)?.[1]}` : 'Message (type /)'} value={text} onChange={(e) => { setText(e.target.value); if (e.target.value) sendTyping(friendId) }} onKeyDown={(e) => e.key === 'Enter' && send()} />
         {text.trim() ? (
           <button className="iconbtn" style={{ background: 'var(--grad)' }} onClick={() => send()} aria-label="Send">
             ➤

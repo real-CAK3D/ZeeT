@@ -131,6 +131,7 @@ function ProfileSec() {
       </button>
       <StatusEditor open={st} onClose={() => setSt(false)} />
       <button className="btn" onClick={() => setNp(true)}><Ico e="🎮" /> <Ico e="🎵" /> Now playing (games & music)</button>
+      <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('zeet:bot'))}><Ico e="🤖" /> My ZeeT Bot & commands</button>
       <label className="small sub">Avatar</label>
       <div className="tabs">
         {EMOJIS.map((e) => (

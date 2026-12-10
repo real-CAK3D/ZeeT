@@ -103,12 +103,15 @@ async function run(label, ctxOpts) {
       }
     }
   }
-  // sheets and overlays reachable from Home
+  // sheets and overlays reachable from Home (wait for the screen change to finish animating)
+  await closeSheets()
+  await page.waitForTimeout(600)
   await goTab('home')
+  await page.locator('[data-help="np"]').first().waitFor({ timeout: 8000 }).catch(() => {})
   for (const [name, sel] of [['now-playing', '[data-help="np"]'], ['status', '.herostatus'], ['map', 'main button:has-text("Map")']]) {
     await closeSheets()
     const b = page.locator(sel).first()
-    if (!(await b.isVisible().catch(() => false))) { note(`${label}/home`, `no button for ${name}`); continue }
+    if (!(await b.isVisible().catch(() => false))) { note(`${label}/home`, `no button for ${name} (tab ${await page.evaluate(async () => (await import('/src/lib/app.ts')).app.get().tab)})`); await page.screenshot({ path: `${OUT}/${label}-missing-${name}.png` }).catch(() => {}); continue }
     try { await press(b); await check('sheet-' + name) } catch (e) { note(`${label}/sheet-${name}`, 'could not open: ' + e.message.split('\n')[0]) }
     if (name === 'map') { await page.keyboard.press('Escape'); const x = page.locator('.gmap button[aria-label="Close"], .gmap .gm-close').first(); if (await x.isVisible().catch(() => false)) await press(x) }
   }

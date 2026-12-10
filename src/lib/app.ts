@@ -400,6 +400,16 @@ async function joinUserChannel() {
       loadGroups()
       toast(`${payload.name} added you to ${payload.what}`, '➕')
     })
+    .on('broadcast', { event: 'game' }, ({ payload }) => {
+      sfx('message')
+      vibrate([60, 40, 60])
+      toast(`${payload.title}: ${payload.body}`, '🎮')
+    })
+    .on('broadcast', { event: 'bot' }, ({ payload }) => {
+      sfx('done')
+      vibrate([100, 60, 100])
+      toast(`${payload.title}: ${payload.body}`, '⏰')
+    })
     .on('broadcast', { event: 'kicked' }, ({ payload }) => {
       window.dispatchEvent(new CustomEvent('zeet:kicked', { detail: payload }))
     })
@@ -431,12 +441,12 @@ export async function sendToUserLive(userId: string, event: string, payload: Rec
 }
 
 // ---------- DMs (device-stored, relayed through zt_mailbox) ----------
-export async function sendDM(to: string, m: Pick<LocalMsg, 'text' | 'kind' | 'data' | 'poll'> & { ttl?: number }) {
+export async function sendDM(to: string, m: Pick<LocalMsg, 'text' | 'kind' | 'data' | 'poll' | 'game'> & { ttl?: number }) {
   const me = app.get()
-  const msg: LocalMsg = { id: uid(), thread: 'dm:' + to, from: me.userId, text: m.text, kind: m.kind, data: m.data, poll: m.poll, ts: Date.now(), ttl: m.ttl, mine: true }
+  const msg: LocalMsg = { id: uid(), thread: 'dm:' + to, from: me.userId, text: m.text, kind: m.kind, data: m.data, poll: m.poll, game: m.game, ts: Date.now(), ttl: m.ttl, mine: true }
   if (m.ttl) msg.expiresAt = Date.now() + m.ttl * 1000
   await saveMsg(msg)
-  const { error } = await sb.from('zt_mailbox').insert({ to_id: to, from_id: me.userId, payload: { id: msg.id, text: m.text, kind: m.kind, data: m.data, poll: m.poll, ts: msg.ts, ttl: m.ttl } })
+  const { error } = await sb.from('zt_mailbox').insert({ to_id: to, from_id: me.userId, payload: { id: msg.id, text: m.text, kind: m.kind, data: m.data, poll: m.poll, game: m.game, ts: msg.ts, ttl: m.ttl } })
   if (error) {
     await db.msgs.delete(msg.id)
     const rls = /row-level security/.test(error.message)
@@ -498,6 +508,12 @@ async function applySignal(from: string, thread: string, sig: Signal) {
 let pulling = false
 let pullAgain = false
 /** Fetch new DMs. A ping that arrives while a pull is running triggers one more pull afterwards. */
+/** a game card from someone else: keep only plain short strings, so a bad one can't break the chat */
+export function cleanCard(g: any): LocalMsg['game'] {
+  if (!g || typeof g !== 'object') return undefined
+  const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined)
+  return { title: s(g.title, 80) || '', text: s(g.text, 600) || '', icon: s(g.icon, 24), bot: s(g.bot, 24), byName: s(g.byName, 60), log: Number.isSafeInteger(g.log) ? g.log : undefined }
+}
 export async function pullMail() {
   if (pulling) {
     pullAgain = true
@@ -526,7 +542,7 @@ async function pullMailOnce() {
       if (!blocked.includes(row.from_id) && p.signal) {
         await applySignal(row.from_id, 'dm:' + row.from_id, p as Signal)
       } else if (!blocked.includes(row.from_id)) {
-        const m: LocalMsg = { id: p.id || uid(), thread: 'dm:' + row.from_id, from: row.from_id, text: p.text || '', kind: p.kind || 'text', data: p.data, poll: p.poll, ts: p.ts || Date.parse(row.created_at), ttl: p.ttl }
+        const m: LocalMsg = { id: p.id || uid(), thread: 'dm:' + row.from_id, from: row.from_id, text: p.text || '', kind: p.kind || 'text', data: p.data, poll: p.poll, game: cleanCard(p.game), ts: p.ts || Date.parse(row.created_at), ttl: p.ttl }
         if (p.ttl) m.expiresAt = Date.now() + p.ttl * 1000
         // a friend picks the id, so never let it replace a message already stored
         m.id = String(m.id).slice(0, 80)
