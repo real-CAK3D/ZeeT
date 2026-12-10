@@ -600,7 +600,7 @@ function BreakoutPanel({ ses }: { ses: RoomSession }) {
 }
 
 // ======================= ACTIVITIES HUB =======================
-export function ActivitiesPanel({ ses }: { ses: RoomSession }) {
+export function ActivitiesPanel({ ses, start }: { ses: RoomSession; start?: string }) {
   const mode = ses.room.mode
   const order: Record<string, string[]> = {
     study: ['timer', 'todo', 'watch', 'board', 'polls', 'breakout', 'games', 'sounds'],
@@ -609,8 +609,12 @@ export function ActivitiesPanel({ ses }: { ses: RoomSession }) {
     chill: ['watch', 'games', 'board', 'polls', 'sounds', 'timer', 'todo', 'breakout']
   }
   const LABEL: Record<string, string> = { timer: '⏱️ Timer', todo: '✅ Goals', watch: '🍿 Watch', board: '🎨 Draw', polls: '📊 Polls', breakout: '🧩 Breakouts', games: '🎲 Games', sounds: '🔊 Sounds', workout: '💪 Workout' }
-  const [tab, setTab] = useState(order[mode][0])
+  const [tab, setTab] = useState(start && LABEL[start] ? start : order[mode][0])
   const focus = ses.shared.use((s) => s.focus)
+  // a door can open straight into an activity
+  useEffect(() => {
+    if (start === 'watch' || start === 'board') ses.dispatch({ t: 'activity/set', activity: start === 'watch' ? 'watch' : 'whiteboard' })
+  }, [start])
   return (
     <div className="col">
       <div className="tabs">

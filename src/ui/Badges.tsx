@@ -244,7 +244,7 @@ export function BadgeMarket() {
                 <b>{b.name}</b>
                 <span className={'chip rarity tiny ' + rarity(b).cls}>{rarity(b).label}</span>
                 <div className="tiny sub ellipsis">{own ? 'Your listing' : l.seller}</div>
-                {ls && <div className="tiny sub">Last sold {fmtPts(ls.price)}</div>}
+                {ls && <div className="tiny sub">Last sold <Ico e="🪙" /> {fmtPts(ls.price)}</div>}
                 <button className="btn primary sm" disabled={own || me.points < l.price} onClick={() => buy(l)}>
                   <Ico e="🪙" /> {fmtPts(l.price)}
                 </button>

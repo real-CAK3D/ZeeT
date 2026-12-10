@@ -1,7 +1,8 @@
 // Public landing page at /home: what ZeeT is, then "View app" → /.
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { Video, MessageCircle, Sparkles, Coins, Flame, Gamepad2, Shield, Phone, Users, ArrowRight, Download, CreditCard, KeyRound, Bug, HelpCircle, CheckCircle2 } from 'lucide-react'
+import { Video, MessageCircle, Sparkles, Flame, Gamepad2, Shield, Phone, Users, ArrowRight, Download, CreditCard, KeyRound, Bug, HelpCircle, CheckCircle2 } from 'lucide-react'
+import { ZeetCoin } from './icons'
 import { sb } from '../lib/supabase'
 import { HumanCheck } from './HumanCheck'
 import { ParticleNetwork } from '../fx/ParticleNetwork'
@@ -11,7 +12,7 @@ const FEATURES = [
   { i: Phone, t: 'Call anyone in your gang', d: 'Ring a friend like a normal phone call. Missed it? They can leave you a quick message.' },
   { i: MessageCircle, t: 'DMs that stay yours', d: 'Chats, voice notes, stickers and polls. Messages live on your phone, not on our servers.' },
   { i: Sparkles, t: 'Post your vibe', d: "Share what you're up to. Your gang can heart it and reply." },
-  { i: Coins, t: 'Earn aura', d: 'Hang out, chat and finish side quests to earn aura, then spend it in the Swag shop.' },
+  { i: ZeetCoin, t: 'Earn aura', d: 'Hang out, chat and finish side quests to earn aura, then spend it in the Swag shop.' },
   { i: CreditCard, t: 'Holo profile cards', d: 'A shiny holographic card for your profile with frames, name effects and animated headers.' },
   { i: Flame, t: 'Streaks and side quests', d: 'Show up every day to keep your streak. The longer it runs, the more quests unlock.' },
   { i: Gamepad2, t: 'Games and prizes', d: 'Scratch-offs, a daily W and the monthly pot.' },

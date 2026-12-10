@@ -156,7 +156,7 @@ function Pool() {
       <div className="row tiny">
         <span className="chip"><Ico e="🎟" /> Your tickets: {info?.my_tickets ?? 0}</span>
         <span className="chip">All tickets: {info?.tickets ?? 0}</span>
-        <span className="chip">You threw in: {fmtPts(info?.my_total || 0)}</span>
+        <span className="chip">You threw in: <Ico e="🪙" /> {fmtPts(info?.my_total || 0)}</span>
       </div>
       <div className="row">
         <input className="in grow" type="number" min={1} inputMode="numeric" placeholder="Aura to throw in the pot" value={amt} onChange={(e) => setAmt(e.target.value)} />
@@ -240,7 +240,7 @@ export function ScratchShop() {
             <CardFace card={pick} />
             <div className="tiny sub">Win up to <Ico e="🪙" /> {fmtPts(Math.max(...pick.amounts))}, plus {Math.round(pick.lotto_share * 100)}% of the <Ico e="🎰" /> jackpot if the lotto spot hits.</div>
             <button className="btn primary block" disabled={busy || left <= 0 || me.points < pick.price} onClick={() => buy(pick)}>
-              {left <= 0 ? 'No tickets left today' : me.points < pick.price ? `You need ${fmtPts(pick.price - me.points)} more aura` : <>Buy for <Ico e="🪙" /> {fmtPts(pick.price)}</>}
+              {left <= 0 ? 'No tickets left today' : me.points < pick.price ? <>You need <Ico e="🪙" /> {fmtPts(pick.price - me.points)} more aura</> : <>Buy for <Ico e="🪙" /> {fmtPts(pick.price)}</>}
             </button>
           </div>
         )}

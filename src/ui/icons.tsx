@@ -4,9 +4,9 @@
 //   <Ico i={Lock} />          an icon directly
 //   iconize('🏦 Pool')        a string whose emoji become icons (for labels, toasts, titles)
 import type { CSSProperties, ReactNode } from 'react'
-import { Fragment } from 'react'
+import { Fragment, forwardRef } from 'react'
 import {
-  TriangleAlert, Coins, CircleCheck, Flame, Lock, ClipboardList, MessageCircle, Gamepad2, Crown, PartyPopper, VolumeX, Star, Shield,
+  TriangleAlert, CircleCheck, Flame, Lock, ClipboardList, MessageCircle, Gamepad2, Crown, PartyPopper, VolumeX, Star, Shield,
   DoorOpen, Gift, Mic, Music, Medal, Hand, Users, BicepsFlexed, Camera, ChevronRight, Pin, Settings, Hourglass, Library, ChartBar,
   CircleHelp, Sparkles, Ticket, Bug, Trophy, ShoppingBag, Smile, Ban, Image, Zap, Plus, Trash2, Cake, AlarmClock, Send, LifeBuoy,
   Flag, Sofa, Gem, X, ScrollText, Dices, ExternalLink, Eye, Bell, OctagonX, EyeOff, Heart, Monitor, Phone, Download, Circle, Handshake,
@@ -18,13 +18,26 @@ import {
   Guitar, Scissors, TrendingUp, Mail, Repeat, Accessibility, Keyboard, Link, PhoneOff, Siren, Compass, Vote, Paperclip, ArrowDown,
   Dumbbell, Inbox, Wand2, Ghost, Map, Anchor, Leaf, Activity, Shapes, Layers, Orbit, Glasses, BadgeCheck, MessageSquareWarning,
   Egg, Footprints, BookOpen, Mountain, Pickaxe, ChartPie,
-  type LucideIcon
+  type LucideIcon, type LucideProps
 } from 'lucide-react'
+
+/** The ZeeT coin (aura): a gold coin with the crown and Z. Shown wherever aura is. */
+export const ZeetCoin = forwardRef<SVGSVGElement, LucideProps>(function ZeetCoin({ size = 24, className, style, strokeWidth: _sw, absoluteStrokeWidth: _a, fill: _f, color: _c, ...rest }, ref) {
+  return (
+    <svg ref={ref} viewBox="0 0 24 24" width={size} height={size} className={(className || '').replace(/\bico-gold\b/, '') + ' ico-zc'} style={style} {...rest}>
+      <circle cx="12" cy="12" r="11" fill="#b7791f" />
+      <circle cx="12" cy="11.4" r="10.4" fill="#f5c542" />
+      <circle cx="12" cy="11.4" r="8.2" fill="#7e22ce" stroke="#fde68a" strokeWidth="1" />
+      <path d="M8.2 7.9 l1.3 1.4 1.2 -2 1.3 1.9 1.3 -1.9 1.2 2 1.3 -1.4 -.5 2.5 h-6.6 z" fill="#fde68a" />
+      <path d="M8.6 11.6 h6.8 v1.5 l-4.3 3.3 h4.4 v1.6 h-7.1 v-1.5 l4.3 -3.3 h-4.1 z" fill="#fff" />
+    </svg>
+  )
+}) as unknown as LucideIcon
 
 type Def = [LucideIcon, string?] // icon, optional tint class
 
 const MAP: Record<string, Def> = {
-  '⚠': [TriangleAlert, 'warn'], '🪙': [Coins, 'gold'], '✅': [CircleCheck, 'good'], '🔥': [Flame, 'hot'], '🔒': [Lock], '📋': [ClipboardList],
+  '⚠': [TriangleAlert, 'warn'], '🪙': [ZeetCoin], '✅': [CircleCheck, 'good'], '🔥': [Flame, 'hot'], '🔒': [Lock], '📋': [ClipboardList],
   '💬': [MessageCircle], '🎮': [Gamepad2], '👑': [Crown, 'gold'], '🎉': [PartyPopper, 'party'], '🔇': [VolumeX], '⭐': [Star, 'gold'],
   '🛡': [Shield], '🚪': [DoorOpen], '🎁': [Gift, 'party'], '🎤': [Mic], '🎵': [Music], '🏅': [Medal, 'gold'], '✋': [Hand], '👥': [Users],
   '💪': [BicepsFlexed], '📷': [Camera], '👉': [ChevronRight], '📌': [Pin], '⚙': [Settings], '⏳': [Hourglass], '📚': [Library],

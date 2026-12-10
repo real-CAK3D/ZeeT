@@ -8,6 +8,7 @@ import { setModeTheme, MODE_THEMES, levelFor } from '../lib/theme'
 import { audioCtx, sfx } from '../lib/sounds'
 import { RoomSession, camOf, screenOf, type Participant } from './session'
 import { ActivitiesPanel, PollsPanel, TimerView, Whiteboard, WatchTogether } from './Activities'
+import { DoorStrip, RoomCommands } from '../ui/Doors'
 import { Avatar, Name, QR, confetti, useNow } from '../ui/kit'
 import { bubbleBg } from '../lib/shop'
 import { fmt } from './PreJoin'
@@ -101,7 +102,8 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
   const st = ses.store.use()
   const shared = ses.shared.use()
   const set = settings.use()
-  const [panel, setPanel] = useState<null | 'chat' | 'people' | 'activities' | 'polls' | 'invite'>(null)
+  const [panel, setPanel] = useState<null | 'chat' | 'people' | 'activities' | 'polls' | 'invite' | 'doors'>(null)
+  const [actStart, setActStart] = useState<string | undefined>()
   const [pinned, setPinned] = useState<string | null>(null)
   const [layout, setLayout] = useState<'grid' | 'speaker'>('grid')
   const [reactOpen, setReactOpen] = useState(false)
@@ -336,6 +338,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
       if (asText) return ses.sendChat(asText)
       const done = await runSlash(t, {
         where: 'room',
+        roomId: room.id,
         people: Object.values(st.peers).map((p) => ({ id: p.uid, name: p.name })),
         post: (card) => ses.sendCard(card),
         local: (card) => ses.localCard(card)
@@ -564,11 +567,12 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                       ['people', '👥'],
                       ['activities', '🎲'],
                       ['polls', '📊'],
+                      ['doors', '🚪'],
                       ['invite', '📨']
                     ] as const
                   ).map(([id, ic]) => (
                     <button key={id} className={'chip' + (panel === id ? ' on' : '')} onClick={() => setPanel(id)}>
-                      <Ico e={ic} /> {id === 'chat' ? 'Chat' : id === 'people' ? `People ${visiblePeers.length + 1}` : id === 'activities' ? 'Do stuff' : id === 'polls' ? 'Polls' : 'Invite'}
+                      <Ico e={ic} /> {id === 'chat' ? 'Chat' : id === 'people' ? `People ${visiblePeers.length + 1}` : id === 'activities' ? 'Do stuff' : id === 'polls' ? 'Polls' : id === 'doors' ? 'Doors' : 'Invite'}
                     </button>
                   ))}
                 </div>
@@ -595,7 +599,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                     <div ref={chatEnd} />
                   </div>
                   <div className="composer composer-wrap">
-                    <SlashMenu text={chatText} onPick={setChatText} />
+                    <SlashMenu text={chatText} onPick={setChatText} roomId={room.id} />
                     <label className="iconbtn" style={{ cursor: 'pointer' }} aria-label="Send photo">
                       <Ico i={Camera} />
                       <input type="file" accept="image/*" hidden onChange={async (e) => {
@@ -611,7 +615,13 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
               ) : (
                 <div className="panel-body">
                   {panel === 'people' && <PeoplePanel ses={ses} hands={hands} myRank={myRank} />}
-                  {panel === 'activities' && <ActivitiesPanel ses={ses} />}
+                  {panel === 'activities' && <ActivitiesPanel ses={ses} start={actStart} key={actStart || 'hub'} />}
+                  {panel === 'doors' && (
+                    <div className="col">
+                      <DoorStrip roomId={room.id} canEdit={myRank >= 3} onGame={(t) => (setActStart(t), setPanel('activities'))} />
+                      <RoomCommands roomId={room.id} canEdit={myRank >= 2} />
+                    </div>
+                  )}
                   {panel === 'polls' && <PollsPanel ses={ses} />}
                   {panel === 'invite' && (
                     <div className="col center" style={{ alignItems: 'center' }}>

@@ -5,7 +5,8 @@ import * as notionists from '@dicebear/notionists'
 import * as openPeeps from '@dicebear/open-peeps'
 import * as pixelArt from '@dicebear/pixel-art'
 
-export type MapAvatar = { style: StyleId; seed: string; parts: Record<string, string>; bg: string }
+/** photo: show the profile picture (e.g. a Bitmoji) on the map instead of the drawn avatar */
+export type MapAvatar = { style: StyleId; seed: string; parts: Record<string, string>; bg: string; photo?: boolean }
 export type StyleId = 'notionists' | 'lorelei' | 'openPeeps' | 'pixelArt'
 
 const STYLES = { notionists, lorelei, openPeeps, pixelArt } as const

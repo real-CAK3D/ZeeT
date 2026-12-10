@@ -169,7 +169,7 @@ function FlairShop() {
         <div className="card">
           <div className="row between small">
             <span>Next up: <b>{next.name}</b> <span className={'tier-' + next.tier}>· {TIERS[next.tier].name}</span></span>
-            <span className="sub">{fmtPts(next.price - me.points)} to go</span>
+            <span className="sub"><Ico e="🪙" /> {fmtPts(next.price - me.points)} to go</span>
           </div>
           <div className="xpbar thin" style={{ height: 8 }}>
             <motion.i initial={{ width: 0 }} animate={{ width: Math.min(100, (me.points / next.price) * 100) + '%' }} transition={{ duration: 0.9 }} />
@@ -237,7 +237,7 @@ function FlairShop() {
             ) : me.points >= sel.price ? (
               <button className="btn primary" disabled={busy} onClick={() => buy(sel)}>Buy · <Ico e="🪙" /> {fmtPts(sel.price)}</button>
             ) : (
-              <button className="btn" disabled>Need {fmtPts(sel.price - me.points)} more</button>
+              <button className="btn" disabled>Need <Ico e="🪙" /> {fmtPts(sel.price - me.points)} more</button>
             )}
           </motion.div>
         )}

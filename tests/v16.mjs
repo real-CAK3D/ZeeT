@@ -20,7 +20,7 @@ const errors = []
 
 async function user(name, mobile = false) {
   const ctx = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 860 } })
-  await ctx.addInitScript(() => localStorage.setItem('zeet:tour-done', '1'))
+  await ctx.addInitScript(() => { localStorage.setItem('zeet:tour-done', '1'); localStorage.setItem('zeet:buddy-met', '1'); localStorage.setItem('zeet:buddy-tips', JSON.stringify(['home', 'rooms', 'chats', 'friends', 'progress', 'shop', 'settings', 'board', 'admin'])); sessionStorage.setItem('zeet:buddy-hi', '1') })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => { errors.push(name + ': ' + e.message); console.log(`[${name} pageerror]`, e.message) })
   await page.goto(BASE)
@@ -120,12 +120,14 @@ try {
   await say(A.page, '/games')
   ok('/games shows stats', /All time: \d+ infected/.test(await cardText(A.page)), await cardText(A.page))
 
-  // custom command: A makes it, B (gang) uses it
+  // custom command: A makes it and runs it; B (gang) can't run A's command (v0.17: your bot is yours only)
   await say(A.page, '/make slap {me} slapped {target} with a {pick:fish|sock|pillow}')
   ok('/make', /is ready/.test(await cardText(A.page)), await cardText(A.page))
+  await say(A.page, '/slap')
+  ok('owner runs their command', /Slash Ace slapped Slash Bee with a (fish|sock|pillow)/.test(await cardText(A.page)), await cardText(A.page))
   await B.page.evaluate(() => import('/src/lib/commands.ts').then((m) => m.dropCustomCache()))
   await say(B.page, '/slap')
-  ok('gang uses the custom command', /Slash Bee slapped Slash Ace with a (fish|sock|pillow)/.test(await cardText(B.page)), await cardText(B.page))
+  ok("gang can't run someone else's command", /No command called \/slap/.test(await cardText(B.page)), await cardText(B.page))
   await say(A.page, '/make help nope')
   ok("can't take a built-in name", /taken by ZeeT/.test(await cardText(A.page)))
 
@@ -146,7 +148,7 @@ try {
   ok('bot renamed', await vis(A.page.locator('.bot-hero', { hasText: 'Byte' })))
   await A.page.locator('.sheet').getByRole('button', { name: 'savage' }).click()
   await A.page.waitForTimeout(800)
-  ok('bot vibe saved', await vis(A.page.locator('.bot-face.vibe-savage')))
+  ok('bot vibe saved', await vis(A.page.locator('.sheet .chip.on', { hasText: 'savage' })))
   ok('my command listed', await vis(A.page.locator('.cmd-row', { hasText: '/slap' })))
   await A.page.screenshot({ path: SHOTS + '/bot.png' })
   await A.page.keyboard.press('Escape')

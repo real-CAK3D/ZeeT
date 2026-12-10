@@ -167,6 +167,9 @@ function ImagesEditor() {
   const me = app.use((s) => s.me)!
   const [busy, setBusy] = useState<'' | 'avatar' | 'header'>('')
   const [crop, setCrop] = useState<{ kind: 'avatar' | 'header'; src: string } | null>(null)
+  const [bitmoji, setBitmoji] = useState(false)
+  const [mapToo, setMapToo] = useState(true)
+  const fromBitmoji = useRef(false)
   // pick a file, then crop + position it before uploading
   const pick = (kind: 'avatar' | 'header', f?: File | null) => {
     if (!f) return
@@ -178,7 +181,12 @@ function ImagesEditor() {
     try {
       const url = await uploadImage(me.id, kind, blob)
       await updateProfile(kind === 'avatar' ? { avatar_url: url } : { header_url: url })
-      toast(kind === 'avatar' ? 'New profile picture!' : 'New header!', '📸')
+      if (kind === 'avatar' && fromBitmoji.current && mapToo) {
+        const { defaultAvatar } = await import('../lib/mapavatar')
+        await updateProfile({ map_avatar: { ...(me.map_avatar || defaultAvatar(me.id)), photo: true } })
+      }
+      toast(kind === 'avatar' ? (fromBitmoji.current ? 'Bitmoji locked in!' : 'New profile picture!') : 'New header!', '📸')
+      fromBitmoji.current = false
     } catch (e) {
       toast('Upload failed: ' + (e as Error).message, '⚠️')
     }
@@ -203,11 +211,46 @@ function ImagesEditor() {
         <div className="row wrap" style={{ gap: 6 }}>
           {me.avatar_url && <button className="chip" onClick={() => setCrop({ kind: 'avatar', src: me.avatar_url! })}><Ico e="✂️" /> Adjust picture</button>}
           {me.header_url && <button className="chip" onClick={() => setCrop({ kind: 'header', src: me.header_url! })}><Ico e="✂️" /> Adjust header</button>}
+          <button className="chip" onClick={() => setBitmoji(true)}><Ico e="🙂" /> Use my Bitmoji</button>
           {me.avatar_url && <button className="chip" onClick={() => updateProfile({ avatar_url: null })}>Use emoji instead</button>}
           {me.header_url && <button className="chip" onClick={() => updateProfile({ header_url: null })}>Remove header</button>}
         </div>
       </div>
       {crop && <ImageCropper src={crop.src} kind={crop.kind} onDone={(b) => save(crop.kind, b)} onClose={close} />}
+      <Sheet open={bitmoji} onClose={() => setBitmoji(false)} title="Use your Bitmoji" portal>
+        <div className="bitmoji-steps">
+          <div className="bitmoji-step">
+            <i>1</i>
+            <div className="grow">
+              <b>Make or fix up your Bitmoji</b>
+              <div className="small sub">Bitmoji lives in Snapchat now. Open it on bitmoji.com or in Snapchat and get the fit right.</div>
+              <a className="btn sm" style={{ marginTop: 6 }} href="https://www.bitmoji.com/" target="_blank" rel="noopener noreferrer"><Ico e="↗" /> Open Bitmoji</a>
+            </div>
+          </div>
+          <div className="bitmoji-step">
+            <i>2</i>
+            <div className="grow">
+              <b>Save it as a picture</b>
+              <div className="small sub">Save or share your Bitmoji as an image (a screenshot works too). Snapchat doesn't let apps grab it for you, so this part is on you.</div>
+            </div>
+          </div>
+          <div className="bitmoji-step">
+            <i>3</i>
+            <div className="grow">
+              <b>Drop it here</b>
+              <div className="small sub">You can crop it next. It becomes your profile picture{mapToo ? ' and your pin on the gang map' : ''}.</div>
+              <label className="row" style={{ gap: 8, margin: '8px 0' }}>
+                <input type="checkbox" checked={mapToo} onChange={(e) => setMapToo(e.target.checked)} />
+                <span className="small">Show it on the gang map too</span>
+              </label>
+              <label className="btn primary sm">
+                <input type="file" accept="image/*" hidden onChange={(e) => { fromBitmoji.current = true; setBitmoji(false); pick('avatar', e.target.files?.[0]); e.target.value = '' }} />
+                <Ico e="📤" /> Upload my Bitmoji
+              </label>
+            </div>
+          </div>
+        </div>
+      </Sheet>
     </div>
   )
 }

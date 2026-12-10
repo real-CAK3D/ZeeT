@@ -64,7 +64,7 @@ export function StatsPanel({ me }: { me: Profile }) {
         <Tile label="Gifts sent" value={me.gifts_sent} />
         <Tile label="Gifts got" value={me.gifts_received} />
         <Tile label="Best streak" value={me.best_streak} suffix="d" />
-        <Tile label="Aura earned" value={me.points_earned} />
+        <Tile label="Aura earned" value={me.points_earned} coin />
         <Tile label="Gang invited" value={me.invites_count || 0} />
       </div>
 
@@ -117,10 +117,11 @@ export function StatsPanel({ me }: { me: Profile }) {
   )
 }
 
-function Tile({ label, value, suffix, hint }: { label: string; value: number; suffix?: string; hint?: string }) {
+function Tile({ label, value, suffix, hint, coin }: { label: string; value: number; suffix?: string; hint?: string; coin?: boolean }) {
   return (
     <div className="stat-tile">
       <b>
+        {coin && <><Ico e="🪙" /> </>}
         <PointsCounter value={value || 0} />
         {suffix}
       </b>

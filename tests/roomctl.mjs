@@ -19,7 +19,7 @@ const vis = (loc, t = 10000) => loc.first().waitFor({ timeout: t }).then(() => t
 
 async function user(name) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['camera', 'microphone'] })
-  await ctx.addInitScript(() => localStorage.setItem('zeet:tour-done', '1'))
+  await ctx.addInitScript(() => { localStorage.setItem('zeet:tour-done', '1'); localStorage.setItem('zeet:buddy-met', '1'); localStorage.setItem('zeet:buddy-tips', JSON.stringify(['home', 'rooms', 'chats', 'friends', 'progress', 'shop', 'settings', 'board', 'admin'])); sessionStorage.setItem('zeet:buddy-hi', '1') })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => console.log(`[${name} pageerror]`, e.message))
   await page.goto(BASE)

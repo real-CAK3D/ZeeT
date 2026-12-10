@@ -66,7 +66,7 @@ export function DailyReward({ compact }: { compact?: boolean }) {
         <div className="tiny sub">Claimed today, locked in. W return tomorrow for day {(next % ladder.length) + 1}. Miss a day and the streak is fumbled: it starts again at day 1.</div>
       ) : (
         <button className="btn primary block" disabled={busy} onClick={claim}>
-          {busy ? 'Cooking…' : `Claim ${Math.round((ladder[next - 1] || 0) * mult).toLocaleString()} aura`}
+          {busy ? 'Cooking…' : <>Claim <Ico e="🪙" /> {Math.round((ladder[next - 1] || 0) * mult).toLocaleString()} aura</>}
         </button>
       )}
     </motion.div>

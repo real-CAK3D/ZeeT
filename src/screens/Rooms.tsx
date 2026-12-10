@@ -9,6 +9,7 @@ import { alerts, toggleAlert } from '../lib/alerts'
 import { sfx } from '../lib/sounds'
 import { Avatar, QR, Sheet, Toggle, confetti, timeAgo, Name, TitleTag } from '../ui/kit'
 import { Ico, iconize } from '../ui/icons'
+import { DoorStrip, RoomCommands } from '../ui/Doors'
 
 const openRoom = (r: Room) => window.dispatchEvent(new CustomEvent('zeet:open-room', { detail: r }))
 
@@ -299,7 +300,7 @@ type Ev = { id: number; title: string; starts_at: string; created_by: string }
 export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () => void }) {
   const s = app.use()
   const room = s.rooms.find((r) => r.id === roomId)
-  const [tab, setTab] = useState<'invite' | 'people' | 'calendar' | 'streaks' | 'settings' | 'log'>('invite')
+  const [tab, setTab] = useState<'invite' | 'people' | 'doors' | 'cmds' | 'calendar' | 'streaks' | 'settings' | 'log'>('invite')
   const [members, setMembers] = useState<Member[]>([])
   const [events, setEvents] = useState<Ev[]>([])
   const [rsvps, setRsvps] = useState<Record<number, Record<string, string>>>({})
@@ -372,6 +373,8 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
   const tabs: [typeof tab, string][] = [
     ['invite', '📨 Invite'],
     ['people', '👥 People'],
+    ['doors', '🚪 Doors'],
+    ['cmds', '🤖 Commands'],
     ['calendar', '📅 Plans'],
     ['streaks', '🔥 Streaks'],
     ...(myRank >= 3 ? ([['settings', '⚙️ Settings']] as [typeof tab, string][]) : []),
@@ -626,6 +629,13 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
       )}
 
       {tab === 'settings' && <RoomSettings room={room} update={update} />}
+      {tab === 'doors' && (
+        <div className="col">
+          <div className="small sub">Doors lead out of this room: to a website, another room or an activity. {myRank >= 3 ? 'You can add up to 12.' : 'The room owner and admins set them up.'}</div>
+          <DoorStrip roomId={room.id} canEdit={myRank >= 3} />
+        </div>
+      )}
+      {tab === 'cmds' && <RoomCommands roomId={room.id} canEdit={myRank >= 2} />}
 
       {tab === 'log' && (
         <div className="col" style={{ gap: 6 }}>

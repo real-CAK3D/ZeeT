@@ -190,7 +190,7 @@ function MapView({ spots, people, meId }: { spots: Spot[]; people: Record<string
       seen.add(s.user_id)
       const a: MapAvatar = (p.map_avatar as MapAvatar) || defaultAvatar(p.id)
       const hello = HELLOS[p.id.charCodeAt(0) % HELLOS.length]
-      const html = `<div class="gm-pin${close ? ' wave' : ''}${s.user_id === meId ? ' me' : ''}">${close ? `<span class="gm-bubble">${hello}</span>` : ''}<img src="${avatarUri(a, close)}" alt=""/><span class="gm-name">${escapeHtml(s.user_id === meId ? 'You' : p.display_name)}</span></div>`
+      const html = `<div class="gm-pin${close ? ' wave' : ''}${s.user_id === meId ? ' me' : ''}">${close ? `<span class="gm-bubble">${hello}</span>` : ''}${a.photo && p.avatar_url ? `<img class="gm-photo" src="${escapeHtml(p.avatar_url)}" alt=""/>` : `<img src="${avatarUri(a, close)}" alt=""/>`}<span class="gm-name">${escapeHtml(s.user_id === meId ? 'You' : p.display_name)}</span></div>`
       const icon = L.divIcon({ html, className: 'gm-icon', iconSize: [64, 80], iconAnchor: [32, 72] })
       const ll: L.LatLngExpression = [s.lat, s.lng]
       const mk = markers.current[s.user_id]
@@ -237,7 +237,19 @@ export function AvatarMaker({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <Sheet open={open} onClose={onClose} title="Make your avatar" portal>
       <div className="col" style={{ gap: 10 }}>
+        <div className="seg">
+          <button className={!a.photo ? 'on' : ''} onClick={() => setA({ ...a, photo: false })}>Drawn avatar</button>
+          <button className={a.photo ? 'on' : ''} onClick={() => setA({ ...a, photo: true })}>My pic / Bitmoji</button>
+        </div>
+        {a.photo ? (
+          me.avatar_url ? (
+            <img className="am-preview gm-photo" src={me.avatar_url} alt="Your picture" style={{ objectFit: 'cover', borderRadius: '50%' }} />
+          ) : (
+            <div className="small sub" style={{ textAlign: 'center' }}>Add a profile picture first (Settings → Profile → Use my Bitmoji).</div>
+          )
+        ) : (
         <motion.img key={JSON.stringify(a) + wave} className="am-preview" src={avatarUri(a, wave)} alt="Your avatar" initial={{ scale: 0.9 }} animate={{ scale: 1 }} onClick={() => setWave(!wave)} />
+        )}
         <div className="tiny sub" style={{ textAlign: 'center' }}>{a.style === 'notionists' ? 'Tap it to see your wave' : 'Sketch avatars wave when your gang zooms in. Others bounce.'}</div>
         <div className="seg">
           {(Object.keys(STYLE_LABEL) as StyleId[]).map((st) => (

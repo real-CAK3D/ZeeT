@@ -18,9 +18,11 @@ export type SlashCtx = {
   local: (card: GameCard) => void
   /** the friend in a DM (default target) */
   friendId?: string
+  /** the room you're in (room mods can switch official commands off there) */
+  roomId?: string
 }
 
-export type CmdDef = { name: string; args?: string; about: string; group: 'Chat' | 'Bot' | 'Infect' | 'Hot potato' | 'Bounty' | 'Duel' | 'Yours' }
+export type CmdDef = { name: string; args?: string; about: string; group: 'Chat' | 'Bot' | 'Infect' | 'Hot potato' | 'Bounty' | 'Duel' | 'Yours' | 'ZeeT pack' }
 export const COMMANDS: CmdDef[] = [
   { name: 'help', about: 'Every command', group: 'Chat' },
   { name: 'roll', args: '[sides]', about: 'Roll a die (6 by default)', group: 'Chat' },
@@ -38,7 +40,7 @@ export const COMMANDS: CmdDef[] = [
   { name: 'map', about: 'Open the gang map', group: 'Bot' },
   { name: 'shop', about: 'Open the Swag shop', group: 'Bot' },
   { name: 'games', about: 'Your game status and stats', group: 'Bot' },
-  { name: 'commands', about: 'Commands your gang made', group: 'Bot' },
+  { name: 'commands', about: 'Your commands and the ZeeT pack', group: 'Bot' },
   { name: 'make', args: '<name> <what it says>', about: 'Make your own command', group: 'Bot' },
   { name: 'unmake', args: '<name>', about: 'Delete one of your commands', group: 'Bot' },
   { name: 'outbreak', args: '[strain name]', about: 'Become patient zero (once a day)', group: 'Infect' },
@@ -60,12 +62,14 @@ const NEEDS_TARGET = new Set(['infect', 'vaccine', 'potato', 'pass', 'bounty', '
 
 const EIGHT = ['No cap, yes', 'It is giving yes', 'Bet', 'Lowkey yes', 'Ask again after a snack', 'The vibes are unclear', 'Not today, bestie', 'Big no', 'That is a flop', 'Hmm, sus. No']
 
-export type CustomCmd = { name: string; kind: 'reply' | 'counter'; template: string; uses: number; mine: boolean; by: string }
-let customCache: { at: number; list: CustomCmd[] } = { at: 0, list: [] }
-export async function customCommands(force = false): Promise<CustomCmd[]> {
-  if (!force && Date.now() - customCache.at < 60000) return customCache.list
-  const { data } = await sb.rpc('zt_cmd_list')
-  customCache = { at: Date.now(), list: Array.isArray(data) ? data : [] }
+/** your own commands (only you can run them) and the official ZeeT pack (off = this room switched it off) */
+export type CustomCmd = { id?: number; name: string; kind: 'reply' | 'counter'; template: string; about?: string; uses: number; mine: boolean; official?: boolean; off?: boolean; by: string }
+let customCache: { at: number; room: string; list: CustomCmd[] } = { at: 0, room: '', list: [] }
+export async function customCommands(force = false, roomId?: string): Promise<CustomCmd[]> {
+  const room = roomId || ''
+  if (!force && customCache.room === room && Date.now() - customCache.at < 60000) return customCache.list
+  const { data } = await sb.rpc('zt_cmd_list', { p_room: roomId || null })
+  customCache = { at: Date.now(), room, list: Array.isArray(data) ? data : [] }
   return customCache.list
 }
 export const dropCustomCache = () => (customCache.at = 0)
@@ -126,8 +130,10 @@ export function suggest(text: string, custom: CustomCmd[]): CmdDef[] {
   const m = /^\/([a-z0-9]*)$/i.exec(text)
   if (!m) return []
   const q = m[1].toLowerCase()
-  const mine = custom.map((c) => ({ name: c.name, about: c.template.slice(0, 50), group: 'Yours' as const, args: '[@name]' }))
-  return [...COMMANDS, ...mine].filter((c) => c.name.startsWith(q)).slice(0, 8)
+  const extra = custom
+    .filter((c) => !c.off)
+    .map((c) => ({ name: c.name, about: c.about || c.template.slice(0, 50), group: c.mine ? ('Yours' as const) : ('ZeeT pack' as const), args: '[@name]' }))
+  return [...COMMANDS, ...extra].filter((c) => c.name.startsWith(q)).slice(0, 8)
 }
 
 /** Run a slash command. Returns true when the text was a command (the composer then clears). */
@@ -159,15 +165,17 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
   switch (p.cmd) {
     case 'help':
     case 'commands': {
-      const custom = await customCommands(true)
+      const custom = await customCommands(true, ctx.roomId)
       const groups = new Map<string, string[]>()
       for (const c of COMMANDS) groups.set(c.group, [...(groups.get(c.group) || []), '/' + c.name + (c.args ? ' ' + c.args : '')])
-      const yours = custom.map((c) => '/' + c.name + (c.mine ? '' : ` (by ${c.by})`))
+      const yours = custom.filter((c) => c.mine).map((c) => '/' + c.name)
+      const pack = custom.filter((c) => c.official && !c.off).map((c) => '/' + c.name)
       const body =
         p.cmd === 'commands'
-          ? yours.length ? yours.join('\n') : 'No custom commands yet. Make one: /make hype {me} is SO hyped for {target}'
-          : [...groups].map(([g, l]) => g + ': ' + l.join(', ')).join('\n') + (yours.length ? '\nYours: ' + yours.join(', ') : '')
-      say({ title: p.cmd === 'help' ? 'Commands' : 'Gang commands', text: body, icon: 'bot' })
+          ? (yours.length ? 'Yours: ' + yours.join(', ') : 'None of your own yet. Make one: /make hype {me} is SO hyped for {target}') +
+            (pack.length ? '\nZeeT pack: ' + pack.join(', ') : '')
+          : [...groups].map(([g, l]) => g + ': ' + l.join(', ')).join('\n') + (pack.length ? '\nZeeT pack: ' + pack.join(', ') : '') + (yours.length ? '\nYours: ' + yours.join(', ') : '')
+      say({ title: p.cmd === 'help' ? 'Commands' : 'Your commands', text: body, icon: 'bot' })
       return true
     }
     case 'roll': {
@@ -221,7 +229,7 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
       return true
     }
     case 'aura':
-      say({ title: 'Your aura', text: `${(me?.points || 0).toLocaleString()} aura`, icon: 'gem' })
+      say({ title: 'Your aura', text: `${(me?.points || 0).toLocaleString()} aura (ZeeT coins)`, icon: 'coins' })
       return true
     case 'remind': {
       const m = /^(\d{1,5})\s*(m|min|mins|h|hr|hrs|d)?\s+([\s\S]+)$/i.exec(p.rest)
@@ -255,7 +263,7 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
       const { data } = await sb.rpc('zt_cmd_save', { p_name: m[1], p_kind: /\{count\}/.test(m[2]) ? 'counter' : 'reply', p_template: m[2] })
       const r = data as { ok: boolean; reason?: string } | null
       dropCustomCache()
-      say(r?.ok ? { title: botSays(bot, 'ok'), text: `/${m[1].toLowerCase()} is ready. Your gang can use it too`, icon: 'wand' } : { title: botSays(bot, 'fail'), text: r?.reason || 'Could not save it', icon: 'wand' })
+      say(r?.ok ? { title: botSays(bot, 'ok'), text: `/${m[1].toLowerCase()} is ready. Only you can run it`, icon: 'wand' } : { title: botSays(bot, 'fail'), text: r?.reason || 'Could not save it', icon: 'wand' })
       return true
     }
     case 'unmake':
@@ -276,9 +284,9 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
     return true
   }
 
-  // someone's custom command (in a DM it's aimed at the friend unless you @ someone else)
+  // your own command or one from the ZeeT pack (in a DM it's aimed at the friend unless you @ someone else)
   if (!target && !p.mention && ctx.friendId) target = ctx.people.find((x) => x.id === ctx.friendId) || null
-  const { data, error } = await sb.rpc('zt_cmd_run', { p_name: p.cmd, p_target: target?.id ?? null })
+  const { data, error } = await sb.rpc('zt_cmd_run', { p_name: p.cmd, p_target: target?.id ?? null, p_room: ctx.roomId ?? null })
   const r = data as { ok: boolean; title?: string; text: string; icon?: string; log_id?: number } | null
   if (error || !r || !r.ok) {
     say({ title: 'Unknown command', text: r?.text || `No /${p.cmd}. Type /help`, icon: 'circle-help' })

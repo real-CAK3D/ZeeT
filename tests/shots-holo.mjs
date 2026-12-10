@@ -11,7 +11,7 @@ const server = await createServer({ root: 'G:/ZeeT', server: { port: PORT, stric
 await server.listen()
 const browser = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] })
 const ctx = await browser.newContext({ viewport: { width: 420, height: 880 } })
-await ctx.addInitScript(() => localStorage.setItem('zeet:tour-done', '1'))
+await ctx.addInitScript(() => { localStorage.setItem('zeet:tour-done', '1'); localStorage.setItem('zeet:buddy-met', '1'); localStorage.setItem('zeet:buddy-tips', JSON.stringify(['home', 'rooms', 'chats', 'friends', 'progress', 'shop', 'settings', 'board', 'admin'])); sessionStorage.setItem('zeet:buddy-hi', '1') })
 const page = await ctx.newPage()
 let fails = 0
 const ok = (name, pass, extra = '') => { if (!pass) fails++; console.log((pass ? 'PASS ' : 'FAIL ') + name + (extra ? ' - ' + extra : '')) }

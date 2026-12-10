@@ -18,7 +18,7 @@ const ids = []
 
 async function user(name, viewport) {
   const ctx = await browser.newContext({ viewport, permissions: ['camera', 'microphone', 'clipboard-read', 'clipboard-write'] })
-  await ctx.addInitScript(() => localStorage.setItem('zeet:tour-done', '1'))
+  await ctx.addInitScript(() => { localStorage.setItem('zeet:tour-done', '1'); localStorage.setItem('zeet:buddy-met', '1'); localStorage.setItem('zeet:buddy-tips', JSON.stringify(['home', 'rooms', 'chats', 'friends', 'progress', 'shop', 'settings', 'board', 'admin'])); sessionStorage.setItem('zeet:buddy-hi', '1') })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => console.log(`[${name} pageerror]`, e.message))
   page.on('console', (m) => m.type() === 'error' && console.log(`[${name} console]`, m.text().slice(0, 200)))

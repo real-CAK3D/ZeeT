@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react'
 import {
   Bot, Biohazard, Shield, Thermometer, Heart, Pill, Syringe, Flame, Crosshair, Trophy, EyeOff, Swords, Gamepad2, Sparkles, Dices,
-  Coins, CircleHelp, Search, Smile, BellOff, Bell, Gem, AlarmClock, Wand2, Trash2, TriangleAlert, BadgeCheck, Ghost, Cat, Skull,
+  CircleHelp, Search, Smile, BellOff, Bell, Gem, AlarmClock, Wand2, Trash2, TriangleAlert, BadgeCheck, Ghost, Cat, Skull,
   Rocket, Zap, Star, Flower2, type LucideIcon
 } from 'lucide-react'
 import { Sheet, busyClick } from './kit'
-import { Ico } from './icons'
+import { Ico, ZeetCoin } from './icons'
+import { BotFace } from './Mascot'
 import { toast } from '../lib/app'
 import { sb } from '../lib/supabase'
 import {
@@ -17,7 +18,7 @@ import {
 
 const ICONS: Record<string, LucideIcon> = {
   bot: Bot, biohazard: Biohazard, shield: Shield, thermometer: Thermometer, heart: Heart, pill: Pill, syringe: Syringe, flame: Flame,
-  crosshair: Crosshair, trophy: Trophy, 'eye-off': EyeOff, swords: Swords, gamepad: Gamepad2, sparkles: Sparkles, dices: Dices, coins: Coins,
+  crosshair: Crosshair, trophy: Trophy, 'eye-off': EyeOff, swords: Swords, gamepad: Gamepad2, sparkles: Sparkles, dices: Dices, coins: ZeetCoin,
   'circle-help': CircleHelp, search: Search, smile: Smile, 'bell-off': BellOff, bell: Bell, gem: Gem, 'alarm-clock': AlarmClock, wand: Wand2,
   trash: Trash2, alert: TriangleAlert
 }
@@ -25,16 +26,17 @@ export const BOT_FACES: Record<string, LucideIcon> = { bot: Bot, ghost: Ghost, c
 const VIBES: BotT['vibe'][] = ['hype', 'chill', 'savage', 'wholesome']
 
 /** suggestions while the message starts with "/" */
-export function SlashMenu({ text, onPick }: { text: string; onPick: (t: string) => void }) {
+export function SlashMenu({ text, onPick, roomId }: { text: string; onPick: (t: string) => void; roomId?: string }) {
   const [custom, setCustom] = useState<CustomCmd[]>([])
   const open = /^\/[a-z0-9]*$/i.test(text)
   useEffect(() => {
-    if (open) customCommands().then(setCustom, () => {})
-  }, [open])
+    if (open) customCommands(false, roomId).then(setCustom, () => {})
+  }, [open, roomId])
   const list: CmdDef[] = open ? suggest(text, custom) : []
   if (!list.length) return null
   return (
     <div className="slash-menu" role="listbox" aria-label="Commands">
+      <div className="slash-head"><BotFace size={26} /> <span>ZeeT Bot commands</span></div>
       {list.map((c) => (
         <button key={c.group + c.name} className="slash-item" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick('/' + c.name + (c.args ? ' ' : ''))}>
           <b>/{c.name}</b>
@@ -62,7 +64,7 @@ export function GameCardView({ g, from, mine }: { g: GameCard; from: string; min
         {g.only ? <span className="gcard-tag">only you</span> : ok ? <span className="gcard-tag ok" title="Checked with ZeeT"><BadgeCheck size={13} /> real</span> : ok === false ? <span className="gcard-tag bad">not verified</span> : null}
       </div>
       <div className="gcard-text">{g.text}</div>
-      {g.bot && <div className="gcard-bot"><Bot size={12} /> {g.bot}{g.byName && !g.only ? ' · for ' + g.byName : ''}</div>}
+      {g.bot && <div className="gcard-bot"><BotFace size={22} /> {g.bot}{g.byName && !g.only ? ' · for ' + g.byName : ''}</div>}
     </div>
   )
 }
@@ -98,11 +100,11 @@ export function BotSheet() {
   const lvl = botLevel(bot?.xp || 0)
   const next = 25 * lvl * lvl
   const mine = cmds.filter((c) => c.mine)
-  const gang = cmds.filter((c) => !c.mine)
+  const pack = cmds.filter((c) => c.official)
   return (
     <Sheet open={open} onClose={() => setOpen(false)} title="Your ZeeT Bot" portal>
       <div className="bot-hero">
-        <div className={'bot-face vibe-' + (bot?.vibe || 'hype')}><Face size={44} /></div>
+        <BotFace size={76} />
         <div className="grow">
           <div style={{ fontWeight: 800, fontSize: '1.15em' }}>{bot?.name || 'ZeeT Bot'}</div>
           <div className="sub small">Level {lvl} · {bot?.xp || 0} / {next} XP</div>
@@ -117,7 +119,7 @@ export function BotSheet() {
         <button className="btn sm" disabled={!name.trim() || name === bot?.name} onClick={busyClick(() => save({ name }))}>Save</button>
       </div>
 
-      <label className="slbl">Look</label>
+      <label className="slbl">Card icon <Face size={14} /></label>
       <div className="row wrap" style={{ gap: 6 }}>
         {Object.entries(BOT_FACES).map(([k, I]) => (
           <button key={k} className={'chip' + (bot?.face === k ? ' on' : '')} aria-label={k} onClick={() => save({ face: k })}><I size={18} /></button>
@@ -134,13 +136,13 @@ export function BotSheet() {
       <div className="card" style={{ marginTop: 14 }}>
         <b><Ico i={Sparkles} /> How to use it</b>
         <div className="sub small" style={{ marginTop: 6, lineHeight: 1.5 }}>
-          Type <b>/</b> in any chat or room. Your bot runs games (/infect, /potato, /bounty, /duel), rolls dice, sets your status, and pings you with <b>/remind 10 drink water</b>. Every command it runs levels it up.
+          Type <b>/</b> in any chat or room. Your bot runs games (/infect, /potato, /bounty, /duel), the ZeeT pack (/hug, /rizz, /vibecheck…), rolls dice, sets your status, and pings you with <b>/remind 10 drink water</b>. Every command it runs levels it up. Only you control your bot: nobody else can run your commands.
         </div>
       </div>
 
       <label className="slbl">Make a command</label>
       <div className="sub small" style={{ marginBottom: 6 }}>
-        Use <code>{'{me}'}</code> <code>{'{target}'}</code> <code>{'{num:1-100}'}</code> <code>{'{pick:a|b|c}'}</code> <code>{'{coin}'}</code> <code>{'{count}'}</code>. Your gang can use them too.
+        Use <code>{'{me}'}</code> <code>{'{target}'}</code> <code>{'{num:1-100}'}</code> <code>{'{pick:a|b|c}'}</code> <code>{'{coin}'}</code> <code>{'{count}'}</code>. Only you can run them.
       </div>
       <div className="row" style={{ gap: 8 }}>
         <span className="sub">/</span>
@@ -175,13 +177,14 @@ export function BotSheet() {
           <button className="iconbtn" aria-label={'Delete /' + c.name} onClick={busyClick(async () => { await sb.rpc('zt_cmd_delete', { p_name: c.name }); dropCustomCache(); load() })}><Trash2 size={16} /></button>
         </div>
       ))}
-      {gang.length > 0 && <label className="slbl">From your gang</label>}
-      {gang.map((c) => (
-        <div key={c.name + c.by} className="cmd-row">
-          <b>/{c.name}</b> <span className="sub small">by {c.by}</span>
-          <div className="sub small ellipsis">{c.template}</div>
+      {pack.length > 0 && <label className="slbl">ZeeT pack ({pack.length})</label>}
+      {pack.length > 0 && (
+        <div className="row wrap" style={{ gap: 6 }}>
+          {pack.map((c) => (
+            <span key={c.name} className="chip" title={c.template}>/{c.name}{c.about ? <span className="sub"> · {c.about}</span> : null}</span>
+          ))}
         </div>
-      ))}
+      )}
     </Sheet>
   )
 }

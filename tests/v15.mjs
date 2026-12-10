@@ -23,7 +23,7 @@ const vis = (loc, timeout = 10000) => loc.first().waitFor({ timeout }).then(() =
 
 async function user(name, viewport, geo) {
   const ctx = await browser.newContext({ viewport, permissions: ['camera', 'microphone', ...(geo ? ['geolocation'] : [])], geolocation: geo })
-  await ctx.addInitScript(() => localStorage.setItem('zeet:tour-done', '1'))
+  await ctx.addInitScript(() => { localStorage.setItem('zeet:tour-done', '1'); localStorage.setItem('zeet:buddy-met', '1'); localStorage.setItem('zeet:buddy-tips', JSON.stringify(['home', 'rooms', 'chats', 'friends', 'progress', 'shop', 'settings', 'board', 'admin'])); sessionStorage.setItem('zeet:buddy-hi', '1') })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => console.log(`[${name} pageerror]`, e.message))
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text()) && console.log(`[${name} console]`, m.text().slice(0, 200)))

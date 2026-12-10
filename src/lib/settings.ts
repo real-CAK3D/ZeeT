@@ -57,6 +57,7 @@ export type Settings = {
   showLevelsOnTiles: boolean
   showHelp: boolean
   clickSparks: boolean
+  /** the walking ZeeT Bot helper */
 }
 
 export const defaultSettings: Settings = {
@@ -109,7 +110,7 @@ export const defaultSettings: Settings = {
   roomsGroupedByMode: false,
   showLevelsOnTiles: true,
   showHelp: true,
-  clickSparks: true
+  clickSparks: true,
 }
 
 const persisted = saved<Settings>('settings', defaultSettings)

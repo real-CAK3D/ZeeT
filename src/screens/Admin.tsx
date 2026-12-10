@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { app, go, toast, refreshMe } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
+import { CommandsAdmin } from './AdminCommands'
 import { roles, can, loadRoles, topPosition, PERMS, EFFECTS, config, saveConfig, permsOf, type RoleDef, type AppConfig } from '../lib/roles'
 import { Avatar, Name, RoleBadge, RoleArt, RoleBadges, Toggle, openProfile, timeAgo } from '../ui/kit'
 import { ModPanel, restrictionOf } from '../ui/Moderation'
@@ -13,7 +14,7 @@ import { SectionTabs } from '../ui/SectionTabs'
 
 const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`).concat(ROLE_ART_EXTRA)
 
-type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'shop' | 'scratch' | 'app' | 'beta' | 'services'
+type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'shop' | 'scratch' | 'app' | 'beta' | 'services' | 'commands'
 
 // Supabase / Vercel free-tier limits, for the usage bars
 const DB_LIMIT = 500 * 1024 * 1024
@@ -26,7 +27,7 @@ const ADMIN_GROUPS: { id: string; label: string; ids: Sec[] }[] = [
   { id: 'people', label: '👥 People', ids: ['users', 'roles', 'tickets'] },
   { id: 'records', label: '📊 Stats & records', ids: ['overview', 'transcripts', 'audit'] },
   { id: 'economy', label: '🛍️ Economy', ids: ['shop', 'scratch', 'badges'] },
-  { id: 'app', label: '🎛️ App', ids: ['app', 'beta', 'services'] }
+  { id: 'app', label: '🎛️ App', ids: ['app', 'commands', 'beta', 'services'] }
 ]
 
 export default function Admin() {
@@ -43,6 +44,7 @@ export default function Admin() {
     ['shop', '🛍️ Swag shop items', 'manage_app'],
     ['scratch', '🎟️ Scratch & Lotto', 'manage_app'],
     ['app', '🎛️ App settings', 'manage_app'],
+    ['commands', '🤖 Bot commands', 'manage_app'],
     ['beta', '🧪 Private beta', 'manage_app'],
     ['services', '🔑 Services & keys', 'manage_services']
   ]
@@ -76,6 +78,7 @@ export default function Admin() {
         {sec === 'app' && <AppSettings />}
         {sec === 'beta' && <BetaAdmin />}
         {sec === 'services' && <Services />}
+        {sec === 'commands' && <CommandsAdmin />}
       </motion.div>
     </div>
   )
