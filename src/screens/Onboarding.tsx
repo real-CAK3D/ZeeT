@@ -48,7 +48,7 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="main" style={{ display: 'grid', placeItems: 'center', minHeight: '100%', position: 'relative', zIndex: 1 }}>
+    <div className="main fullpage" style={{ position: 'relative', zIndex: 1 }}>
       <motion.div key={step} className="card" style={{ width: 'min(440px, 100%)', padding: 26 }} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }}>
         {step === 0 && (
           <div className="col center" style={{ alignItems: 'center' }}>

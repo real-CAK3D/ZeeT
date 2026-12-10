@@ -1,6 +1,6 @@
 // "Report a bug": one tap, and the ticket already says which version and which screen it happened on.
 import { useState } from 'react'
-import { app, toast } from '../lib/app'
+import { app, go, toast } from '../lib/app'
 import { sb } from '../lib/supabase'
 import { settings } from '../lib/settings'
 import { VERSION, BUILD, COMMIT } from '../lib/updates'
@@ -8,6 +8,7 @@ import { createStore } from '../lib/store'
 import { openTicket } from './Support'
 import { Sheet, compressImage } from './kit'
 import { Ico } from './icons'
+import { IdeaForm } from './Ideas'
 
 // remember the last few errors, so a bug report can include them
 const recent: string[] = []
@@ -20,8 +21,9 @@ if (typeof window !== 'undefined') {
   window.addEventListener('unhandledrejection', (e) => remember('promise: ' + (e.reason?.message || String(e.reason))))
 }
 
-export const bugSheet = createStore({ open: false })
-export const openBugReport = () => bugSheet.set({ open: true })
+export const bugSheet = createStore({ open: false, mode: 'bug' as 'bug' | 'idea' })
+export const openBugReport = () => bugSheet.set({ open: true, mode: 'bug' })
+export const openIdea = () => bugSheet.set({ open: true, mode: 'idea' })
 
 /** what screen the person is looking at, in plain words */
 function screenInfo() {
@@ -51,7 +53,7 @@ export function BugButton({ inCall }: { inCall?: boolean }) {
 }
 
 export function BugSheet() {
-  const { open } = bugSheet.use()
+  const { open, mode } = bugSheet.use()
   const me = app.use((s) => s.me)
   const [text, setText] = useState('')
   const [shot, setShot] = useState<Blob | null>(null)
@@ -59,7 +61,7 @@ export function BugSheet() {
   const [busy, setBusy] = useState(false)
   if (open && !info) setInfo(screenInfo()) // snapshot the screen as it was when the bug button was tapped
   const close = () => {
-    bugSheet.set({ open: false })
+    bugSheet.set({ open: false, mode: 'bug' })
     setInfo(null)
     setText('')
     setShot(null)
@@ -85,7 +87,17 @@ export function BugSheet() {
     setBusy(false)
   }
   return (
-    <Sheet open={open} onClose={close} title="🐞 Report a bug">
+    <Sheet open={open} onClose={close} title={mode === 'idea' ? '🐛 Got an idea?' : '🐞 Report a bug'}>
+      <div className="seg" style={{ marginBottom: 10 }} role="tablist">
+        <button role="tab" aria-selected={mode === 'bug'} className={mode === 'bug' ? 'on' : ''} onClick={() => bugSheet.set({ open: true, mode: 'bug' })}><Ico e="🐞" /> Bug</button>
+        <button role="tab" aria-selected={mode === 'idea'} className={mode === 'idea' ? 'on' : ''} onClick={() => bugSheet.set({ open: true, mode: 'idea' })}><Ico e="🐛" /> Idea</button>
+      </div>
+      {mode === 'idea' ? (
+        <div className="col">
+          <IdeaForm onDone={close} />
+          <button className="btn ghost sm" onClick={() => { close(); sessionStorage.setItem('zeet:settings-sec', 'ideas'); go('settings'); window.dispatchEvent(new CustomEvent('zeet:settings-sec', { detail: 'ideas' })) }}>See all ideas and vote</button>
+        </div>
+      ) : (
       <div className="col">
         <textarea className="in" rows={4} maxLength={2000} placeholder="What happened? What did you expect?" value={text} onChange={(e) => setText(e.target.value)} />
         <label className="btn ghost sm" style={{ alignSelf: 'flex-start' }}>
@@ -101,6 +113,7 @@ export function BugSheet() {
           {busy ? 'Sending…' : 'Send bug report'}
         </button>
       </div>
+      )}
     </Sheet>
   )
 }

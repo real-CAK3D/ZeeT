@@ -241,6 +241,7 @@ function Thread({ friendId }: { friendId: string }) {
         friendId,
         people: f ? [{ id: f.id, name: f.display_name, handle: f.handle }] : [],
         post: (card: GameCard) => sendDM(friendId, { text: card.title + ': ' + card.text, kind: 'game', game: card, ttl: ttl || undefined }),
+        recent: () => msgs.filter((m) => m.kind === 'game' && m.game && !m.game.only).map((m) => m.game!),
         local: (card: GameCard) => {
           saveMsg(cardMsg(card, 'dm:' + friendId)).then(() => window.dispatchEvent(new CustomEvent('zeet:msgs')))
         },

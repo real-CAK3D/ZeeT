@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Menu } from 'lucide-react'
+import { Menu, Bell } from 'lucide-react'
 import Dock, { type DockItemData } from '../fx/bits/Dock'
 import { go, type Tab } from '../lib/app'
 import { settings } from '../lib/settings'
@@ -7,7 +7,8 @@ import { config } from '../lib/roles'
 import { Sheet } from './kit'
 import { Ico } from './icons'
 import { help, setHelp } from './Help'
-import { openBugReport } from './BugReport'
+import { openBugReport, openIdea } from './BugReport'
+import { inbox, openInbox } from './Inbox'
 import { startTour } from './Tour'
 
 type NavItem = { id: Tab; icon: string; label: string; badge?: number }
@@ -34,6 +35,7 @@ export function DockNav({ main, more, tab }: { main: NavItem[]; more: NavItem[];
   const n = main.length + 1 + (showHelp ? 1 : 0)
   const size = Math.max(38, Math.min(50, Math.floor((w - 60) / n) - 10))
   const moreActive = more.some((m) => m.id === tab)
+  const unread = inbox.use((x) => x.unread)
   const items: DockItemData[] = [
     ...main.map((t) => ({
       icon: <Ico e={t.icon} />,
@@ -48,7 +50,7 @@ export function DockNav({ main, more, tab }: { main: NavItem[]; more: NavItem[];
       icon: <Ico i={Menu} />,
       label: 'More',
       active: moreActive,
-      badge: more.reduce((a, m) => a + (m.badge || 0), 0) || undefined,
+      badge: more.reduce((a, m) => a + (m.badge || 0), 0) + unread || undefined,
       onClick: () => setOpen(true),
       className: 'dock-more' + (moreActive ? ' on' : ''),
       menu: more.map((m) => ({ label: m.label, icon: <Ico e={m.icon} />, checked: tab === m.id, onClick: () => go(m.id) }))
@@ -63,6 +65,7 @@ export function DockNav({ main, more, tab }: { main: NavItem[]; more: NavItem[];
       menu: [
         { label: helpOn ? 'Leave help mode' : 'Help mode: tap anything', icon: <Ico e="❓" />, onClick: () => setHelp(!helpOn) },
         ...(showBug ? [{ label: 'Report a bug', icon: <Ico e="🐞" />, onClick: () => (setHelp(false), openBugReport()) }] : []),
+        { label: 'Suggest an idea', icon: <Ico e="🐛" />, onClick: () => (setHelp(false), openIdea()) },
         ...(tourOn ? [{ label: 'Take the tour', icon: <Ico e="🧭" />, onClick: () => (setHelp(false), startTour()) }] : [])
       ]
     })
@@ -91,6 +94,11 @@ export function DockNav({ main, more, tab }: { main: NavItem[]; more: NavItem[];
       </div>
       <Sheet open={open} onClose={() => setOpen(false)} title="More" portal>
         <div className="moregrid">
+          <button className="morecell" data-help="inbox" onClick={() => { setOpen(false); openInbox() }}>
+            <span className="ic"><Ico i={Bell} /></span>
+            Inbox
+            {!!unread && <span className="badge">{unread}</span>}
+          </button>
           {more.map((m) => (
             <button
               key={m.id}

@@ -10,6 +10,8 @@ import {
 import { Sheet, busyClick } from './kit'
 import { Ico, ZeetCoin } from './icons'
 import { BotFace } from './BotFace'
+import { roomBot, roomGames, type RoomBot, type BotGame } from '../lib/botgames'
+import { BotGames, setBotRooms } from './BotGames'
 import { toast } from '../lib/app'
 import { sb } from '../lib/supabase'
 import {
@@ -31,15 +33,20 @@ const VIBES: BotT['vibe'][] = ['hype', 'chill', 'savage', 'wholesome']
 /** suggestions while the message starts with "/" */
 export function SlashMenu({ text, onPick, roomId }: { text: string; onPick: (t: string) => void; roomId?: string }) {
   const [custom, setCustom] = useState<CustomCmd[]>([])
+  const [games, setGames] = useState<BotGame[]>([])
+  const [rb, setRb] = useState<RoomBot | null>(null)
   const open = /^\/[a-z0-9]*$/i.test(text)
   useEffect(() => {
-    if (open) customCommands(false, roomId).then(setCustom, () => {})
+    if (!open) return
+    customCommands(false, roomId).then(setCustom, () => {})
+    roomBot(roomId).then(setRb, () => {})
+    roomGames(roomId).then(setGames, () => {})
   }, [open, roomId])
-  const list: CmdDef[] = open ? suggest(text, custom) : []
+  const list: CmdDef[] = open ? suggest(text, custom, games) : []
   if (!list.length) return null
   return (
     <div className="slash-menu" role="listbox" aria-label="Commands">
-      <div className="slash-head"><BotFace size={26} /> <span>ZeeT Bot commands</span></div>
+      <div className="slash-head"><BotAvatar face={rb ? rb.face : 'zeet'} size={26} /> <span>{rb ? rb.name : 'ZeeT Bot'} commands</span> <span className="bot-tag">BOT</span></div>
       {list.map((c) => (
         <button key={c.group + c.name} className="slash-item" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick('/' + c.name + (c.args ? ' ' : ''))}>
           <b>/{c.name}</b>
@@ -52,22 +59,47 @@ export function SlashMenu({ text, onPick, roomId }: { text: string; onPick: (t: 
   )
 }
 
-/** a posted command result. Cards from others are checked against the server log. */
-export function GameCardView({ g, from, mine }: { g: GameCard; from: string; mine?: boolean }) {
+/** the bot that posted a card: ZeeT Bot, or a room's own bot when the card really comes from that room's bot */
+function useCardBot(g: GameCard, roomId?: string, mine?: boolean) {
+  const custom = !!g.face && g.face !== 'zeet'
+  const [rb, setRb] = useState<RoomBot | null | undefined>(custom && !(mine && g.only) ? undefined : null)
+  useEffect(() => {
+    if (custom && !(mine && g.only)) roomBot(roomId).then(setRb, () => setRb(null))
+  }, [g.face, roomId])
+  if (!custom) return { name: 'ZeeT Bot', face: 'zeet' }
+  if (mine && g.only) return { name: g.bot || 'ZeeT Bot', face: g.face! }
+  // only trust a custom bot if it is this room's bot (anyone could type a name into a card)
+  return rb && rb.name === g.bot && rb.face === g.face ? { name: rb.name, face: rb.face } : { name: 'ZeeT Bot', face: 'zeet' }
+}
+
+export function BotAvatar({ face, size = 32 }: { face: string; size?: number }) {
+  if (face === 'zeet') return <BotFace size={size} />
+  const F = BOT_FACES[face] || Bot
+  return <span className="bot-av-custom" style={{ width: size, height: size }}><F size={Math.round(size * 0.58)} /></span>
+}
+
+/** a posted command result, Discord style: the bot's avatar, name and BOT tag on top. Cards from others are checked against the server log. */
+export function GameCardView({ g, from, mine, roomId }: { g: GameCard; from: string; mine?: boolean; roomId?: string }) {
   const [ok, setOk] = useState<boolean | null>(mine ? true : null)
   useEffect(() => {
     if (!mine && !g.only) verifyCard(g, from).then(setOk, () => setOk(null))
   }, [g, from, mine])
+  const bot = useCardBot(g, roomId, mine)
   const I = ICONS[g.icon || ''] || Sparkles
   return (
     <div className={'gcard' + (g.only ? ' only' : '') + (ok === false ? ' fake' : '')}>
-      <div className="gcard-top">
-        <span className="gcard-ico"><I size={18} /></span>
-        <b>{g.title}</b>
+      <div className="gcard-head">
+        <BotAvatar face={bot.face} size={30} />
+        <b className="gcard-botname">{bot.name}</b>
+        <span className="bot-tag">BOT</span>
         {g.only ? <span className="gcard-tag">only you</span> : ok ? <span className="gcard-tag ok" title="Checked with ZeeT"><BadgeCheck size={13} /> real</span> : ok === false ? <span className="gcard-tag bad">not verified</span> : null}
       </div>
+      <div className="gcard-top">
+        <span className="gcard-ico"><I size={16} /></span>
+        <b>{g.title}</b>
+      </div>
       <div className="gcard-text">{g.text}</div>
-      {g.bot && <div className="gcard-bot"><BotFace size={22} /> {g.bot}{g.byName && !g.only ? ' · for ' + g.byName : ''}</div>}
+      {g.byName && !g.only && <div className="gcard-for">for {g.byName}</div>}
     </div>
   )
 }
@@ -142,6 +174,10 @@ export function BotSheet() {
           Type <b>/</b> in any chat or room. Your bot runs games (/infect, /potato, /bounty, /duel), the ZeeT pack (/hug, /rizz, /vibecheck…), rolls dice, sets your status, and pings you with <b>/remind 10 drink water</b>. Every command it runs levels it up. Only you control your bot: nobody else can run your commands.
         </div>
       </div>
+
+      <BotGames inRooms={!!bot?.in_rooms} onRooms={async (on) => {
+        try { setBot((await setBotRooms(on)) as BotT); toast(on ? 'Your bot runs your rooms now' : 'ZeeT Bot runs your rooms again', on ? '🤖' : '✨') } catch (e) { toast((e as Error).message, '⚠️') }
+      }} />
 
       <label className="slbl">Make a command</label>
       <div className="sub small" style={{ marginBottom: 6 }}>

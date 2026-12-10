@@ -5,6 +5,7 @@ import { sb } from './supabase'
 import { app } from './app'
 import { levelFor } from './theme'
 import type { CmdDef, SlashCtx, GameCard, Person } from './commands'
+import { makeCheck, answerOpen } from './botgames'
 import { findSticker, ALL_STICKERS, searchGifs } from '../ui/Media'
 
 export const MORE: CmdDef[] = [
@@ -277,10 +278,15 @@ export async function runMore(cmd: string, rest: string, ctx: SlashCtx, h: Helpe
     case 'trivia': {
       const [q, o, a] = pick(TRIVIA)
       st(ctx).trivia = { q, opts: o, a }
-      await pub({ title: 'Trivia', text: `${q}\nA) ${o[0]}  B) ${o[1]}  C) ${o[2]}  D) ${o[3]}\nAnswer with /answer a, b, c or d`, icon: 'brain' })
+      await pub({ title: 'Trivia', text: `${q}\nA) ${o[0]}  B) ${o[1]}  C) ${o[2]}  D) ${o[3]}\nAnswer with /answer a, b, c or d`, icon: 'brain', check: await makeCheck('trivia', o[a], o) })
       return true
     }
     case 'answer': {
+      if (ctx.recent) { // shared questions: anyone here can answer, and a solved one stays solved
+        st(ctx).trivia = undefined
+        if (!(await answerOpen(['trivia', 'quiz'], rest, ctx, { say, pub, myName, xp }))) say({ title: 'Nothing to answer', text: 'No open question. Start one with /trivia', icon: 'brain' })
+        return true
+      }
       const t = st(ctx).trivia
       if (!t) { say({ title: 'Trivia', text: 'No question yet. Start one with /trivia', icon: 'brain' }); return true }
       const i = 'abcd'.indexOf(rest.trim().toLowerCase()[0] || '')
@@ -331,10 +337,15 @@ export async function runMore(cmd: string, rest: string, ctx: SlashCtx, h: Helpe
     case 'scramble': {
       const w = pick(WORDS)
       st(ctx).scramble = w
-      await pub({ title: 'Scramble', text: `Unscramble this: ${shuffleWord(w).toUpperCase()}\nFirst to /unscramble it wins`, icon: 'shuffle' })
+      await pub({ title: 'Scramble', text: `Unscramble this: ${shuffleWord(w).toUpperCase()}\nFirst to /unscramble it wins`, icon: 'shuffle', check: await makeCheck('scramble', w) })
       return true
     }
     case 'unscramble': {
+      if (ctx.recent) { // shared questions: anyone here can answer, and a solved one stays solved
+        st(ctx).scramble = undefined
+        if (!(await answerOpen(['scramble'], rest, ctx, { say, pub, myName, xp }))) say({ title: 'Nothing to answer', text: 'Nothing to unscramble. Start one with /scramble', icon: 'brain' })
+        return true
+      }
       const w = st(ctx).scramble
       if (!w) { say({ title: 'Scramble', text: 'Start one with /scramble', icon: 'shuffle' }); return true }
       if (rest.trim().toLowerCase() === w) {

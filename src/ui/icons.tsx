@@ -4,7 +4,7 @@
 //   <Ico i={Lock} />          an icon directly
 //   iconize('🏦 Pool')        a string whose emoji become icons (for labels, toasts, titles)
 import type { CSSProperties, ReactNode } from 'react'
-import { Fragment, forwardRef } from 'react'
+import { Fragment, forwardRef, useId } from 'react'
 import {
   TriangleAlert, CircleCheck, Flame, Lock, ClipboardList, MessageCircle, Gamepad2, Crown, PartyPopper, VolumeX, Star, Shield,
   DoorOpen, Gift, Mic, Music, Medal, Hand, Users, BicepsFlexed, Camera, ChevronRight, Pin, Settings, Hourglass, Library, ChartBar,
@@ -17,19 +17,37 @@ import {
   Package, Radar, Tv, Rewind, FastForward, ChevronDown, Puzzle, Speech, Flashlight, Swords, Tag, Award, Minus, Mailbox, HeartCrack,
   Guitar, Scissors, TrendingUp, Mail, Repeat, Accessibility, Keyboard, Link, PhoneOff, Siren, Compass, Vote, Paperclip, ArrowDown,
   Dumbbell, Inbox, Wand2, Ghost, Map, Anchor, Leaf, Activity, Shapes, Layers, Orbit, Glasses, BadgeCheck, MessageSquareWarning,
-  Egg, Footprints, BookOpen, Mountain, Pickaxe, ChartPie,
+  Egg, Footprints, BookOpen, Mountain, Pickaxe, ChartPie, Worm,
   type LucideIcon, type LucideProps
 } from 'lucide-react'
 
-/** The ZeeT coin (aura): a gold coin with the crown and Z. Shown wherever aura is. */
+/** The ZeeT coin (aura): a thick gold coin with a big glossy purple Z, same as the coin on the scratch cards. */
 export const ZeetCoin = forwardRef<SVGSVGElement, LucideProps>(function ZeetCoin({ size = 24, className, style, strokeWidth: _sw, absoluteStrokeWidth: _a, fill: _f, color: _c, ...rest }, ref) {
+  const id = 'zc' + useId().replace(/[^a-zA-Z0-9]/g, '')
   return (
     <svg ref={ref} viewBox="0 0 24 24" width={size} height={size} className={(className || '').replace(/\bico-gold\b/, '') + ' ico-zc'} style={style} {...rest}>
-      <circle cx="12" cy="12" r="11" fill="#b7791f" />
-      <circle cx="12" cy="11.4" r="10.4" fill="#f5c542" />
-      <circle cx="12" cy="11.4" r="8.2" fill="#7e22ce" stroke="#fde68a" strokeWidth="1" />
-      <path d="M8.2 7.9 l1.3 1.4 1.2 -2 1.3 1.9 1.3 -1.9 1.2 2 1.3 -1.4 -.5 2.5 h-6.6 z" fill="#fde68a" />
-      <path d="M8.6 11.6 h6.8 v1.5 l-4.3 3.3 h4.4 v1.6 h-7.1 v-1.5 l4.3 -3.3 h-4.1 z" fill="#fff" />
+      <defs>
+        <linearGradient id={id + 'f'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3a3" /><stop offset=".45" stopColor="#facc15" /><stop offset="1" stopColor="#d97706" /></linearGradient>
+        <linearGradient id={id + 'z'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f5d0fe" /><stop offset=".5" stopColor="#d946ef" /><stop offset="1" stopColor="#9333ea" /></linearGradient>
+      </defs>
+      <circle cx="12.4" cy="12.8" r="10.8" fill="#9a3412" />
+      <circle cx="12" cy="12" r="10.8" fill="#b45309" />
+      <circle cx="11.7" cy="11.6" r="10.2" fill={`url(#${id}f)`} />
+      <circle cx="11.7" cy="11.6" r="7.9" fill="none" stroke="#b45309" strokeWidth="1.1" opacity=".8" />
+      <g transform="translate(1.7 0) skewX(-8)"><path d="M6.6 6.4 h10.4 v2.6 l-6 6.6 h6.2 v2.8 H6.4 v-2.6 l6-6.6 H6.6 z" fill={`url(#${id}z)`} stroke="#3b0764" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M7.6 7.3 h8.2" stroke="#fff" strokeOpacity=".7" strokeWidth=".8" strokeLinecap="round" /></g>
+    </svg>
+  )
+}) as unknown as LucideIcon
+
+/** a butterfly in Lucide's line style (Lucide has none) */
+export const ButterflyIco = forwardRef<SVGSVGElement, LucideProps>(function ButterflyIco({ size = 24, strokeWidth = 2, className, style, absoluteStrokeWidth: _a, ...rest }, ref) {
+  return (
+    <svg ref={ref} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} style={style} {...rest}>
+      <path d="M12 7v13" />
+      <path d="M10.5 4.5 12 7l1.5-2.5" />
+      <path d="M12 9C9.5 5 4 3.5 3 6c-.9 2.3 1.5 5.4 5 6-3 .8-4.2 3.8-2.6 5.3 1.7 1.6 5.2-.4 6.6-4.3" />
+      <path d="M12 9c2.5-4 8-5.5 9-3 .9 2.3-1.5 5.4-5 6 3 .8 4.2 3.8 2.6 5.3-1.7 1.6-5.2-.4-6.6-4.3" />
     </svg>
   )
 }) as unknown as LucideIcon
@@ -65,7 +83,7 @@ const MAP: Record<string, Def> = {
   '✔': [BadgeCheck, 'good'], '📢': [MessageSquareWarning], '🆙': [ArrowUp], '🙌': [PartyPopper], '🥳': [PartyPopper, 'party'],
   '💯': [BadgeCheck, 'good'], '🌟': [Star, 'gold'], '💫': [Sparkles], '🎡': [RefreshCw], '🏫': [GraduationCap], '🛒': [ShoppingBag],
   '🐣': [Egg], '🏃': [Footprints], '🦾': [BicepsFlexed], '📖': [BookOpen], '🥰': [Heart, 'love'], '💝': [Gift, 'love'], '☄': [Flame, 'hot'],
-  '🌋': [Mountain, 'hot'], '🍄': [Gamepad2], '⭕': [Circle], '⛏': [Pickaxe], '🍩': [ChartPie]
+  '🌋': [Mountain, 'hot'], '🍄': [Gamepad2], '⭕': [Circle], '⛏': [Pickaxe], '🍩': [ChartPie], '🐛': [Worm, 'good'], '🦋': [ButterflyIco, 'love']
 }
 
 const strip = (e: string) => e.replace(/[️‍]/g, '').replace(/[\u{1F3FB}-\u{1F3FF}]/gu, '')

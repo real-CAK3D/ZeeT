@@ -345,6 +345,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
         people: Object.values(st.peers).map((p) => ({ id: p.uid, name: p.name })),
         post: (card) => ses.sendCard(card),
         local: (card) => ses.localCard(card),
+        recent: () => ses.store.get().chat.filter((m) => m.kind === 'game' && m.game && !m.game.only).map((m) => m.game!),
         poll: (q, options) => {
           ses.dispatch({ t: 'poll/create', poll: { id: uid(), q, options, votes: {}, closed: false, by: ses.meProfile.id, anon: false, at: Date.now() } })
           return ses.sendCard({ title: 'New poll', text: q + ' · Tap Polls to vote', icon: 'bar-chart' })
@@ -594,7 +595,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                       <div key={m.id} className={'msg' + (m.mine ? ' mine' : '')}>
                         {!m.mine && <span style={{ fontSize: 22 }}>{m.avatar}</span>}
                         {m.kind === 'game' && m.game ? (
-                          <div className="bubble bubble-game"><GameCardView g={m.game} from={m.from} mine={m.mine} /></div>
+                          <div className="bubble bubble-game"><GameCardView g={m.game} from={m.from} mine={m.mine} roomId={room.id} /></div>
                         ) : (
                           <div className="bubble" style={bubbleBg({ bubble: m.bubble }) ? { background: bubbleBg({ bubble: m.bubble }), color: '#fff' } : undefined}>
                             {!m.mine && <div className="tiny" style={{ fontWeight: 800, opacity: 0.8 }}>{m.name}</div>}

@@ -16,6 +16,8 @@ import { roles, config, isStaff } from './lib/roles'
 import { HelpButton, HelpBubble, Announcement } from './ui/Help'
 import { syncPush, wirePushClicks } from './lib/push'
 import { BugButton, BugSheet } from './ui/BugReport'
+import { ButterflyWatch } from './ui/Ideas'
+import { InboxSheet, InboxWatch } from './ui/Inbox'
 import { BannedScreen, RestrictionBanner, restrictionOf } from './ui/Moderation'
 import { DockNav } from './ui/DockNav'
 import { Sparks } from './fx/Sparks'
@@ -340,6 +342,9 @@ export default function App() {
       <HelpBubble />
       {s.me && accepted && !s.locked && !splash && showBug !== false && <BugButton inCall={!!inCall} />}
       {s.me && <BugSheet />}
+      {s.me && <InboxSheet />}
+      {s.me && accepted && <InboxWatch />}
+      {s.me && accepted && !s.locked && <ButterflyWatch />}
       {s.me && accepted && !s.locked && !splash && !inCall && cfg.features.tour && <Tour />}
       {s.me && accepted && !s.locked && !splash && <Helper hidden={!!inCall || !!prejoin || mapOpen} />}
       <UpdateBanner />

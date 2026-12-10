@@ -145,7 +145,7 @@ export function LegalSheet({ id, onClose }: { id: DocId | null; onClose: () => v
 /** the public pages: /terms, /privacy, /conduct */
 export function LegalPage({ id }: { id: DocId }) {
   return (
-    <div className="main" style={{ position: 'relative', zIndex: 1 }}>
+    <div className="main fullpage" style={{ position: 'relative', zIndex: 1 }}>
       <div className="card" style={{ maxWidth: 760, margin: '24px auto', padding: 26 }}>
         <div className="row" style={{ marginBottom: 12 }}>
           <img src="/icon-192.png" alt="" style={{ width: 40, borderRadius: 10 }} />

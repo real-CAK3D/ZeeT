@@ -21,6 +21,7 @@ import { listDevices, getCam, levelMeter } from '../call/media'
 import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag, RoleBadges } from '../ui/kit'
 import { NowPlayingEditor } from '../ui/NowPlaying'
 import { SupportCenter } from '../ui/Support'
+import { IdeasCenter } from '../ui/Ideas'
 import { Ico, iconize } from '../ui/icons'
 import { HoloEditor } from '../ui/HoloEditor'
 import { ImageCropper } from '../ui/ImageCropper'
@@ -28,7 +29,7 @@ import { StatusEditor, StatusLine } from '../ui/StatusEditor'
 import { activeStatus } from '../lib/presence'
 import { SectionTabs, type TabGroup } from '../ui/SectionTabs'
 
-type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'danger'
+type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'ideas' | 'danger'
 const SECS: [Sec, string][] = [
   ['profile', '🙂 Profile'],
   ['account', '👤 Account'],
@@ -39,6 +40,7 @@ const SECS: [Sec, string][] = [
   ['data', '📶 Data & storage'],
   ['access', '♿ Accessibility'],
   ['keys', '⌨️ Shortcuts'],
+  ['ideas', '🐛 Ideas'],
   ['support', '🛟 Support'],
   ['about', '📲 Install & about'],
   ['danger', '⚠️ Danger zone']
@@ -49,7 +51,7 @@ const SEC_GROUPS: TabGroup<Sec>[] = [
   { id: 'me', label: '🙂 Me', items: (['profile', 'account'] as Sec[]).map((id) => [id, lbl(id)]) },
   { id: 'look', label: '🎨 Look & sound', items: (['look', 'av', 'access'] as Sec[]).map((id) => [id, lbl(id)]) },
   { id: 'safe', label: '🔒 Alerts & privacy', items: (['alerts', 'privacy', 'data'] as Sec[]).map((id) => [id, lbl(id)]) },
-  { id: 'help', label: '🛟 Help & more', items: (['support', 'about', 'keys', 'danger'] as Sec[]).map((id) => [id, lbl(id)]) }
+  { id: 'help', label: '🛟 Help & more', items: (['ideas', 'support', 'about', 'keys', 'danger'] as Sec[]).map((id) => [id, lbl(id)]) }
 ]
 
 function Row({ title, desc, children }: { title: React.ReactNode; desc?: React.ReactNode; children: React.ReactNode }) {
@@ -71,6 +73,12 @@ export default function Settings() {
     sessionStorage.removeItem('zeet:settings-sec')
     return (want as Sec) || 'profile'
   })
+  // jump to a section while Settings is already open (e.g. "See all ideas" from the bug button)
+  useEffect(() => {
+    const h = (e: Event) => setSec((e as CustomEvent).detail as Sec)
+    window.addEventListener('zeet:settings-sec', h)
+    return () => window.removeEventListener('zeet:settings-sec', h)
+  }, [])
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="row">
@@ -85,6 +93,7 @@ export default function Settings() {
         {sec === 'account' && <AccountSec onDanger={() => setSec('danger')} />}
         {sec === 'danger' && <DangerSec />}
         {sec === 'support' && <SupportCenter />}
+        {sec === 'ideas' && <IdeasCenter />}
         {sec === 'look' && <LookSec />}
         {sec === 'av' && <AVSec />}
         {sec === 'alerts' && <AlertsSec />}

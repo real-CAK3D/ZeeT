@@ -52,7 +52,7 @@ function Appeal() {
 export function BannedScreen() {
   const r = useMyReason()
   return (
-    <div className="center" style={{ minHeight: '100dvh', padding: 20, display: 'grid', placeItems: 'center' }}>
+    <div className="center fullpage" style={{ padding: 20 }}>
       <div className="card col" style={{ maxWidth: 420, gap: 12, textAlign: 'left' }}>
         <div style={{ fontSize: 48, textAlign: 'center' }}><Ico e="⛔" /></div>
         <h2 style={{ margin: 0, textAlign: 'center' }}>Your account is banned</h2>

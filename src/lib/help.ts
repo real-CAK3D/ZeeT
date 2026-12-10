@@ -16,6 +16,7 @@ export const HELP: Record<string, HelpEntry> = {
   report: { title: 'Report', text: 'Tell the ZeeT staff about harassment, racism, threats or anything else against the rules. They never see who reported them. Follow it in Settings → Support.' },
   'flip-card': { title: 'Flip the card', text: 'Turns the profile card over. The back has their stats, gamertags, socials, badges and gifts.' },
   'nav-admin': { title: 'Admin', text: 'For staff: app stats, roles, reports and app settings. Only people with a staff role see this.' },
+  inbox: { title: 'Inbox', text: 'Everything that happened while you were away: gang requests, badges, gifts, replies, prizes, events and news about your ideas.' },
   'nav-settings': { title: 'Settings', text: 'Your profile, account and password, look and feel, camera and mic, alerts and privacy.' },
 
   // home

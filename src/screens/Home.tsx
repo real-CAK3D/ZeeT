@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DailyReward } from '../ui/DailyReward'
+import { IdeaNews } from '../ui/Ideas'
+import { InboxBell } from '../ui/Inbox'
 import { motion } from 'motion/react'
 import { app, go, toast, sendToUserLive } from '../lib/app'
 import { sb, type Room } from '../lib/supabase'
@@ -90,11 +92,15 @@ export default function Home() {
         <div className="brand">
           <img src="/icon-192.png" alt="ZeeT" />
         </div>
-        <button className="iconbtn" onClick={() => go('settings')} aria-label="Settings" data-help="nav-settings">
-          <Ico e="⚙️" />
-        </button>
+        <div className="row" style={{ gap: 6 }}>
+          <InboxBell />
+          <button className="iconbtn" onClick={() => go('settings')} aria-label="Settings" data-help="nav-settings">
+            <Ico e="⚙️" />
+          </button>
+        </div>
       </div>
 
+      <IdeaNews />
       <DailyReward compact />
       {!me.has_login && (
         <div className="card row" style={{ gap: 12, borderColor: 'var(--accent)' }}>

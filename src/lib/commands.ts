@@ -4,10 +4,12 @@
 // Everything else (roll, flip, 8ball…) is a plain message your ZeeT Bot says for you.
 import { sb } from './supabase'
 import { MORE, runMore, moreText } from './morecmds'
+import { roomBot, roomGames, playBotGame, type Check } from './botgames'
 import { app, toast, go, updateProfile, sendToUserLive } from './app'
 import { uid, type LocalMsg } from './db'
 
-export type GameCard = { title: string; text: string; icon?: string; log?: number; by?: string; byName?: string; bot?: string; only?: boolean }
+/** face: which bot posted it ('zeet' = ZeeT Bot, else the room bot's face). check: the answer check for quiz-type cards */
+export type GameCard = { title: string; text: string; icon?: string; log?: number; by?: string; byName?: string; bot?: string; face?: string; only?: boolean; check?: Check }
 export type Person = { id: string; name: string; handle?: string }
 export type SlashCtx = {
   where: 'dm' | 'room'
@@ -25,9 +27,11 @@ export type SlashCtx = {
   poll?: (q: string, options: string[]) => Promise<void> | void
   /** send a sticker ('zeet:<pack>/<id>' or a sticker URL) or a GIF URL */
   send?: (kind: 'sticker' | 'gif', data: string) => Promise<void> | void
+  /** the cards already in this chat, oldest first (so anyone here can /answer a question) */
+  recent?: () => GameCard[]
 }
 
-export type CmdDef = { name: string; args?: string; about: string; group: 'Chat' | 'Bot' | 'Infect' | 'Hot potato' | 'Bounty' | 'Duel' | 'Yours' | 'ZeeT pack' | 'Polls' | 'Games' | 'Stats' | 'Fun' | 'Tools' | 'Stickers & GIFs' }
+export type CmdDef = { name: string; args?: string; about: string; group: 'Chat' | 'Bot' | 'Infect' | 'Hot potato' | 'Bounty' | 'Duel' | 'Yours' | 'ZeeT pack' | 'Polls' | 'Games' | 'Stats' | 'Fun' | 'Tools' | 'Stickers & GIFs' | 'Room bot' }
 export const COMMANDS: CmdDef[] = [
   { name: 'help', about: 'Every command', group: 'Chat' },
   { name: 'roll', args: '[sides]', about: 'Roll a die (6 by default)', group: 'Chat' },
@@ -82,7 +86,7 @@ export async function customCommands(force = false, roomId?: string): Promise<Cu
 }
 export const dropCustomCache = () => (customCache.at = 0)
 
-export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number }
+export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number; in_rooms?: boolean }
 let botCache: Bot | null = null
 export async function myBot(force = false): Promise<Bot> {
   if (botCache && !force) return botCache
@@ -134,14 +138,15 @@ function findPerson(ctx: SlashCtx, mention: string | null): Person | null | 'non
 }
 
 /** what the composer should suggest for the text typed so far */
-export function suggest(text: string, custom: CustomCmd[]): CmdDef[] {
+export function suggest(text: string, custom: CustomCmd[], games: { name: string; about: string }[] = []): CmdDef[] {
   const m = /^\/([a-z0-9]*)$/i.exec(text)
   if (!m) return []
   const q = m[1].toLowerCase()
   const extra = custom
     .filter((c) => !c.off)
     .map((c) => ({ name: c.name, about: c.about || c.template.slice(0, 50), group: c.mine ? ('Yours' as const) : ('ZeeT pack' as const), args: '[@name]' }))
-  return [...COMMANDS, ...extra].filter((c) => c.name.startsWith(q)).slice(0, 8)
+  const bot = games.map((g) => ({ name: g.name, about: g.about || 'A room bot game', group: 'Room bot' as const }))
+  return [...bot, ...COMMANDS, ...extra].filter((c) => c.name.startsWith(q)).slice(0, 8)
 }
 
 /** Run a slash command. Returns true when the text was a command (the composer then clears). */
@@ -149,11 +154,14 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
   const p = parse(text)
   if (!p) return false
   const bot = await myBot().catch(() => null)
-  const botName = bot?.name || 'ZeeT Bot'
+  // ZeeT Bot answers, unless this is a room whose owner put their own bot in charge
+  const rbot = ctx.where === 'room' ? await roomBot(ctx.roomId).catch(() => null) : null
+  const botName = rbot?.name || 'ZeeT Bot'
+  const botFace = rbot ? rbot.face : 'zeet'
   const me = app.get().me
   const myName = me?.display_name || 'Someone'
-  const say = (card: Omit<GameCard, 'bot'>) => ctx.local({ ...card, bot: botName, only: true })
-  const pub = (card: Omit<GameCard, 'bot'>) => ctx.post({ ...card, bot: botName })
+  const say = (card: Omit<GameCard, 'bot'>) => ctx.local({ ...card, bot: botName, face: botFace, only: true })
+  const pub = (card: Omit<GameCard, 'bot'>) => ctx.post({ ...card, bot: botName, face: botFace })
   const xp = () => sb.rpc('zt_bot_xp').then(({ data }) => data && (botCache = data as Bot), () => {})
 
   let target: Person | null = null
@@ -297,6 +305,14 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
     else if (r.public) await pub({ title: r.title || '', text: r.text, icon: r.icon, log: r.log_id })
     else say({ title: r.title || '', text: r.text, icon: r.icon })
     if (r?.ok) xp()
+    return true
+  }
+
+  // the room bot's own games (creator-approved)
+  const bg = (await roomGames(ctx.roomId).catch(() => [])).find((g) => g.name === p.cmd)
+  if (bg) {
+    await playBotGame(bg, ctx, { say, pub, myName })
+    xp()
     return true
   }
 

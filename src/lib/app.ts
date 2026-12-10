@@ -512,7 +512,11 @@ let pullAgain = false
 export function cleanCard(g: any): LocalMsg['game'] {
   if (!g || typeof g !== 'object') return undefined
   const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined)
-  return { title: s(g.title, 80) || '', text: s(g.text, 600) || '', icon: s(g.icon, 24), bot: s(g.bot, 24), byName: s(g.byName, 60), log: Number.isSafeInteger(g.log) ? g.log : undefined }
+  const c = g.check && typeof g.check === 'object' ? g.check : null
+  const check = c && typeof c.k === 'string' && /^[0-9a-f]{20}$/.test(c.h) && typeof c.s === 'string'
+    ? { k: c.k.slice(0, 12), h: c.h, s: c.s.slice(0, 16), done: c.done === true || undefined, o: Array.isArray(c.o) ? c.o.slice(0, 4).map((x: unknown) => String(x).slice(0, 60)) : undefined }
+    : undefined
+  return { title: s(g.title, 80) || '', text: s(g.text, 600) || '', icon: s(g.icon, 24), bot: s(g.bot, 24), face: s(g.face, 16), byName: s(g.byName, 60), log: Number.isSafeInteger(g.log) ? g.log : undefined, check }
 }
 export async function pullMail() {
   if (pulling) {

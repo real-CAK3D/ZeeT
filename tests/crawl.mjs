@@ -32,19 +32,6 @@ async function run(label, ctxOpts) {
   const tap = ctxOpts.hasTouch
   const press = (loc) => (tap ? loc.tap({ timeout: 8000 }) : loc.click({ timeout: 8000 }))
 
-  await page.goto(`http://127.0.0.1:${PORT}`)
-  await press(page.getByRole('button', { name: "Let's go" }))
-  await page.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
-  await page.locator('.legalcheck input').check()
-  await press(page.getByRole('button', { name: 'I agree' }))
-  await page.getByPlaceholder('Your name').fill('Crawl ' + label)
-  await page.locator('input.in').nth(1).fill('t_crawl' + Math.floor(Math.random() * 1e5))
-  await passSignup(page, { tap })
-  await press(page.getByRole('button', { name: 'Next' }))
-  await press(page.getByRole('button', { name: 'Pull up', exact: true }))
-  await page.getByText("Who's around").waitFor({ timeout: 20000 })
-  await page.waitForTimeout(1500)
-
   const check = async (name) => {
     where = `${label}/${name}`
     await page.waitForTimeout(700)
@@ -64,6 +51,23 @@ async function run(label, ctxOpts) {
           if (!clipped) out.push(`sticks out right: <${el.tagName.toLowerCase()} class="${String(el.className).slice(0, 50)}"> ${Math.round(b.right)}px`)
         }
       }
+      // anything you can tap that sits below the screen with nothing to scroll it into view
+      // (the body never scrolls, so a page taller than the screen must scroll itself)
+      const H = innerHeight
+      for (const el of document.querySelectorAll('button, input, textarea, select, a[href], [role=button]')) {
+        if (el.closest('.helper, [aria-hidden="true"], .dock, .nav')) continue
+        const b = el.getBoundingClientRect()
+        if (b.width < 4 || b.height < 4 || b.bottom <= H + 2) continue
+        const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') continue
+        let p = el.parentElement, ok = false
+        while (p && p !== document.body) {
+          const ps = getComputedStyle(p)
+          if (/(auto|scroll)/.test(ps.overflowY) && p.scrollHeight > p.clientHeight + 1 && p.getBoundingClientRect().bottom <= H + 2) { ok = true; break }
+          if (ps.position === 'fixed') break
+          p = p.parentElement
+        }
+        if (!ok) out.push(`can't scroll to: <${el.tagName.toLowerCase()}> "${(el.innerText || el.placeholder || el.getAttribute('aria-label') || '').trim().slice(0, 30)}" at ${Math.round(b.top)}px of ${H}px`)
+      }
       for (const img of document.querySelectorAll('img')) if (img.complete && img.naturalWidth === 0 && img.src && !img.src.startsWith('data:')) out.push('broken image ' + img.src.slice(-70))
       const txt = document.body.innerText
       for (const bad of ['undefined', 'NaN', '[object Object]', 'null aura', 'Invalid Date']) if (new RegExp(`(^|\\W)${bad.replace(/[[\]]/g, '\\$&')}(\\W|$)`).test(txt)) out.push(`shows "${bad}" text`)
@@ -72,6 +76,23 @@ async function run(label, ctxOpts) {
     for (const x of r) note(where, x)
     await page.screenshot({ path: `${OUT}/${label}-${name.replace(/[^\w-]+/g, '_')}.png` })
   }
+  await page.goto(`http://127.0.0.1:${PORT}`)
+  await check('welcome')
+  await press(page.getByRole('button', { name: "Let's go" }))
+  await check('rules')
+  await page.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await page.locator('.legalcheck input').check()
+  await press(page.getByRole('button', { name: 'I agree' }))
+  await check('signup-name')
+  await page.getByPlaceholder('Your name').fill('Crawl ' + label)
+  await page.locator('input.in').nth(1).fill('t_crawl' + Math.floor(Math.random() * 1e5))
+  await passSignup(page, { tap })
+  await press(page.getByRole('button', { name: 'Next' }))
+  await check('signup-drip')
+  await press(page.getByRole('button', { name: 'Pull up', exact: true }))
+  await page.getByText("Who's around").waitFor({ timeout: 20000 })
+  await page.waitForTimeout(1500)
+
   const goTab = (t) => page.evaluate(async (t) => (await import('/src/lib/app.ts')).go(t), t)
   const closeSheets = async () => { for (let i = 0; i < 3; i++) { if (!(await page.locator('.backdrop').count())) break; await page.keyboard.press('Escape'); await page.waitForTimeout(300) } }
 
