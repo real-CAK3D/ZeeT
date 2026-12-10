@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { RoomBots } from '../ui/RoomBots'
 import { motion } from 'motion/react'
 import { app, loadRooms, toast, addFriend, lobbyBroadcast, setRoomFlag, leaveRoom, joinGroup, sendToUserLive, type MyRoom } from '../lib/app'
 import { settings } from '../lib/settings'
@@ -300,7 +301,11 @@ type Ev = { id: number; title: string; starts_at: string; created_by: string }
 export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () => void }) {
   const s = app.use()
   const room = s.rooms.find((r) => r.id === roomId)
-  const [tab, setTab] = useState<'invite' | 'people' | 'doors' | 'cmds' | 'calendar' | 'streaks' | 'settings' | 'log'>('invite')
+  const [tab, setTab] = useState<'invite' | 'people' | 'doors' | 'bots' | 'cmds' | 'calendar' | 'streaks' | 'settings' | 'log'>(() => {
+    const t = sessionStorage.getItem('zeet:room-tab') // an inbox item can open a tab
+    sessionStorage.removeItem('zeet:room-tab')
+    return t === 'bots' ? 'bots' : 'invite'
+  })
   const [members, setMembers] = useState<Member[]>([])
   const [events, setEvents] = useState<Ev[]>([])
   const [rsvps, setRsvps] = useState<Record<number, Record<string, string>>>({})
@@ -374,7 +379,8 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
     ['invite', '📨 Invite'],
     ['people', '👥 People'],
     ['doors', '🚪 Doors'],
-    ['cmds', '🤖 Commands'],
+    ['bots', '🤖 Bots'],
+    ['cmds', '⌨️ Commands'],
     ['calendar', '📅 Plans'],
     ['streaks', '🔥 Streaks'],
     ...(myRank >= 3 ? ([['settings', '⚙️ Settings']] as [typeof tab, string][]) : []),
@@ -635,6 +641,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
           <DoorStrip roomId={room.id} canEdit={myRank >= 3} />
         </div>
       )}
+      {tab === 'bots' && <RoomBots roomId={room.id} ownerId={room.owner_id} myRank={myRank} />}
       {tab === 'cmds' && <RoomCommands roomId={room.id} canEdit={myRank >= 2} />}
 
       {tab === 'log' && (

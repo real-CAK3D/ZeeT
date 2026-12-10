@@ -1378,3 +1378,25 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .bgame-st.pending { color: #facc15; }
 .bgame-review { padding: 10px 12px; margin-top: 8px; }
 .bgame-items { margin: 6px 0 8px; padding-left: 18px; font-size: .85em; max-height: 160px; overflow-y: auto; }
+.bot-tag { display: inline-flex; align-items: center; gap: 2px; }
+
+/* what's new */
+.whatsnew { gap: 12px; }
+.wn-card { padding: 14px; }
+.wn-card.current { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.wn-ver { font-weight: 800; font-size: .78em; padding: 2px 8px; border-radius: 999px; background: var(--grad); color: #fff; }
+.wn-you { margin-left: 6px; font-size: .7em; opacity: .7; }
+.wn-title { font-weight: 800; font-size: 1.05em; margin-top: 6px; }
+.wn-items { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.wn-item { display: flex; gap: 8px; align-items: flex-start; font-size: .92em; line-height: 1.35; }
+.wn-kind { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: .7em; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-top: 1px; min-width: 74px; justify-content: center; }
+.wn-item.new .wn-kind { background: color-mix(in srgb, #a855f7 25%, transparent); color: #d8b4fe; }
+.wn-item.better .wn-kind { background: color-mix(in srgb, #38bdf8 22%, transparent); color: #7dd3fc; }
+.wn-item.fix .wn-kind { background: color-mix(in srgb, #34d399 22%, transparent); color: #6ee7b7; }
+.wn-edit { padding: 12px; }
+.wn-news { display: flex; align-items: center; gap: 10px; padding: 12px; margin-bottom: 12px; }
+.wn-news-ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--grad); color: #fff; flex: none; }
+/* room bots */
+.rbot-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--soft); margin-bottom: 6px; }
+.rbot-row b { font-size: .95em; }
+.rbot-req { padding: 10px 12px; margin-bottom: 8px; }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { WhatsNewCard } from '../ui/WhatsNew'
 import { DailyReward } from '../ui/DailyReward'
 import { IdeaNews } from '../ui/Ideas'
 import { InboxBell } from '../ui/Inbox'
@@ -100,6 +101,7 @@ export default function Home() {
         </div>
       </div>
 
+      <WhatsNewCard />
       <IdeaNews />
       <DailyReward compact />
       {!me.has_login && (

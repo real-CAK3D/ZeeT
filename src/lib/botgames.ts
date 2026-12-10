@@ -7,36 +7,46 @@
 import { sb } from './supabase'
 import type { GameCard, SlashCtx } from './commands'
 
-export type RoomBot = { owner_id: string; name: string; face: string; vibe: string }
+/** host = the room owner's bot (answers every command); guests = verified bots the owner let in (they run their games) */
+export type RoomBot = { owner_id: string; name: string; face: string; vibe: string; host?: boolean; verified?: boolean; by?: string }
 export type BotGame = {
   id: number; owner_id: string; name: string; about: string; kind: 'quiz' | 'wheel' | 'wyr' | 'scramble'
   data: { items: any[] }; status: 'pending' | 'approved' | 'rejected'; staff_note: string | null; plays: number; created_at: string
 }
 export type Check = { k: string; h: string; s: string; o?: string[]; done?: boolean }
 
-const botCache = new Map<string, { at: number; bot: RoomBot | null }>()
-export async function roomBot(roomId?: string): Promise<RoomBot | null> {
-  if (!roomId) return null
+const botCache = new Map<string, { at: number; bots: RoomBot[] }>()
+/** every bot working in this room (host first) */
+export async function roomBots(roomId?: string): Promise<RoomBot[]> {
+  if (!roomId) return []
   const c = botCache.get(roomId)
-  if (c && Date.now() - c.at < 60000) return c.bot
-  const { data } = await sb.rpc('zt_room_bot', { p_room: roomId })
-  const bot = (data as RoomBot) || null
-  botCache.set(roomId, { at: Date.now(), bot })
-  return bot
+  if (c && Date.now() - c.at < 60000) return c.bots
+  const { data } = await sb.rpc('zt_room_bots', { p_room: roomId })
+  const bots = Array.isArray(data) ? (data as RoomBot[]) : []
+  botCache.set(roomId, { at: Date.now(), bots })
+  return bots
+}
+/** the bot that answers commands in this room (null = ZeeT Bot) */
+export async function roomBot(roomId?: string): Promise<RoomBot | null> {
+  return (await roomBots(roomId)).find((b) => b.host) || null
 }
 export const dropRoomBot = () => botCache.clear()
 
 const gameCache = new Map<string, { at: number; list: BotGame[] }>()
-/** the approved games of this room's bot (empty when the room uses ZeeT Bot) */
-export async function roomGames(roomId?: string): Promise<BotGame[]> {
-  const bot = await roomBot(roomId)
-  if (!bot) return []
-  const c = gameCache.get(bot.owner_id)
-  if (c && Date.now() - c.at < 60000) return c.list
-  const { data } = await sb.from('zt_bot_games').select('*').eq('owner_id', bot.owner_id).eq('status', 'approved')
-  const list = (data as BotGame[]) || []
-  gameCache.set(bot.owner_id, { at: Date.now(), list })
-  return list
+/** the approved games of every bot in this room, each with the bot that runs it (host bot's games win a name clash) */
+export async function roomGames(roomId?: string): Promise<(BotGame & { bot: RoomBot })[]> {
+  const bots = await roomBots(roomId)
+  if (!bots.length) return []
+  const key = bots.map((b) => b.owner_id).join(',')
+  let list = gameCache.get(key)?.at && Date.now() - gameCache.get(key)!.at < 60000 ? gameCache.get(key)!.list : null
+  if (!list) {
+    const { data } = await sb.from('zt_bot_games').select('*').in('owner_id', bots.map((b) => b.owner_id)).eq('status', 'approved')
+    list = (data as BotGame[]) || []
+    gameCache.set(key, { at: Date.now(), list })
+  }
+  const out: (BotGame & { bot: RoomBot })[] = []
+  for (const b of bots) for (const g of list.filter((x) => x.owner_id === b.owner_id)) if (!out.some((o) => o.name === g.name)) out.push({ ...g, bot: b })
+  return out
 }
 export const dropRoomGames = () => gameCache.clear()
 

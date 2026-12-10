@@ -86,7 +86,7 @@ export async function customCommands(force = false, roomId?: string): Promise<Cu
 }
 export const dropCustomCache = () => (customCache.at = 0)
 
-export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number; in_rooms?: boolean }
+export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number; in_rooms?: boolean; verify_state?: 'none' | 'asked' | 'verified' | 'declined'; verify_note?: string | null }
 let botCache: Bot | null = null
 export async function myBot(force = false): Promise<Bot> {
   if (botCache && !force) return botCache
@@ -311,7 +311,10 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
   // the room bot's own games (creator-approved)
   const bg = (await roomGames(ctx.roomId).catch(() => [])).find((g) => g.name === p.cmd)
   if (bg) {
-    await playBotGame(bg, ctx, { say, pub, myName })
+    // the game's own bot runs it (a guest bot's games are signed by that bot)
+    const gsay = (card: Omit<GameCard, 'bot'>) => ctx.local({ ...card, bot: bg.bot.name, face: bg.bot.face, only: true })
+    const gpub = (card: Omit<GameCard, 'bot'>) => ctx.post({ ...card, bot: bg.bot.name, face: bg.bot.face })
+    await playBotGame(bg, ctx, { say: gsay, pub: gpub, myName })
     xp()
     return true
   }

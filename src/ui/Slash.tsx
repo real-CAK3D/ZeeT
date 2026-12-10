@@ -5,12 +5,12 @@ import {
   Bot, Biohazard, Shield, Thermometer, Heart, Pill, Syringe, Flame, Crosshair, Trophy, EyeOff, Swords, Gamepad2, Sparkles, Dices,
   CircleHelp, Search, Smile, BellOff, Bell, Gem, AlarmClock, Wand2, Trash2, TriangleAlert, BadgeCheck, Ghost, Cat, Skull,
   Rocket, Zap, Star, Flower2, BarChart3, Brain, Split, MessageCircle, Hand, Eye, Shuffle, Hash, Film, Users, Laugh, Lightbulb,
-  Quote, Calculator, Timer, Sticker, Image as ImageIcon, X, type LucideIcon
+  Quote, Calculator, Timer, Sticker, Image as ImageIcon, X, Check, type LucideIcon
 } from 'lucide-react'
 import { Sheet, busyClick } from './kit'
 import { Ico, ZeetCoin } from './icons'
 import { BotFace } from './BotFace'
-import { roomBot, roomGames, type RoomBot, type BotGame } from '../lib/botgames'
+import { roomBot, roomBots, roomGames, type RoomBot, type BotGame } from '../lib/botgames'
 import { BotGames, setBotRooms } from './BotGames'
 import { toast } from '../lib/app'
 import { sb } from '../lib/supabase'
@@ -46,7 +46,7 @@ export function SlashMenu({ text, onPick, roomId }: { text: string; onPick: (t: 
   if (!list.length) return null
   return (
     <div className="slash-menu" role="listbox" aria-label="Commands">
-      <div className="slash-head"><BotAvatar face={rb ? rb.face : 'zeet'} size={26} /> <span>{rb ? rb.name : 'ZeeT Bot'} commands</span> <span className="bot-tag">BOT</span></div>
+      <div className="slash-head"><BotAvatar face={rb ? rb.face : 'zeet'} size={26} /> <span>{rb ? rb.name : 'ZeeT Bot'} commands</span> <BotTag verified={!rb || rb.verified} /></div>
       {list.map((c) => (
         <button key={c.group + c.name} className="slash-item" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick('/' + c.name + (c.args ? ' ' : ''))}>
           <b>/{c.name}</b>
@@ -62,14 +62,20 @@ export function SlashMenu({ text, onPick, roomId }: { text: string; onPick: (t: 
 /** the bot that posted a card: ZeeT Bot, or a room's own bot when the card really comes from that room's bot */
 function useCardBot(g: GameCard, roomId?: string, mine?: boolean) {
   const custom = !!g.face && g.face !== 'zeet'
-  const [rb, setRb] = useState<RoomBot | null | undefined>(custom && !(mine && g.only) ? undefined : null)
+  const [rbs, setRbs] = useState<RoomBot[]>([])
   useEffect(() => {
-    if (custom && !(mine && g.only)) roomBot(roomId).then(setRb, () => setRb(null))
+    if (custom && !(mine && g.only)) roomBots(roomId).then(setRbs, () => setRbs([]))
   }, [g.face, roomId])
+  const rb = rbs.find((b) => b.name === g.bot && b.face === g.face)
   if (!custom) return { name: 'ZeeT Bot', face: 'zeet' }
   if (mine && g.only) return { name: g.bot || 'ZeeT Bot', face: g.face! }
   // only trust a custom bot if it is this room's bot (anyone could type a name into a card)
-  return rb && rb.name === g.bot && rb.face === g.face ? { name: rb.name, face: rb.face } : { name: 'ZeeT Bot', face: 'zeet' }
+  return rb ? { name: rb.name, face: rb.face, verified: rb.verified } : { name: 'ZeeT Bot', face: 'zeet' }
+}
+
+/** Discord-style BOT tag; verified bots get a check */
+export function BotTag({ verified }: { verified?: boolean }) {
+  return <span className={'bot-tag' + (verified ? ' verified' : '')} title={verified ? 'Verified bot' : 'Bot'}>{verified && <Check size={10} strokeWidth={3.5} />}BOT</span>
 }
 
 export function BotAvatar({ face, size = 32 }: { face: string; size?: number }) {
@@ -91,7 +97,7 @@ export function GameCardView({ g, from, mine, roomId }: { g: GameCard; from: str
       <div className="gcard-head">
         <BotAvatar face={bot.face} size={30} />
         <b className="gcard-botname">{bot.name}</b>
-        <span className="bot-tag">BOT</span>
+        <BotTag verified={bot.face === 'zeet' || !!(bot as { verified?: boolean }).verified} />
         {g.only ? <span className="gcard-tag">only you</span> : ok ? <span className="gcard-tag ok" title="Checked with ZeeT"><BadgeCheck size={13} /> real</span> : ok === false ? <span className="gcard-tag bad">not verified</span> : null}
       </div>
       <div className="gcard-top">
@@ -175,7 +181,7 @@ export function BotSheet() {
         </div>
       </div>
 
-      <BotGames inRooms={!!bot?.in_rooms} onRooms={async (on) => {
+      <BotGames bot={bot} onBot={(b) => setBot(b as BotT)} inRooms={!!bot?.in_rooms} onRooms={async (on) => {
         try { setBot((await setBotRooms(on)) as BotT); toast(on ? 'Your bot runs your rooms now' : 'ZeeT Bot runs your rooms again', on ? '🤖' : '✨') } catch (e) { toast((e as Error).message, '⚠️') }
       }} />
 

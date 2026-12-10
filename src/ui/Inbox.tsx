@@ -38,6 +38,11 @@ export function followLink(link: string) {
     if (dm) app.set((s) => ({ tab: 'chats', openDM: dm, unread: { ...s.unread, [dm]: 0 } }))
     else if (join) app.set({ pendingJoin: join.toUpperCase() } as any)
     else go('home')
+  } else if (link === 'bot') {
+    window.dispatchEvent(new CustomEvent('zeet:bot'))
+  } else if (link.startsWith('room-bots:')) {
+    sessionStorage.setItem('zeet:room-tab', 'bots')
+    window.dispatchEvent(new CustomEvent('zeet:room-detail', { detail: link.slice(10) }))
   } else if (['home', 'rooms', 'chats', 'board', 'friends', 'progress', 'shop', 'settings'].includes(link)) {
     go(link as any)
   }

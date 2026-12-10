@@ -1,10 +1,11 @@
 // "My bot runs my rooms" switch, the bot game builder, and the creator review queue (inside the bot sheet).
 import { useEffect, useState } from 'react'
-import { Brain, Shuffle, Split, Dices, Trash2, Check, X, Plus, type LucideIcon } from 'lucide-react'
+import { Brain, Shuffle, Split, Dices, Trash2, Check, X, Plus, BadgeCheck, type LucideIcon } from 'lucide-react'
 import { app, toast } from '../lib/app'
 import { sb } from '../lib/supabase'
 import { busyClick } from './kit'
 import { dropRoomBot, dropRoomGames, type BotGame } from '../lib/botgames'
+import type { Bot } from '../lib/commands'
 
 type Kind = BotGame['kind']
 const KINDS: Record<Kind, { label: string; icon: LucideIcon; help: string; a: string; b?: string }> = {
@@ -29,10 +30,13 @@ function fromData(g: BotGame): Row[] {
 }
 const STATUS: Record<BotGame['status'], string> = { pending: 'Waiting for a creator', approved: 'Approved', rejected: 'Needs changes' }
 
-export function BotGames({ inRooms, onRooms }: { inRooms: boolean; onRooms: (on: boolean) => Promise<void> | void }) {
+type VQ = { owner_id: string; name: string; face: string; vibe: string; xp: number; owner_name: string; owner_handle: string; games: number; cmds: string[] }
+
+export function BotGames({ inRooms, onRooms, bot, onBot }: { inRooms: boolean; onRooms: (on: boolean) => Promise<void> | void; bot: Bot | null; onBot: (b: Bot) => void }) {
   const me = app.use((s) => s.me)
   const creator = (me?.roles || []).includes('creator')
   const [games, setGames] = useState<BotGame[]>([])
+  const [vq, setVq] = useState<VQ[]>([])
   const [review, setReview] = useState<(BotGame & { zt_profiles?: { display_name: string; handle: string } })[]>([])
   const [edit, setEdit] = useState(false)
   const [name, setName] = useState('')
@@ -48,6 +52,8 @@ export function BotGames({ inRooms, onRooms }: { inRooms: boolean; onRooms: (on:
       const r = await sb.from('zt_bot_games').select('*, zt_profiles!zt_bot_games_owner_id_fkey(display_name, handle)').eq('status', 'pending').order('created_at')
       if (r.error) toast('Could not load games to review: ' + r.error.message, '⚠️')
       setReview((r.data as any[]) || [])
+      const q = await sb.rpc('zt_bot_verify_queue')
+      setVq(Array.isArray(q.data) ? (q.data as VQ[]) : [])
     }
   }
   useEffect(() => { load() }, [me?.id, creator])
@@ -62,8 +68,31 @@ export function BotGames({ inRooms, onRooms }: { inRooms: boolean; onRooms: (on:
   const k = KINDS[kind]
   const two = !!k.b
 
+  const vs = bot?.verify_state || 'none'
   return (
     <>
+      <label className="slbl">Verified</label>
+      <div className="row between bot-rooms bot-verify" style={{ gap: 10 }}>
+        <span className="grow">
+          <b className="row" style={{ gap: 5 }}>{vs === 'verified' ? <><BadgeCheck size={16} className="ico-good" /> Your bot is verified</> : vs === 'asked' ? 'Waiting for a creator to check it' : vs === 'declined' ? 'Not verified yet' : 'Get your bot verified'}</b>
+          <div className="sub small">
+            {vs === 'verified'
+              ? 'You can ask to bring it into rooms you\'re part of. The room owner says yes or no in the room\'s Bots tab.'
+              : vs === 'declined'
+                ? (bot?.verify_note ? 'Creator: ' + bot.verify_note + '. ' : '') + 'Fix it up and ask again.'
+                : 'A creator checks your bot. Verified bots can join other people\'s rooms (with the owner\'s OK). Renaming it takes the check away.'}
+          </div>
+        </span>
+        {(vs === 'none' || vs === 'declined') && (
+          <button className="btn sm primary" onClick={busyClick(async () => {
+            const { data, error } = await sb.rpc('zt_bot_verify_ask')
+            if (error) return toast(error.message, '⚠️')
+            onBot(data as Bot)
+            toast('Sent to the creators', '✨')
+          })}>Ask</button>
+        )}
+      </div>
+
       <label className="slbl">Rooms</label>
       <div className="row between bot-rooms" style={{ gap: 10 }}>
         <span className="grow">
@@ -134,6 +163,30 @@ export function BotGames({ inRooms, onRooms }: { inRooms: boolean; onRooms: (on:
 
       {creator && (
         <>
+          <label className="slbl">Bots to verify ({vq.length})</label>
+          {vq.length === 0 && <div className="sub small">Nothing waiting.</div>}
+          {vq.map((b) => (
+            <div key={b.owner_id} className="card bgame-review bot-vq">
+              <b>{b.name}</b> <span className="sub small">· by {b.owner_name} (@{b.owner_handle}) · {b.vibe} · {b.xp} XP · {b.games} approved games</span>
+              {b.cmds.length > 0 && <ul className="bgame-items">{b.cmds.map((c, i) => <li key={i}>/{c}</li>)}</ul>}
+              <div className="row" style={{ gap: 8, marginTop: 6 }}>
+                <button className="btn sm primary" onClick={busyClick(async () => {
+                  const { error } = await sb.rpc('zt_bot_verify', { p_owner: b.owner_id, p_ok: true })
+                  if (error) return toast(error.message, '⚠️')
+                  toast(b.name + ' is verified', '✅')
+                  load()
+                })}><BadgeCheck size={14} /> Verify</button>
+                <button className="btn sm" onClick={busyClick(async () => {
+                  const note = prompt('Why not yet?') ?? ''
+                  if (!note.trim()) return
+                  const { error } = await sb.rpc('zt_bot_verify', { p_owner: b.owner_id, p_ok: false, p_note: note })
+                  if (error) return toast(error.message, '⚠️')
+                  load()
+                })}><X size={14} /> Not yet</button>
+              </div>
+            </div>
+          ))}
+
           <label className="slbl">Games to check ({review.length})</label>
           {review.length === 0 && <div className="sub small">Nothing waiting.</div>}
           {review.map((g) => (

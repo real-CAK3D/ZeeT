@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { WhatsNew } from '../ui/WhatsNew'
 import { COPYRIGHT, OWNER } from '../lib/brand'
 import { motion } from 'motion/react'
 import { app, go, updateProfile, toast, unblockUser, refreshMe } from '../lib/app'
@@ -29,7 +30,7 @@ import { StatusEditor, StatusLine } from '../ui/StatusEditor'
 import { activeStatus } from '../lib/presence'
 import { SectionTabs, type TabGroup } from '../ui/SectionTabs'
 
-type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'ideas' | 'danger'
+type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'ideas' | 'news' | 'danger'
 const SECS: [Sec, string][] = [
   ['profile', '🙂 Profile'],
   ['account', '👤 Account'],
@@ -40,6 +41,7 @@ const SECS: [Sec, string][] = [
   ['data', '📶 Data & storage'],
   ['access', '♿ Accessibility'],
   ['keys', '⌨️ Shortcuts'],
+  ['news', '🆕 What\'s new'],
   ['ideas', '🐛 Ideas'],
   ['support', '🛟 Support'],
   ['about', '📲 Install & about'],
@@ -51,7 +53,7 @@ const SEC_GROUPS: TabGroup<Sec>[] = [
   { id: 'me', label: '🙂 Me', items: (['profile', 'account'] as Sec[]).map((id) => [id, lbl(id)]) },
   { id: 'look', label: '🎨 Look & sound', items: (['look', 'av', 'access'] as Sec[]).map((id) => [id, lbl(id)]) },
   { id: 'safe', label: '🔒 Alerts & privacy', items: (['alerts', 'privacy', 'data'] as Sec[]).map((id) => [id, lbl(id)]) },
-  { id: 'help', label: '🛟 Help & more', items: (['ideas', 'support', 'about', 'keys', 'danger'] as Sec[]).map((id) => [id, lbl(id)]) }
+  { id: 'help', label: '🛟 Help & more', items: (['news', 'ideas', 'support', 'about', 'keys', 'danger'] as Sec[]).map((id) => [id, lbl(id)]) }
 ]
 
 function Row({ title, desc, children }: { title: React.ReactNode; desc?: React.ReactNode; children: React.ReactNode }) {
@@ -94,6 +96,7 @@ export default function Settings() {
         {sec === 'danger' && <DangerSec />}
         {sec === 'support' && <SupportCenter />}
         {sec === 'ideas' && <IdeasCenter />}
+        {sec === 'news' && <WhatsNew />}
         {sec === 'look' && <LookSec />}
         {sec === 'av' && <AVSec />}
         {sec === 'alerts' && <AlertsSec />}
