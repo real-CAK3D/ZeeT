@@ -5,7 +5,7 @@ import { app, go } from '../lib/app'
 import { config } from '../lib/roles'
 import { confetti } from './kit'
 import { iconize } from './icons'
-import { Mascot } from './Mascot'
+import { BotFace } from './BotFace'
 
 // The first-time walkthrough. New accounts get it once; anyone can replay it from help mode or Settings.
 type Step = { target?: string; title: string; text: string; tab?: 'home' }
@@ -122,12 +122,7 @@ export default function Tour() {
         <motion.div key={step} className="tourcard" style={{ left, top, width: W }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
           <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
             <div className="tour-bot">
-              <Mascot
-                size={58}
-                pose={step === 0 ? 'wave' : step + 1 >= list.length ? 'cheer' : hole ? (hole.top + hole.height / 2 < top ? 'pointup' : 'point') : 'talk'}
-                eyes={step + 1 >= list.length ? 'happy' : step === 0 ? 'happy' : 'normal'}
-                flip={!!hole && hole.left + hole.width / 2 < left + 30}
-              />
+              <BotFace size={54} talking />
             </div>
             <div className="grow">
               <b style={{ fontSize: '1.1em' }}>{iconize(cur.title)}</b>

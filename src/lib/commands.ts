@@ -3,6 +3,7 @@
 // a public result is posted as a game card that friends' apps check against zt_game_log.
 // Everything else (roll, flip, 8ball…) is a plain message your ZeeT Bot says for you.
 import { sb } from './supabase'
+import { MORE, runMore, moreText } from './morecmds'
 import { app, toast, go, updateProfile, sendToUserLive } from './app'
 import { uid, type LocalMsg } from './db'
 
@@ -20,9 +21,13 @@ export type SlashCtx = {
   friendId?: string
   /** the room you're in (room mods can switch official commands off there) */
   roomId?: string
+  /** start a poll here */
+  poll?: (q: string, options: string[]) => Promise<void> | void
+  /** send a sticker ('zeet:<pack>/<id>' or a sticker URL) or a GIF URL */
+  send?: (kind: 'sticker' | 'gif', data: string) => Promise<void> | void
 }
 
-export type CmdDef = { name: string; args?: string; about: string; group: 'Chat' | 'Bot' | 'Infect' | 'Hot potato' | 'Bounty' | 'Duel' | 'Yours' | 'ZeeT pack' }
+export type CmdDef = { name: string; args?: string; about: string; group: 'Chat' | 'Bot' | 'Infect' | 'Hot potato' | 'Bounty' | 'Duel' | 'Yours' | 'ZeeT pack' | 'Polls' | 'Games' | 'Stats' | 'Fun' | 'Tools' | 'Stickers & GIFs' }
 export const COMMANDS: CmdDef[] = [
   { name: 'help', about: 'Every command', group: 'Chat' },
   { name: 'roll', args: '[sides]', about: 'Roll a die (6 by default)', group: 'Chat' },
@@ -34,6 +39,7 @@ export const COMMANDS: CmdDef[] = [
   { name: 'status', args: '<text>', about: 'Set your status', group: 'Bot' },
   { name: 'busy', about: 'Busy: calls stop ringing', group: 'Bot' },
   { name: 'free', about: 'Clear your status', group: 'Bot' },
+  { name: 'afk', args: '[reason]', about: 'Set yourself away', group: 'Bot' },
   { name: 'aura', about: 'Check your aura', group: 'Bot' },
   { name: 'remind', args: '<minutes> <text>', about: 'Your bot pings you later', group: 'Bot' },
   { name: 'bot', about: 'Open your ZeeT Bot', group: 'Bot' },
@@ -55,10 +61,12 @@ export const COMMANDS: CmdDef[] = [
   { name: 'tag', args: '@name <guess>', about: 'Guess their 3-digit code', group: 'Bounty' },
   { name: 'hide', about: 'Scramble your code once', group: 'Bounty' },
   { name: 'duel', args: '@name', about: 'Rock paper scissors, best of 3', group: 'Duel' },
-  { name: 'throw', args: 'rock|paper|scissors', about: 'Your move (only they see the result)', group: 'Duel' }
+  { name: 'throw', args: 'rock|paper|scissors', about: 'Your move (only they see the result)', group: 'Duel' },
+  ...MORE
 ]
 const GAME = new Set(['outbreak', 'infect', 'symptoms', 'cure', 'vaccine', 'outbreaks', 'potato', 'pass', 'bounty', 'tag', 'hide', 'duel', 'throw', 'games'])
-const NEEDS_TARGET = new Set(['infect', 'vaccine', 'potato', 'pass', 'bounty', 'tag', 'duel', 'nudge'])
+const NEEDS_TARGET_MORE = new Set(['whois'])
+const NEEDS_TARGET = new Set([...NEEDS_TARGET_MORE, 'infect', 'vaccine', 'potato', 'pass', 'bounty', 'tag', 'duel', 'nudge'])
 
 const EIGHT = ['No cap, yes', 'It is giving yes', 'Bet', 'Lowkey yes', 'Ask again after a snack', 'The vibes are unclear', 'Not today, bestie', 'Big no', 'That is a flop', 'Hmm, sus. No']
 
@@ -149,7 +157,7 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
   const xp = () => sb.rpc('zt_bot_xp').then(({ data }) => data && (botCache = data as Bot), () => {})
 
   let target: Person | null = null
-  if (NEEDS_TARGET.has(p.cmd) || (p.mention && !['make', 'unmake', 'remind', 'status', 'me', 'shrug', '8ball'].includes(p.cmd))) {
+  if (NEEDS_TARGET.has(p.cmd) || (p.mention && !['make', 'unmake', 'remind', 'status', 'afk', 'me', 'shrug', '8ball', 'poll', 'yesno', 'rate', 'pick', 'choose', 'calc', 'gif', 'sticker', 'mock', 'clap', 'reverse'].includes(p.cmd))) {
     const f = findPerson(ctx, p.mention)
     if (f === 'none') {
       say({ title: 'Who?', text: `Can't find @${p.mention} here. Use their @handle`, icon: 'search' })
@@ -221,6 +229,12 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
       xp()
       return true
     }
+    case 'afk': {
+      const pres = me?.presence || {}
+      await updateProfile({ presence: { ...pres, now: { id: uid(), emoji: '💤', text: ('AFK' + (p.rest ? ': ' + p.rest : '')).slice(0, 80), kind: 'plain' } } })
+      say({ title: botSays(bot, 'ok'), text: "You're AFK. /free when you're back", icon: 'smile' })
+      return true
+    }
     case 'busy':
     case 'free': {
       const pres = me?.presence || {}
@@ -273,6 +287,8 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
       return true
   }
 
+  if (await runMore(p.cmd, p.rest, ctx, { say, pub, myName, target, xp })) return true
+
   if (GAME.has(p.cmd)) {
     const { data, error } = await sb.rpc('zt_game', { p_cmd: p.cmd, p_target: target?.id ?? null, p_arg: p.rest || null })
     const r = data as { ok: boolean; public?: boolean; title?: string; text: string; icon?: string; log_id?: number } | null
@@ -304,7 +320,7 @@ export function textCommand(text: string): string | null {
   const name = app.get().me?.display_name || 'Someone'
   if (p.cmd === 'shrug') return (p.rest ? p.rest + ' ' : '') + '¯\\_(ツ)_/¯'
   if (p.cmd === 'me' && p.rest) return `* ${name} ${p.rest}`
-  return null
+  return moreText(p.cmd, p.rest)
 }
 
 /** turn a card into a chat message */

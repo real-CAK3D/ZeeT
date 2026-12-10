@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react'
 import {
   Bot, Biohazard, Shield, Thermometer, Heart, Pill, Syringe, Flame, Crosshair, Trophy, EyeOff, Swords, Gamepad2, Sparkles, Dices,
   CircleHelp, Search, Smile, BellOff, Bell, Gem, AlarmClock, Wand2, Trash2, TriangleAlert, BadgeCheck, Ghost, Cat, Skull,
-  Rocket, Zap, Star, Flower2, type LucideIcon
+  Rocket, Zap, Star, Flower2, BarChart3, Brain, Split, MessageCircle, Hand, Eye, Shuffle, Hash, Film, Users, Laugh, Lightbulb,
+  Quote, Calculator, Timer, Sticker, Image as ImageIcon, X, type LucideIcon
 } from 'lucide-react'
 import { Sheet, busyClick } from './kit'
 import { Ico, ZeetCoin } from './icons'
-import { BotFace } from './Mascot'
+import { BotFace } from './BotFace'
 import { toast } from '../lib/app'
 import { sb } from '../lib/supabase'
 import {
@@ -20,7 +21,9 @@ const ICONS: Record<string, LucideIcon> = {
   bot: Bot, biohazard: Biohazard, shield: Shield, thermometer: Thermometer, heart: Heart, pill: Pill, syringe: Syringe, flame: Flame,
   crosshair: Crosshair, trophy: Trophy, 'eye-off': EyeOff, swords: Swords, gamepad: Gamepad2, sparkles: Sparkles, dices: Dices, coins: ZeetCoin,
   'circle-help': CircleHelp, search: Search, smile: Smile, 'bell-off': BellOff, bell: Bell, gem: Gem, 'alarm-clock': AlarmClock, wand: Wand2,
-  trash: Trash2, alert: TriangleAlert
+  trash: Trash2, alert: TriangleAlert, 'bar-chart': BarChart3, star: Star, brain: Brain, x: X, split: Split, 'message-circle': MessageCircle,
+  hand: Hand, eye: Eye, shuffle: Shuffle, hash: Hash, film: Film, users: Users, zap: Zap, laugh: Laugh, lightbulb: Lightbulb, quote: Quote,
+  calculator: Calculator, timer: Timer, rocket: Rocket, sticker: Sticker, image: ImageIcon
 }
 export const BOT_FACES: Record<string, LucideIcon> = { bot: Bot, ghost: Ghost, cat: Cat, skull: Skull, rocket: Rocket, zap: Zap, star: Star, flower: Flower2 }
 const VIBES: BotT['vibe'][] = ['hype', 'chill', 'savage', 'wholesome']

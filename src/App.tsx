@@ -20,6 +20,7 @@ import { BannedScreen, RestrictionBanner, restrictionOf } from './ui/Moderation'
 import { DockNav } from './ui/DockNav'
 import { Sparks } from './fx/Sparks'
 import Tour from './ui/Tour'
+import { Helper } from './ui/Helper'
 import { RulesGate } from './ui/Legal'
 import { LEGAL_VERSION } from './lib/legal'
 import { item } from './lib/shop'
@@ -340,6 +341,7 @@ export default function App() {
       {s.me && accepted && !s.locked && !splash && showBug !== false && <BugButton inCall={!!inCall} />}
       {s.me && <BugSheet />}
       {s.me && accepted && !s.locked && !splash && !inCall && cfg.features.tour && <Tour />}
+      {s.me && accepted && !s.locked && !splash && <Helper hidden={!!inCall || !!prejoin || mapOpen} />}
       <UpdateBanner />
       <Toasts />
       <Sparks />

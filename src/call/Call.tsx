@@ -18,7 +18,9 @@ import { restrictionOf } from '../ui/Moderation'
 import { Ico } from '../ui/icons'
 import { SlashMenu, GameCardView } from '../ui/Slash'
 import { runSlash, textCommand } from '../lib/commands'
-import { Mic, MicOff, Video as VideoIcon, VideoOff, ScreenShare, Hand, Smile, MessageCircle, Dices, Users, PhoneOff, Maximize, Ellipsis, Send, X, Footprints, Blend, Square, LayoutGrid, Presentation, Volume2, Camera } from 'lucide-react'
+import { uid } from '../lib/db'
+import { MediaPicker, MediaMsg } from '../ui/Media'
+import { Mic, MicOff, Video as VideoIcon, VideoOff, ScreenShare, Hand, Smile, MessageCircle, Dices, Users, PhoneOff, Maximize, Ellipsis, Send, X, Footprints, Blend, Square, LayoutGrid, Presentation, Volume2, Camera, Sticker } from 'lucide-react'
 
 const QUICK = ['👍', '😂', '❤️', '🔥', '👏', '😮', '🎉', '💀', '🙌', '😭', '💯', '🤯']
 
@@ -104,6 +106,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
   const set = settings.use()
   const [panel, setPanel] = useState<null | 'chat' | 'people' | 'activities' | 'polls' | 'invite' | 'doors'>(null)
   const [actStart, setActStart] = useState<string | undefined>()
+  const [stickOpen, setStickOpen] = useState(false)
   const [pinned, setPinned] = useState<string | null>(null)
   const [layout, setLayout] = useState<'grid' | 'speaker'>('grid')
   const [reactOpen, setReactOpen] = useState(false)
@@ -341,7 +344,12 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
         roomId: room.id,
         people: Object.values(st.peers).map((p) => ({ id: p.uid, name: p.name })),
         post: (card) => ses.sendCard(card),
-        local: (card) => ses.localCard(card)
+        local: (card) => ses.localCard(card),
+        poll: (q, options) => {
+          ses.dispatch({ t: 'poll/create', poll: { id: uid(), q, options, votes: {}, closed: false, by: ses.meProfile.id, anon: false, at: Date.now() } })
+          return ses.sendCard({ title: 'New poll', text: q + ' · Tap Polls to vote', icon: 'bar-chart' })
+        },
+        send: (kind, data) => ses.sendChat('', kind, data)
       }).catch((e) => {
         toast('Command failed: ' + (e as Error).message, '⚠️')
         return true
@@ -590,7 +598,8 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                         ) : (
                           <div className="bubble" style={bubbleBg({ bubble: m.bubble }) ? { background: bubbleBg({ bubble: m.bubble }), color: '#fff' } : undefined}>
                             {!m.mine && <div className="tiny" style={{ fontWeight: 800, opacity: 0.8 }}>{m.name}</div>}
-                            {m.kind === 'image' && m.data && <img src={m.data} alt="" />}
+                            {m.kind === 'image' && m.data?.startsWith('data:image/') && <img src={m.data} alt="" />}
+                            {(m.kind === 'sticker' || m.kind === 'gif') && <MediaMsg kind={m.kind} data={m.data} />}
                             {m.text}
                           </div>
                         )}
@@ -598,8 +607,10 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                     ))}
                     <div ref={chatEnd} />
                   </div>
+                  {stickOpen && <MediaPicker onPick={(kind, data) => (ses.sendChat('', kind, data), setStickOpen(false))} />}
                   <div className="composer composer-wrap">
                     <SlashMenu text={chatText} onPick={setChatText} roomId={room.id} />
+                    <button className={'iconbtn' + (stickOpen ? ' on' : '')} onClick={() => setStickOpen((x) => !x)} aria-label="Stickers and GIFs"><Ico i={Sticker} /></button>
                     <label className="iconbtn" style={{ cursor: 'pointer' }} aria-label="Send photo">
                       <Ico i={Camera} />
                       <input type="file" accept="image/*" hidden onChange={async (e) => {

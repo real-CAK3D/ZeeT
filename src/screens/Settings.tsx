@@ -560,6 +560,9 @@ function LookSec() {
       <Row title="Help button" desc="The ? at the end of the dock: tap it, then tap anything to see what it does. Hold it for more">
         <Toggle on={s.showHelp !== false} onChange={(v) => settings.set({ showHelp: v })} />
       </Row>
+      <Row title="ZeeT Bot helper" desc="His head pops up in the corner with tips. Tap him any time for help">
+        <Toggle on={s.buddy !== false} onChange={(v) => settings.set({ buddy: v })} />
+      </Row>
       <button className="btn" onClick={() => confetti()}><Ico e="🎉" /> Test confetti</button>
     </div>
   )

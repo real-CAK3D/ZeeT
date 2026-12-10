@@ -56,6 +56,8 @@ export type Settings = {
   roomsGroupedByMode: boolean
   showLevelsOnTiles: boolean
   showHelp: boolean
+  /** ZeeT Bot pops up in the corner with tips */
+  buddy: boolean
   clickSparks: boolean
   /** the walking ZeeT Bot helper */
 }
@@ -110,6 +112,7 @@ export const defaultSettings: Settings = {
   roomsGroupedByMode: false,
   showLevelsOnTiles: true,
   showHelp: true,
+  buddy: true,
   clickSparks: true,
 }
 

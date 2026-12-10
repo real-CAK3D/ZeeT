@@ -11,6 +11,7 @@ import { NowPlayingLine } from '../ui/NowPlaying'
 import { Ico } from '../ui/icons'
 import { callFriend } from '../lib/calls'
 import { Phone, Video } from 'lucide-react'
+import { MediaPicker, MediaMsg, isZeetSticker } from '../ui/Media'
 
 export async function fileToDataURL(file: Blob, maxSide = 900, quality = 0.75): Promise<string> {
   const img = await createImageBitmap(file)
@@ -127,7 +128,7 @@ export default function Chats() {
                 {m ? (
                   <>
                     {m.mine ? 'You: ' : ''}
-                    {m.kind === 'image' ? <><Ico e="📷" /> Photo</> : m.kind === 'voice' ? <><Ico e="🎤" /> Voice note</> : m.kind === 'sticker' ? <><Ico e="🖼️" /> Sticker</> : m.kind === 'poll' ? <><Ico e="📊" /> {m.poll?.q || 'Poll'}</> : m.kind === 'game' ? <><Ico e="🎮" /> {m.game?.title || 'Game'}</> : m.text}
+                    {m.kind === 'image' ? <><Ico e="📷" /> Photo</> : m.kind === 'voice' ? <><Ico e="🎤" /> Voice note</> : m.kind === 'sticker' ? <><Ico e="🖼️" /> Sticker</> : m.kind === 'gif' ? <><Ico e="🖼️" /> GIF</> : m.kind === 'poll' ? <><Ico e="📊" /> {m.poll?.q || 'Poll'}</> : m.kind === 'game' ? <><Ico e="🎮" /> {m.game?.title || 'Game'}</> : m.text}
                   </>
                 ) : <NowPlayingLine p={f.profile} compact />}
               </div>
@@ -242,7 +243,9 @@ function Thread({ friendId }: { friendId: string }) {
         post: (card: GameCard) => sendDM(friendId, { text: card.title + ': ' + card.text, kind: 'game', game: card, ttl: ttl || undefined }),
         local: (card: GameCard) => {
           saveMsg(cardMsg(card, 'dm:' + friendId)).then(() => window.dispatchEvent(new CustomEvent('zeet:msgs')))
-        }
+        },
+        poll: (q, options) => sendDM(friendId, { text: '', kind: 'poll', poll: { q, options, votes: {} }, ttl: ttl || undefined }),
+        send: (kind, data) => sendDM(friendId, { text: '', kind, data, ttl: ttl || undefined })
       }).catch((e) => {
         toast('Command failed: ' + (e as Error).message, '⚠️')
         return true
@@ -358,9 +361,10 @@ function Thread({ friendId }: { friendId: string }) {
                   setReactFor(m)
                 }}
                 onDoubleClick={() => reactTo(friendId, m.id, m.reactions?.[s.userId] === '❤️' ? null : '❤️')}
-                style={(m.kind === 'text' && /^\p{Extended_Pictographic}{1,3}$/u.test(m.text)) || m.kind === 'sticker' ? { fontSize: 42, background: 'none', border: 0, padding: 0 } : undefined}
+                style={(m.kind === 'text' && /^\p{Extended_Pictographic}{1,3}$/u.test(m.text)) || m.kind === 'sticker' || m.kind === 'gif' ? { fontSize: 42, background: 'none', border: 0, padding: 0 } : undefined}
               >
                 {m.kind === 'image' && safeMedia(m.data) && <img src={m.data} alt="" />}
+                {(m.kind === 'gif' || (m.kind === 'sticker' && isZeetSticker(m.data))) && <MediaMsg kind={m.kind} data={m.data} />}
                 {m.kind === 'sticker' && safeMedia(m.data) && (
                   <img
                     className="sticker-img"
@@ -382,7 +386,7 @@ function Thread({ friendId }: { friendId: string }) {
                 )}
                 {m.kind === 'voice' && safeAudio(m.data) && <audio controls src={m.data} style={{ maxWidth: 220 }} />}
                 {m.kind === 'game' && m.game ? <GameCardView g={m.game} from={m.from} mine={m.mine} /> : typeof m.text === 'string' ? m.text : ''}
-                <div className="tiny" style={{ opacity: 0.65, marginTop: 2 }}>
+                <div className="tiny msg-time" style={{ opacity: 0.65, marginTop: 2 }}>
                   {new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   {m.expiresAt && <> · <Ico e="💨" /> {Math.max(0, Math.round((m.expiresAt - Date.now()) / 1000))}s</>}
                   {m === lastMine && m.readAt && ' · Seen'}
@@ -411,6 +415,9 @@ function Thread({ friendId }: { friendId: string }) {
         <div ref={bottom} />
       </div>
       {stickOpen && (
+        <MediaPicker
+          onPick={(kind, data) => sendDM(friendId, { text: '', kind, data, ttl: ttl || undefined })}
+          mine={
         <div className="sticker-tray">
           <button className="sticker-add" onClick={() => stickIn.current?.click()} aria-label="Add a sticker">
             ＋
@@ -443,6 +450,8 @@ function Thread({ friendId }: { friendId: string }) {
             }}
           />
         </div>
+          }
+        />
       )}
       <div className="tabs" style={{ padding: '6px 0' }}>
         {STICKERS.map((e) => (

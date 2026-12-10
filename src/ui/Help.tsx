@@ -6,7 +6,7 @@ import { config } from '../lib/roles'
 import { startTour } from './Tour'
 import { Ico, iconize } from './icons'
 import { openBugReport } from './BugReport'
-import { Mascot } from './Mascot'
+import { BotFace } from './BotFace'
 import { settings } from '../lib/settings'
 
 type Bubble = HelpEntry & { x: number; y: number; w: number; h: number }
@@ -113,7 +113,7 @@ export function HelpBubble() {
               exit={{ opacity: 0, scale: 0.9 }}
             >
               <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-                <div className="tour-bot small"><Mascot size={40} pose="talk" /></div>
+                <div className="tour-bot"><BotFace size={40} /></div>
                 <div className="grow">
                   <b>{iconize(bubble.title)}</b>
                   <div className="small" style={{ marginTop: 4 }}>{iconize(bubble.text)}</div>
