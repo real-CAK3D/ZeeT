@@ -1,4 +1,4 @@
-// v0.23: bot brains (memory you can see and edit, old-school chat) and the 3D Bot Room (key after day one, buy, decorate).
+// v0.23/v0.24: bot brains, the 3D Bot Room, its key in the Swag shop, your own bot locked until then, ZeeT Bot's open room.
 // Run: node tests/v23.mjs
 //  - it prints AGE_ME=<uid>: in SQL make that t_ user 2 days old with 5000 aura, then create G:/ZeeT-work/go-v23.txt
 import { chromium } from 'playwright'
@@ -48,7 +48,6 @@ const lastBot = (P) => P.locator('.brain-line.bot .brain-bubble').last().innerTe
 
 try {
   const A = await user('Sam Brain')
-  await rpc(A.page, 'zt_bot_set', { p_name: 'Bloop', p_face: null, p_vibe: null })
   const P = A.page
 
   // ---------- ZeeT Bot: everyone can chat, it knows the app, it remembers ----------
@@ -87,22 +86,47 @@ try {
   ok('your bot’s brain is locked before the room', /Unlock your Bot Room/.test(early), early)
   ok('cannot buy before the key', (await rpc(P, 'zt_bot_room_buy', {})).data?.ok === false)
   await P.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:bot-room')))
-  ok('locked door shows the key countdown', await vis(P.getByText(/Key unlocks in \d+h/)))
+  ok('locked door shows the key countdown', await vis(P.getByText(/Key shows up in \d+h/)))
   await P.screenshot({ path: SHOTS + '/2-locked.png' })
-  await P.locator('.botroom-x').click()
+  await P.getByRole('button', { name: 'Visit ZeeT Bot’s room' }).click()
+  ok('ZeeT Bot has his own room, no key', await vis(P.getByText('ZeeT Bot’s room')) && await vis(P.locator('.botroom-canvas canvas'), 20000))
+  ok('nobody can redecorate ZeeT Bot’s room', !(await vis(P.getByRole('button', { name: 'Decorate' }), 1500)))
+  await P.waitForTimeout(2500)
+  await P.screenshot({ path: SHOTS + '/2b-zeet-room.png' })
+  await P.getByRole('button', { name: 'Leave the Bot Room' }).click()
+  const set = await rpc(P, 'zt_bot_set', { p_name: 'Bloop', p_face: null, p_vibe: null })
+  ok('your own bot is locked before the key', /Unlock your own bot/.test(set.error || ''), set.error)
+  const cmd = await rpc(P, 'zt_cmd_save', { p_name: 'slap', p_kind: 'reply', p_template: '{me} slapped {target}' })
+  ok('custom commands wait for the key too', /Unlock your own bot/.test(cmd.error || ''), cmd.error)
+  ok('ZeeT Bot runs your commands until then', (await P.evaluate(async () => (await (await import('/src/lib/commands.ts')).myBot(true)).name)) === 'ZeeT Bot')
+  await P.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:bot')))
+  ok('your bot sheet says it is locked', await vis(P.getByText('ZeeT Bot has you covered')))
+  ok('no Studio before the key', !(await vis(P.getByRole('button', { name: 'Open Studio' }), 1000)))
+  await P.keyboard.press('Escape')
+  await P.evaluate(async () => (await import('/src/lib/app.ts')).app.set({ tab: 'shop' }))
+  ok('the key is in the Swag shop, waiting a day', await vis(P.locator('.botkey', { hasText: /Ready in \d+h/ })))
+  await P.screenshot({ path: SHOTS + '/2c-shop-locked.png' })
 
   // ---------- a day later, with aura ----------
   console.log('AGE_ME=' + A.id)
   for (let i = 0; i < 300 && !existsSync(GO); i++) await new Promise((r) => setTimeout(r, 1000))
   await P.reload(); await P.getByText("Who's around").waitFor({ timeout: 20000 })
-  await P.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:bot-room')))
-  ok('key is here after day one', await vis(P.getByText('You got the key!')))
+  await P.evaluate(async () => (await import('/src/lib/app.ts')).app.set({ tab: 'shop' }))
+  const keyBtn = P.locator('.botkey').getByRole('button', { name: /2,000/ })
+  ok('after a day the key is for sale in the Swag shop', await vis(keyBtn))
+  await P.screenshot({ path: SHOTS + '/2d-shop-key.png' })
   const before = (await rpc(P, 'zt_bot_room_status', {})).data
-  await P.getByRole('button', { name: 'Buy the Bot Room' }).click()
-  ok('the room opens after buying', await vis(P.getByText('Bloop’s room'), 15000))
+  await keyBtn.click()
+  ok('buying the key opens your bot’s room', await vis(P.getByText('Sam Brain’s Bot Room'), 15000))
+  const set2 = await rpc(P, 'zt_bot_set', { p_name: 'Bloop', p_face: null, p_vibe: null })
+  ok('now you can name your own bot', !set2.error, set2.error)
+  await P.getByRole('button', { name: 'Leave the Bot Room' }).click()
+  await P.evaluate(async () => (await import('/src/lib/commands.ts')).myBot(true))
+  await P.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:bot-room')))
+  ok('the room opens with its new name', await vis(P.getByText('Bloop’s room'), 15000))
   const after = (await rpc(P, 'zt_bot_room_status', {})).data
   ok('it cost the price in aura', before.points - after.points === before.price && after.owned, `${before.points} -> ${after.points}, price ${before.price}`)
-  ok('cannot buy twice', (await rpc(P, 'zt_bot_room_buy', {})).data?.ok === false)
+  ok('cannot buy the key twice', (await rpc(P, 'zt_bot_room_buy', {})).data?.ok === false)
   ok('3D room draws', await vis(P.locator('.botroom-canvas canvas'), 20000))
   await P.waitForTimeout(4000)
   const lit = await P.locator('.botroom-canvas canvas').evaluate((c) => {

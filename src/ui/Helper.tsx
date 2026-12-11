@@ -3,12 +3,12 @@
 // and opens a little menu when you tap him. When he has nothing to say he ducks down and peeks.
 // Other code can make him talk with helperSay() or window event 'zeet:buddy' (detail = a HelperLine).
 import { useEffect, useState } from 'react'
-import { openBrain } from '../lib/brain/client'
+import { openBrain, openBotRoom } from '../lib/brain/client'
 import { motion, AnimatePresence } from 'motion/react'
 import { createStore } from '../lib/store'
 import { app, toast } from '../lib/app'
 import { settings } from '../lib/settings'
-import { myBot, type Bot } from '../lib/commands'
+import { type Bot } from '../lib/commands'
 import { tour, startTour } from './Tour'
 import { help, setHelp } from './Help'
 import { BotFace } from './BotFace'
@@ -65,11 +65,9 @@ export function Helper({ hidden }: { hidden?: boolean }) {
   const tourOn = tour.use((s) => s.on)
   const helpOn = help.use((s) => s.on)
   const line = helper.use((s) => s.line)
-  const [bot, setBot] = useState<Bot | null>(null)
   const [talking, setTalking] = useState(false)
   const show = on && !hidden && !tourOn && !helpOn && !inThread
 
-  useEffect(() => { myBot().then(setBot).catch(() => {}) }, [])
 
   // other parts of the app can make him talk
   useEffect(() => {
@@ -83,7 +81,7 @@ export function Helper({ hidden }: { hidden?: boolean }) {
     if (!show || sessionStorage.getItem('zeet:buddy-hi')) return
     const t = setTimeout(() => {
       sessionStorage.setItem('zeet:buddy-hi', '1')
-      const name = bot?.name || 'ZeeT Bot'
+      const name = 'ZeeT Bot'
       if (!localStorage.getItem('zeet:buddy-met')) {
         localStorage.setItem('zeet:buddy-met', '1')
         helperSay({
@@ -91,10 +89,10 @@ export function Helper({ hidden }: { hidden?: boolean }) {
           text: "I'll show you around, run your /commands and drop tips. Tap me any time.",
           actions: [{ label: 'Show me around', primary: true, run: startTour }, { label: 'Later' }],
         })
-      } else helperSay({ text: pick(HI[bot?.vibe || 'hype']), ms: 4500 })
+      } else helperSay({ text: pick(HI.hype), ms: 4500 })
     }, 900)
     return () => clearTimeout(t)
-  }, [show, bot])
+  }, [show])
 
   // a tip the first time you open each page (waits until he's done talking)
   useEffect(() => {
@@ -126,6 +124,7 @@ export function Helper({ hidden }: { hidden?: boolean }) {
       actions: [
         { label: 'Chat with me', primary: true, run: () => openBrain('zeet') },
         { label: 'Show me around', run: startTour },
+        { label: 'Visit my room', run: () => openBotRoom('zeet') },
         { label: "What's this page?", run: () => setTimeout(() => helperSay({ text: TIPS[app.get().tab] || 'Tap the ? and then anything on screen to see what it does.', ms: 7000 }), 50) },
         { label: 'Help mode', run: () => setHelp(true) },
         { label: 'My bot & commands', run: () => window.dispatchEvent(new CustomEvent('zeet:bot')) },
@@ -154,7 +153,7 @@ export function Helper({ hidden }: { hidden?: boolean }) {
       </AnimatePresence>
       <motion.button
         className="helper-me"
-        aria-label={`${bot?.name || 'ZeeT Bot'}, tap for help`}
+        aria-label="ZeeT Bot, tap for help"
         onClick={menu}
         initial={{ y: 90 }}
         animate={{ y: 0 }}

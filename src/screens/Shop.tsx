@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { BotKeyCard } from '../ui/BotKey'
 import { AnimatePresence, motion } from 'motion/react'
 import { sb } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
@@ -112,6 +113,8 @@ function FlairShop() {
         <h1 style={{ margin: 0 }}>Swag shop</h1>
         <b className="points" style={{ fontSize: '1.3em' }}><Ico e="🪙" /> <PointsCounter value={me.points} /></b>
       </div>
+
+      <BotKeyCard />
 
       <motion.div className="card" style={{ position: 'relative', overflow: 'hidden' }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <CardFx flair={preview} />

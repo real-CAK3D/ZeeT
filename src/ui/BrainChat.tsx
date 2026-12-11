@@ -4,9 +4,10 @@ import { Brain, KeyRound, MessageCircle, Pencil, Plus, Send, Trash2, UserRound, 
 import { app, toast } from '../lib/app'
 import { myBot, type Bot } from '../lib/commands'
 import { reply, used, BRAIN_SIZE, type BrainRow, type Knowledge } from '../lib/brain/brain'
-import { loadBrain, addMemory, updateMemory, deleteMemory, myFacts, loadLog, saveLog, zeetKnowledge, roomStatus, openBotRoom, type ChatLine, type Who } from '../lib/brain/client'
+import { loadBrain, addMemory, updateMemory, deleteMemory, myFacts, loadLog, saveLog, zeetKnowledge, roomStatus, type ChatLine, type Who } from '../lib/brain/client'
 import { Sheet, busyClick } from './kit'
 import { Ico } from './icons'
+import { goShop } from './BotKey'
 import { BotFace } from './BotFace'
 
 export function BrainSheet() {
@@ -47,8 +48,8 @@ export function BrainPanel({ who, tab, onTab, onClose, compact }: { who: Who; ta
     <div className="brain-lock card">
       <Ico i={KeyRound} size={28} />
       <b>{botName} is asleep</b>
-      <div className="sub small">Your bot wakes up when you unlock its Bot Room. The key shows up after your first day on ZeeT, then you buy the room with aura.</div>
-      <button className="btn" onClick={() => { onClose?.(); openBotRoom() }}>Go to the Bot Room</button>
+      <div className="sub small">Your very own bot wakes up when you unlock its Bot Room. The key goes on sale in the Swag shop after your first full day on ZeeT.</div>
+      <button className="btn" onClick={() => { onClose?.(); goShop() }}>Go to the Swag shop</button>
     </div>
   )
   return (

@@ -1610,3 +1610,10 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
   .botroom-top .botroom-title .sub { display: none; }
   .botroom-top .btn .lbl { display: none; }
 }
+/* Bot Room key in the Swag shop */
+.botkey { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.botkey-ico { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(#7a4b2a, #4e2f19); color: #ffd36e; flex-shrink: 0; }
+.botkey.ready .botkey-ico { animation: keyglow 1.6s ease-in-out infinite; }
+.botkey.owned .botkey-ico { background: var(--soft); color: var(--accent); }
+.botkey .grow { min-width: 160px; }
+.botkey-short { width: 100%; text-align: right; }

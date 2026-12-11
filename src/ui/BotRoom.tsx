@@ -6,7 +6,8 @@ import { ArrowLeft, Brain, Check, DoorClosed, KeyRound, MessageCircle, Paintbrus
 import { app, toast } from '../lib/app'
 import { myBot, type Bot } from '../lib/commands'
 import { musing, type BrainRow } from '../lib/brain/brain'
-import { roomStatus, buyRoom, saveLayout, loadBrain, myFacts, type RoomItem, type RoomLayout, type RoomStatus } from '../lib/brain/client'
+import { roomStatus, saveLayout, loadBrain, myFacts, type RoomItem, type RoomLayout, type RoomStatus, type Who } from '../lib/brain/client'
+import { goShop, useCountdown } from './BotKey'
 import { Ico } from './icons'
 import { busyClick } from './kit'
 import { helperSay } from './Helper'
@@ -28,12 +29,14 @@ const full = (l: RoomLayout): Required<RoomLayout> => ({ ...DEFAULT_LAYOUT, ...l
 
 /** always mounted: listens for "open the Bot Room", and tells you once when your key shows up */
 export function BotRoomHost() {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<null | Who>(null)
   const me = app.use((s) => s.me)
   useEffect(() => {
-    const o = () => setOpen(true)
+    const o = (e: Event) => setOpen(((e as CustomEvent).detail?.who as Who) || 'mine')
+    const c = () => setOpen(null)
     window.addEventListener('zeet:bot-room', o)
-    return () => window.removeEventListener('zeet:bot-room', o)
+    window.addEventListener('zeet:bot-room-close', c)
+    return () => { window.removeEventListener('zeet:bot-room', o); window.removeEventListener('zeet:bot-room-close', c) }
   }, [])
   useEffect(() => {
     if (!me) return
@@ -42,19 +45,31 @@ export function BotRoomHost() {
     const t = setTimeout(() => roomStatus().then((r) => {
       if (!r.key || r.owned) return
       localStorage.setItem(k, '1')
-      helperSay({ title: 'You got a key!', text: 'Your Bot Room key just unlocked. Buy the room and your bot wakes up: it’ll remember stuff and chat with you.', actions: [{ label: 'Open the Bot Room', primary: true, run: () => setOpen(true) }, { label: 'Later' }] })
+      helperSay({ title: 'Your key is in the shop!', text: 'You’ve been here a whole day, so your Bot Room key is in the Swag shop now. Buy it to open the door and wake up your very own bot.', actions: [{ label: 'Go to the Swag shop', primary: true, run: goShop }, { label: 'Later' }] })
     }, () => {}), 6000)
     return () => clearTimeout(t)
   }, [me?.id])
   if (!open) return null
-  return createPortal(<BotRoom onClose={() => setOpen(false)} />, document.body)
+  return createPortal(<BotRoom key={open} who={open} onClose={() => setOpen(null)} />, document.body)
 }
 
-function BotRoom({ onClose }: { onClose: () => void }) {
-  const [st, setSt] = useState<RoomStatus | null>(null)
+// ZeeT Bot's room: the app's bot, open to everyone, no key, and nobody can redecorate it
+const ZEET_ROOM: RoomStatus = {
+  price: 0, key_at: '', key: true, owned: true, bought_at: null, points: 0,
+  layout: { ...DEFAULT_LAYOUT, wall: '#2a2350', accent: '#8b5cf6', items: [
+    ...DEFAULT_LAYOUT.items,
+    { id: 'shelf', type: 'bookshelf', x: 5.4, z: -3.6, rot: 1, color: '#4a3420' },
+    { id: 'speaker', type: 'speaker', x: 5.4, z: -5.3, rot: 1, color: '#18141f' },
+    { id: 'poster', type: 'poster', x: 0.4, z: -6, rot: 0, color: '#ec4899' },
+    { id: 'bag', type: 'beanbag', x: -4.3, z: 4.2, rot: 0, color: '#ec4899' },
+  ] },
+}
+
+function BotRoom({ who, onClose }: { who: Who; onClose: () => void }) {
+  const [st, setSt] = useState<RoomStatus | null>(who === 'zeet' ? ZEET_ROOM : null)
   const [err, setErr] = useState('')
   const load = () => roomStatus().then(setSt, (e) => setErr((e as Error).message))
-  useEffect(() => { load() }, [])
+  useEffect(() => { if (who === 'mine') load() }, [who])
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
@@ -64,49 +79,41 @@ function BotRoom({ onClose }: { onClose: () => void }) {
     <div className="botroom" role="dialog" aria-label="Bot Room">
       {!st ? (
         <div className="botroom-gate"><div className="sub">{err || 'Cooking…'}</div><button className="btn ghost" onClick={onClose}>Close</button></div>
-      ) : st.owned ? <RoomInside st={st} onClose={onClose} /> : <Gate st={st} onClose={onClose} onBought={load} />}
+      ) : st.owned ? <RoomInside key={who} who={who} st={st} onClose={onClose} /> : <Gate st={st} onClose={onClose} />}
     </div>
   )
 }
 
-function useCountdown(to: string) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
-  const ms = Math.max(0, new Date(to).getTime() - now)
-  const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000)
-  return { done: ms === 0, text: h ? `${h}h ${m}m` : `${m}m ${s}s` }
-}
-
-function Gate({ st, onClose, onBought }: { st: RoomStatus; onClose: () => void; onBought: () => void }) {
+function Gate({ st, onClose }: { st: RoomStatus; onClose: () => void }) {
   const cd = useCountdown(st.key_at)
-  const points = app.use((s) => s.me?.points ?? st.points)
-  const hasKey = st.key || cd.done
-  const short = st.price - points
+  const ready = st.key || cd.done
   return (
     <div className="botroom-gate">
       <button className="iconbtn botroom-x" aria-label="Close" onClick={onClose}><Ico i={X} /></button>
-      <div className={'botroom-door' + (hasKey ? ' has-key' : '')}><Ico i={hasKey ? KeyRound : DoorClosed} size={56} /></div>
-      <h2>{hasKey ? 'You got the key!' : 'Bot Room'}</h2>
-      <p className="sub">Your bot gets its own little room to chill in. When you unlock it, your bot wakes up too: it remembers stuff about you, keeps your notes and chats with you.</p>
-      {!hasKey ? (
-        <div className="card botroom-key">
-          <b><Ico i={KeyRound} /> Key unlocks in {cd.text}</b>
-          <div className="sub small">Keys show up after your first day on ZeeT. Come back later!</div>
-        </div>
-      ) : (
-        <div className="card botroom-key">
-          <b>Unlock it for {st.price.toLocaleString()} aura</b>
-          <div className="sub small">You have {points.toLocaleString()} aura.{short > 0 ? ` You need ${short.toLocaleString()} more. Grab your Daily W and do some side quests.` : ''}</div>
-          <button className="btn" disabled={short > 0} onClick={busyClick(async () => {
-            try { await buyRoom(); toast('Big W! Your Bot Room is unlocked', '🔑'); onBought() } catch (e) { toast((e as Error).message, '⚠️') }
-          })}>Buy the Bot Room</button>
-        </div>
-      )}
+      <div className={'botroom-door' + (ready ? ' has-key' : '')}><Ico i={DoorClosed} size={56} /></div>
+      <h2>Your bot’s room is locked</h2>
+      <p className="sub">Your very own bot is asleep behind this door. Unlock it to wake your bot up: name it, write its commands, let it run your rooms, and chat with it. It remembers stuff about you and keeps your notes.</p>
+      <div className="card botroom-key">
+        {ready ? (
+          <>
+            <b><Ico i={KeyRound} /> Your key is in the Swag shop</b>
+            <div className="sub small">It costs {st.price.toLocaleString()} aura. Grab your Daily W and do side quests to stack it up.</div>
+            <button className="btn" onClick={goShop}>Go to the Swag shop</button>
+          </>
+        ) : (
+          <>
+            <b><Ico i={KeyRound} /> Key shows up in {cd.text}</b>
+            <div className="sub small">After your first full day on ZeeT, the key goes on sale in the Swag shop.</div>
+          </>
+        )}
+      </div>
+      <button className="btn ghost" onClick={() => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { who: 'zeet' } }))}>Visit ZeeT Bot’s room</button>
     </div>
   )
 }
 
-function RoomInside({ st, onClose }: { st: RoomStatus; onClose: () => void }) {
+function RoomInside({ who, st, onClose }: { who: Who; st: RoomStatus; onClose: () => void }) {
+  const zeet = who === 'zeet'
   const me = app.use((s) => s.me)
   const [bot, setBot] = useState<Bot | null>(null)
   const [saved, setSaved] = useState<Required<RoomLayout>>(() => full(st.layout))
@@ -117,13 +124,13 @@ function RoomInside({ st, onClose }: { st: RoomStatus; onClose: () => void }) {
   const [chat, setChat] = useState<null | 'chat' | 'memory'>(null)
   const memory = useRef<BrainRow[]>([])
   const bubble = useRef<HTMLDivElement>(null)
-  useEffect(() => { myBot().then(setBot, () => {}); loadBrain('mine').then((r) => (memory.current = r), () => {}) }, [])
+  useEffect(() => { if (!zeet) myBot().then(setBot, () => {}); loadBrain(who).then((r) => (memory.current = r), () => {}) }, [])
 
   const talk = useCallback((t: string) => setSay(t), [])
   useEffect(() => { if (!say) return; const t = setTimeout(() => setSay(''), 5500); return () => clearTimeout(t) }, [say])
   const muse = useCallback(() => {
     if (!me) return
-    talk(musing({ who: 'mine', bot: { name: bot?.name || 'Bot', vibe: bot?.vibe || 'hype' }, me: { name: me.display_name, nick: memory.current.find((r) => r.k === 'nickname')?.v }, facts: myFacts(), memory: memory.current }))
+    talk(musing({ who, bot: { name: zeet ? 'ZeeT Bot' : bot?.name || 'Bot', vibe: zeet ? 'hype' : bot?.vibe || 'hype' }, me: { name: me.display_name, nick: memory.current.find((r) => r.k === 'nickname')?.v }, facts: myFacts(), memory: memory.current }))
   }, [me, bot, talk])
   // every so often it says something it knows about you
   useEffect(() => { const first = setTimeout(muse, 2500); const t = setInterval(muse, 22000); return () => { clearTimeout(first); clearInterval(t) } }, [muse])
@@ -141,17 +148,17 @@ function RoomInside({ st, onClose }: { st: RoomStatus; onClose: () => void }) {
   const save = async () => {
     try { await saveLayout(layout); setSaved(layout); setDecor(false); setSel(null); toast('Bet, saved.', '🎨') } catch (e) { toast((e as Error).message, '⚠️') }
   }
-  const botColor = me?.color || '#b026ff'
-  const name = bot?.name || 'Your bot'
+  const botColor = zeet ? '#8b5cf6' : me?.color || '#b026ff'
+  const name = zeet ? 'ZeeT Bot' : bot?.name || 'Your bot'
 
   return (
     <div className="botroom-inside">
       <div className="botroom-top">
         <button className="iconbtn" aria-label="Leave the Bot Room" onClick={() => { if (dirty && !confirm('Leave without saving your changes?')) return; onClose() }}><Ico i={ArrowLeft} /></button>
-        <div className="grow botroom-title"><b>{name}’s room</b><div className="sub small">{decor ? 'Tap a thing, then drag it. Drag the floor to look around.' : 'Drag to look around. Tap your bot to say hi.'}</div></div>
+        <div className="grow botroom-title"><b>{/'s Bot$/.test(name) ? name.replace(/'s Bot$/, '’s Bot Room') : name + '’s room'}</b><div className="sub small">{decor ? 'Tap a thing, then drag it. Drag the floor to look around.' : (zeet ? 'Drag to look around. Tap ZeeT Bot to say hi.' : 'Drag to look around. Tap your bot to say hi.')}</div></div>
         {!decor && <button className="btn small" aria-label="Chat" onClick={() => setChat('chat')}><Ico i={MessageCircle} /><span className="lbl"> Chat</span></button>}
         {!decor && <button className="btn ghost small" onClick={() => setChat('memory')} aria-label="Bot memory"><Ico i={Brain} /></button>}
-        <button className={'btn small' + (decor ? '' : ' ghost')} aria-label={decor ? 'Cancel decorating' : 'Decorate'} onClick={() => { if (decor && dirty) setLayout(saved); setDecor(!decor); setSel(null) }}><Ico i={decor ? X : Paintbrush} /><span className="lbl"> {decor ? 'Cancel' : 'Decorate'}</span></button>
+        {!zeet && <button className={'btn small' + (decor ? '' : ' ghost')} aria-label={decor ? 'Cancel decorating' : 'Decorate'} onClick={() => { if (decor && dirty) setLayout(saved); setDecor(!decor); setSel(null) }}><Ico i={decor ? X : Paintbrush} /><span className="lbl"> {decor ? 'Cancel' : 'Decorate'}</span></button>}
       </div>
 
       <div className="botroom-stage">
@@ -202,8 +209,8 @@ function RoomInside({ st, onClose }: { st: RoomStatus; onClose: () => void }) {
 
       {chat && (
         <div className="botroom-chat">
-          <div className="row" style={{ alignItems: 'center' }}><b className="grow">{name}</b><button className="iconbtn" aria-label="Close chat" onClick={() => { setChat(null); loadBrain('mine').then((r) => (memory.current = r), () => {}) }}><Ico i={X} /></button></div>
-          <BrainPanel who="mine" tab={chat} onTab={setChat} compact />
+          <div className="row" style={{ alignItems: 'center' }}><b className="grow">{name}</b><button className="iconbtn" aria-label="Close chat" onClick={() => { setChat(null); loadBrain(who).then((r) => (memory.current = r), () => {}) }}><Ico i={X} /></button></div>
+          <BrainPanel who={who} tab={chat} onTab={setChat} compact />
         </div>
       )}
     </div>

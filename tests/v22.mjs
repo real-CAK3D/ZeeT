@@ -6,6 +6,7 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync, existsSync, rmSync } from 'node:fs'
 import { passSignup } from './signup.mjs'
+import { giveKeys } from './botkey.mjs'
 
 const PORT = 5204
 const SHOTS = 'G:/ZeeT-work/v22'
@@ -54,6 +55,7 @@ try {
   const A = await user('Check Creator') // becomes a creator
   const B = await user('Bot Maker')     // makes the bot
   const C = await user('Nosy Kid')      // not allowed in
+  await giveKeys([A, B], 'v22') // own bots need their Bot Room key (v0.24)
   const errs0 = errors.length
 
   // ---------- B makes a bot and sends it for a check ----------

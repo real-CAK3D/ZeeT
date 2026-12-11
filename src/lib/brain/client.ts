@@ -56,7 +56,7 @@ export function saveLog(who: Who, lines: ChatLine[]) { try { localStorage.setIte
 // ---------- ZeeT Bot's knowledge of the app
 const EXTRA: Knowledge[] = [
   { title: 'Aura', words: ['aura', 'points', 'coins', 'money', 'earn'], text: 'Aura is ZeeT money. Earn it from your Daily W, side quests, streaks, games and gifts. Spend it in the Swag shop, the Drip market and on your Bot Room.' },
-  { title: 'Bot Room', words: ['bot room', 'key', 'unlock', 'brain', 'buy room'], text: 'Your bot gets its own little room. The key unlocks after your first day on ZeeT, then you buy the room with aura. That also wakes up your bot’s brain so it can remember stuff and chat.' },
+  { title: 'Bot Room', words: ['bot room', 'key', 'unlock', 'brain', 'buy room', 'my own bot', 'my bot'], text: 'Everyone gets their very own bot, asleep behind its Bot Room door. After your first full day on ZeeT the key goes on sale in the Swag shop. Buy it with aura to open the door and wake your bot up. Until then I run your commands. You can visit my room any time, no key needed.' },
   { title: 'Bot memory', words: ['memory', 'remember', 'forget', 'notes', 'brain', 'context'], text: 'Tell a bot “remember that…” or “my favorite game is…” and it saves it. Open its memory to see everything, edit it or delete it. The bar shows how much room is left.' },
   { title: 'ZeeTScript', words: ['zeetscript', 'zts', 'script', 'code', 'studio', 'commands', 'make a command'], text: 'ZeeTScript lets you write your own bot commands, buttons and games. Open your bot, tap Open Studio, write it, then Submit for a check. A creator approves it before it runs in rooms.' },
   { title: 'Review rooms', words: ['review', 'check', 'approve', 'sandbox'], text: 'While your bot waits for a check, tap Review room in the Studio. It’s a private room for you and the creators to try the waiting version together.' },
@@ -97,5 +97,5 @@ export async function saveLayout(layout: RoomLayout) {
   const r = data as { ok: boolean; reason?: string }
   if (!r.ok) throw new Error(r.reason || 'Couldn’t save')
 }
-export const openBotRoom = () => window.dispatchEvent(new CustomEvent('zeet:bot-room'))
+export const openBotRoom = (who: Who = 'mine') => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { who } }))
 export const openBrain = (who: Who, tab: 'chat' | 'memory' = 'chat') => window.dispatchEvent(new CustomEvent('zeet:brain', { detail: { who, tab } }))

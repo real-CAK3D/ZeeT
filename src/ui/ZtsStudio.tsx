@@ -45,10 +45,18 @@ export function ZtsStudio() {
   const creator = useCreator()
 
   useEffect(() => {
-    const o = (e: Event) => {
-      setOpen(true)
+    const o = async (e: Event) => {
       const f = (e as CustomEvent).detail?.file
-      load(f)
+      // your own bot has to be unlocked first; creators can still open it to check other people's bots
+      const b = await myBot(true).catch(() => null)
+      if (b?.locked && !useCreator()) {
+        toast('Unlock your own bot first: get its Bot Room key in the Swag shop', '🔑')
+        window.dispatchEvent(new CustomEvent('zeet:bot'))
+        return
+      }
+      await load(f)
+      if (b?.locked) setTab('review')
+      setOpen(true)
     }
     const c = () => setOpen(false)
     window.addEventListener('zeet:zts-studio', o)

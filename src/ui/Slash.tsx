@@ -1,6 +1,7 @@
 // Slash-command bits shared by DMs and rooms: the suggestion menu above the composer,
 // the game card a command posts, and the ZeeT Bot sheet.
 import { useEffect, useState } from 'react'
+import { BotKeyCard, goShop } from './BotKey'
 import { openBotRoom, openBrain } from '../lib/brain/client'
 import {
   Bot, Biohazard, Shield, Thermometer, Heart, Pill, Syringe, Flame, Crosshair, Trophy, EyeOff, Swords, Gamepad2, Sparkles, Dices,
@@ -150,7 +151,9 @@ export function BotSheet() {
   const mine = cmds.filter((c) => c.mine)
   const pack = cmds.filter((c) => c.official)
   return (
-    <Sheet open={open} onClose={() => setOpen(false)} title="Your ZeeT Bot" portal>
+    <Sheet open={open} onClose={() => setOpen(false)} title={bot?.locked ? 'Your bot' : 'Your own bot'} portal>
+      {bot?.locked && <LockedBot onGo={() => setOpen(false)} />}
+      {bot && !bot.locked && <>
       <div className="bot-hero">
         <BotFace size={76} />
         <div className="grow">
@@ -184,14 +187,14 @@ export function BotSheet() {
       <div className="card" style={{ marginTop: 14 }}>
         <b><Ico i={Sparkles} /> How to use it</b>
         <div className="sub small" style={{ marginTop: 6, lineHeight: 1.5 }}>
-          Type <b>/</b> in any chat or room. Your bot runs games (/infect, /potato, /bounty, /duel), the ZeeT pack (/hug, /rizz, /vibecheck…), rolls dice, sets your status, and pings you with <b>/remind 10 drink water</b>. Every command it runs levels it up. Only you control your bot: nobody else can run your commands.
+          Type <b>/</b> in any chat or room. Your bot runs games (/infect, /potato, /bounty, /duel), the ZeeT pack (/hug, /rizz, /vibecheck…), rolls dice, sets your status, and pings you with <b>/remind 10 drink water</b>. Every command it runs levels it up. Only you control your own bot: nobody else can run your commands.
         </div>
       </div>
 
       <div className="zts-botcard">
         <div className="grow">
           <b>Bot Room & brain</b>
-          <div className="sub small">Your bot's own 3D room. Unlocking it wakes up its brain: it remembers stuff and chats with you.</div>
+          <div className="sub small">Your bot's own 3D room. It remembers stuff about you and chats with you.</div>
         </div>
         <button className="btn small" onClick={() => { setOpen(false); openBotRoom() }}>Bot Room</button>
         <button className="btn ghost small" onClick={() => { setOpen(false); openBrain('mine', 'memory') }}>Memory</button>
@@ -247,6 +250,7 @@ export function BotSheet() {
           <button className="iconbtn" aria-label={'Delete /' + c.name} onClick={busyClick(async () => { await sb.rpc('zt_cmd_delete', { p_name: c.name }); dropCustomCache(); load() })}><Trash2 size={16} /></button>
         </div>
       ))}
+      </>}
       {pack.length > 0 && <label className="slbl">ZeeT pack ({pack.length})</label>}
       {pack.length > 0 && (
         <div className="row wrap" style={{ gap: 6 }}>
@@ -256,5 +260,30 @@ export function BotSheet() {
         </div>
       )}
     </Sheet>
+  )
+}
+
+/** before the key: your own bot is asleep behind its door, ZeeT Bot runs your commands */
+function LockedBot({ onGo }: { onGo: () => void }) {
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="bot-hero">
+        <BotFace size={76} />
+        <div className="grow">
+          <div style={{ fontWeight: 800, fontSize: '1.15em' }}>ZeeT Bot has you covered</div>
+          <div className="sub small" style={{ marginTop: 4, lineHeight: 1.45 }}>
+            Your very own bot is asleep behind its Bot Room door. Until you unlock it, ZeeT Bot (the app's bot) runs your <b>/</b> commands in every chat and room.
+          </div>
+        </div>
+      </div>
+      <BotKeyCard />
+      <div className="sub small" style={{ lineHeight: 1.5 }}>
+        The key shows up in the Swag shop after your first full day on ZeeT. Buy it with aura to open the door. Then you can name your bot, give it a vibe, write its own commands in ZeeTScript, let it run your rooms, and chat with it in its room.
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn" onClick={() => { onGo(); goShop() }}>Go to the Swag shop</button>
+        <button className="btn ghost" onClick={() => { onGo(); openBotRoom('zeet') }}>Visit ZeeT Bot’s room</button>
+      </div>
+    </div>
   )
 }

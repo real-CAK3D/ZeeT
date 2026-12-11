@@ -88,12 +88,15 @@ export async function customCommands(force = false, roomId?: string): Promise<Cu
 }
 export const dropCustomCache = () => (customCache.at = 0)
 
-export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number; in_rooms?: boolean; verify_state?: 'none' | 'asked' | 'verified' | 'declined'; verify_note?: string | null }
+export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number; in_rooms?: boolean; verify_state?: 'none' | 'asked' | 'verified' | 'declined'; verify_note?: string | null; unlocked?: boolean; locked?: boolean }
+/** before you buy its key, your own bot is asleep and ZeeT Bot (the app's bot) does everything */
+export const ZEET_BOT: Bot = { name: 'ZeeT Bot', face: 'bot', vibe: 'hype', xp: 0, locked: true }
 let botCache: Bot | null = null
 export async function myBot(force = false): Promise<Bot> {
   if (botCache && !force) return botCache
   const { data } = await sb.rpc('zt_bot_get')
-  botCache = (data as Bot) || { name: 'ZeeT Bot', face: 'bot', vibe: 'hype', xp: 0 }
+  const b = data as Bot | null
+  botCache = b?.unlocked ? b : ZEET_BOT
   return botCache
 }
 export async function saveBot(b: Partial<Bot>) {

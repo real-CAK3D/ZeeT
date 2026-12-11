@@ -5,6 +5,7 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync, existsSync, rmSync } from 'node:fs'
 import { passSignup } from './signup.mjs'
+import { giveKeys } from './botkey.mjs'
 
 const PORT = 5203
 const SHOTS = 'G:/ZeeT-work/v21'
@@ -49,6 +50,7 @@ const docs = (p) => p.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:
 try {
   const A = await user('Script Judge')   // becomes a creator and reviews
   const B = await user('Script Kid')     // writes the bot, owns the room
+  await giveKeys([A, B], 'v21') // own bots need their Bot Room key (v0.24)
   const errs0 = errors.length
 
   // ---------- docs ----------

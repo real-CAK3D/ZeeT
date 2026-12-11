@@ -5,6 +5,7 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { passSignup } from './signup.mjs'
+import { giveKeys } from './botkey.mjs'
 
 const PORT = 5197
 const SHOTS = 'G:/ZeeT-work/v17'
@@ -178,6 +179,7 @@ try {
   await B.page.evaluate(() => import('/src/lib/commands.ts').then((m) => m.dropCustomCache()))
   await say(B.page, '/zap')
   ok("B can't run A's command", /No command called \/zap/.test(await cardText(B.page)), await cardText(B.page))
+  await giveKeys([A, B], 'v17') // own bots need their Bot Room key (v0.24)
   const own = await rpc(A.page, 'zt_cmd_save', { p_name: 'hug', p_kind: 'reply', p_template: '{me} gave {target} a custom hug' })
   await A.page.evaluate(() => import('/src/lib/commands.ts').then((m) => m.dropCustomCache()))
   await say(A.page, '/hug')

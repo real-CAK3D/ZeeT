@@ -3,6 +3,7 @@
 export type HelpEntry = { title: string; text: string }
 
 export const HELP: Record<string, HelpEntry> = {
+  'bot-key': { title: 'Bot Room key', text: 'Opens the door to your own bot’s room and wakes up your very own bot. It goes on sale here after your first full day on ZeeT.' },
   // navigation
   'nav-home': { title: 'Home', text: 'Your starting place: your level and streak, who is online, live rooms and what is coming up.' },
   'nav-rooms': { title: 'Rooms', text: 'Your hangout rooms and groups. A room is a place to video or voice chat. Make one for studying, working out, gaming or chilling.' },

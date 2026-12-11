@@ -110,6 +110,8 @@ The Test bar runs the file you're on:
 - Tests use **pretend memory**. **Reset** wipes it. Your real bot's memory is never touched.
 
 ## Submitting
+You need your own bot first: buy its **Bot Room key** in the Swag shop (it goes on sale after your first full day on ZeeT). Until then ZeeT Bot runs your commands.
+
 **Submit for a check** sends a copy of all your files to the creators. While you wait, your last approved version keeps working. Your status shows at the top:
 | Status | Meaning |
 | Draft | Never sent, or changed since |
