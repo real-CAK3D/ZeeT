@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { SocialPreviews } from './SocialPreview'
 import { AnimatePresence, motion } from 'motion/react'
 import { sb, type Profile } from '../lib/supabase'
-import { app, toast, sendToUserLive, refreshMe } from '../lib/app'
+import { app, toast, copyText, sendToUserLive, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, streakMult, titleFor } from '../lib/levels'
 import { Avatar, Name, Sheet, TitleTag, RoleBadges, confetti } from './kit'
@@ -229,8 +229,10 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
               className="btn sm"
               onClick={() => {
                 onClose()
+                // land on the Profile section, whether Settings is already open or not
+                sessionStorage.setItem('zeet:settings-sec', 'profile')
                 app.set({ tab: 'settings' })
-                setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:edit-profile')), 50)
+                setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:settings-sec', { detail: 'profile' })), 50)
               }}
             >
               <Ico e="✏" /> Edit profile
@@ -352,8 +354,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                                   className="iconbtn sm"
                                   aria-label={'Copy ' + pl.name}
                                   onClick={() => {
-                                    navigator.clipboard?.writeText(v)
-                                    toast(`Copied ${pl.name} tag`, '📋')
+                                    copyText(v, `Copied ${pl.name} tag`)
                                   }}
                                 >
                                   <Ico e="📋" />

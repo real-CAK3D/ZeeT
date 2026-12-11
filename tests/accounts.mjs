@@ -131,13 +131,14 @@ try {
     await page.getByText('Service usage (free tiers)').waitFor({ timeout: 10000 })
     ok('admin stats load', true)
     await page.screenshot({ path: `${OUT}/acct-2-admin.png`, fullPage: true })
-    await page.locator('button.chip').filter({ hasText: 'Users' }).first().click()
+    await page.locator('.sectabs-top button', { hasText: 'People' }).first().click(); await page.locator('.sectabs-sub button, button.chip').filter({ hasText: 'Users' }).first().click()
     await page.getByPlaceholder('Search by name or @username').waitFor({ timeout: 8000 })
     await page.waitForTimeout(1500)
     await page.screenshot({ path: `${OUT}/acct-3-users.png` })
     const svc = await page.getByRole('button', { name: /Services & keys/ }).count()
     ok('services tab hidden from admins (creators only)', svc === 0)
-    await page.getByRole('button', { name: /^Tickets/ }).click()
+    await page.locator('.sectabs-top button', { hasText: 'People' }).first().click()
+    await page.locator('.sectabs-sub button, button.chip').filter({ hasText: /Tickets/ }).first().click()
     await page.getByText(/Tickets work like Discord/).waitFor({ timeout: 8000 })
     ok('tickets tab opens', true)
 
@@ -158,7 +159,7 @@ try {
     ok('new role created', true)
 
     // give it to myself from Users
-    await page.locator('button.chip').filter({ hasText: 'Users' }).first().click()
+    await page.locator('.sectabs-top button', { hasText: 'People' }).first().click(); await page.locator('.sectabs-sub button, button.chip').filter({ hasText: 'Users' }).first().click()
     await page.getByPlaceholder('Search by name or @username').waitFor({ timeout: 8000 })
     await page.getByPlaceholder('Search by name or @username').fill(handle)
     await page.locator('button:not(.chip)').filter({ hasText: /^\s*Roles\s*$/ }).first().click()
@@ -178,21 +179,25 @@ try {
     ok('deleted the role', gone)
 
     // app settings: open + read only (saving would change the live app for everyone)
+    await page.locator('.sectabs-top button', { hasText: /App$/ }).first().click()
     await page.getByRole('button', { name: /App settings/ }).click()
     await page.getByText('Announcement banner').waitFor({ timeout: 8000 })
     ok('app settings open', true)
     await page.screenshot({ path: `${OUT}/acct-5-appsettings.png`, fullPage: true })
 
     // support: open a ticket as a user, then handle it as staff
+    await page.evaluate(() => sessionStorage.setItem('zeet:settings-sec', 'support'))
     await page.locator('aside').getByRole('button', { name: /Settings/ }).click()
-    await page.getByRole('button', { name: /^Support/ }).click()
+    await page.waitForTimeout(800)
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:settings-sec', { detail: 'support' })))
     await page.getByPlaceholder('Short title').fill('Test ticket ' + handle)
     await page.getByPlaceholder("Tell us what's going on").fill('Automated test, please ignore')
     await page.getByRole('button', { name: 'Send to staff' }).click()
     await page.locator('.ticketrow', { hasText: 'Test ticket ' + handle }).waitFor({ timeout: 10000 })
     ok('user opened a support ticket', true)
     await page.locator('aside').getByRole('button', { name: /Admin/ }).click()
-    await page.getByRole('button', { name: /^Tickets/ }).click()
+    await page.locator('.sectabs-top button', { hasText: 'People' }).first().click()
+    await page.locator('.sectabs-sub button, button.chip').filter({ hasText: /Tickets/ }).first().click()
     await page.locator('.ticketrow', { hasText: 'Test ticket ' + handle }).click()
     await page.getByPlaceholder('Reply to them…').fill('Staff reply from the test')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -206,7 +211,8 @@ try {
     await page.keyboard.press('Escape')
 
     // badges: give myself a limited badge, sell it, unlist it, take it back
-    await page.getByRole('button', { name: /^Badges/ }).click()
+    await page.locator('.sectabs-top button', { hasText: 'Economy' }).first().click()
+    await page.locator('.sectabs-sub button, button.chip').filter({ hasText: /Badges/ }).first().click()
     await page.getByText('Community').first().waitFor({ timeout: 8000 })
     await page.screenshot({ path: `${OUT}/acct-8-badges.png` })
     await page.getByRole('button', { name: /Give \/ take a badge/ }).click()
@@ -236,7 +242,8 @@ try {
 
     // transcripts: search works, audit log is creators-only
     await page.locator('aside').getByRole('button', { name: /Admin/ }).click()
-    await page.getByRole('button', { name: /^Transcripts/ }).click()
+    await page.locator('.sectabs-top button', { hasText: 'Stats' }).first().click()
+    await page.locator('.sectabs-sub button, button.chip').filter({ hasText: /Transcripts/ }).first().click()
     await page.getByRole('button', { name: 'Search', exact: true }).click()
     await page.getByText(/\d+ messages?/).first().waitFor({ timeout: 10000 })
     ok('transcript search runs', true)
@@ -252,7 +259,11 @@ try {
   await pub.close()
 
   // delete the account (also cleans up this test user)
+  // Settings now opens on Profile; the Danger zone link lives under Me › Account
+  await page.evaluate(() => sessionStorage.setItem('zeet:settings-sec', 'account'))
   await page.locator('aside').getByRole('button', { name: /Settings/ }).click()
+  await page.waitForTimeout(800)
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:settings-sec', { detail: 'account' })))
   await page.getByRole('button', { name: /Danger zone/ }).first().click()
   await page.locator('.dangerzone').waitFor({ timeout: 8000 })
   await page.screenshot({ path: `${OUT}/acct-6-danger.png` })

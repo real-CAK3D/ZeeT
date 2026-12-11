@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { RoomBots } from '../ui/RoomBots'
 import { motion } from 'motion/react'
-import { app, loadRooms, toast, addFriend, lobbyBroadcast, setRoomFlag, leaveRoom, joinGroup, sendToUserLive, type MyRoom } from '../lib/app'
+import { app, loadRooms, toast, copyText, addFriend, lobbyBroadcast, setRoomFlag, leaveRoom, joinGroup, sendToUserLive, type MyRoom } from '../lib/app'
 import { settings } from '../lib/settings'
 import { GroupsList, GroupDetail } from './Groups'
 import { sb, APP_URL, roleRank, type Room, type Profile } from '../lib/supabase'
@@ -414,8 +414,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
             <button
               className="btn"
               onClick={() => {
-                navigator.clipboard.writeText(link)
-                toast('Link copied', '📋')
+                copyText(link, 'Link copied')
               }}
             >
               <Ico e="📋" /> Copy link

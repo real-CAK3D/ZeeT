@@ -1,6 +1,6 @@
 // Full-screen ring for 1:1 calls: incoming (answer / decline), outgoing (calling…, hang up),
 // and after no answer a quick message box, like Messenger.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Phone, PhoneOff, Video, Send, RotateCw, X } from 'lucide-react'
@@ -14,6 +14,13 @@ export function Ringer() {
   const r = ring.use((s) => s.r)
   const [note, setNote] = useState('')
   const over = r && (r.phase === 'noanswer' || r.phase === 'declined')
+  // Esc closes the "no answer" box like every other sheet (it never hangs up or declines a live ring)
+  useEffect(() => {
+    if (!over) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRing() }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [over])
   return createPortal(
     <AnimatePresence>
       {r && (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { openWhatsNew } from './WhatsNew'
+import { openZtsDocs } from '../lib/zts/slash'
 import { Menu, Bell } from 'lucide-react'
 import Dock, { type DockItemData } from '../fx/bits/Dock'
 import { go, type Tab } from '../lib/app'
@@ -68,6 +69,7 @@ export function DockNav({ main, more, tab }: { main: NavItem[]; more: NavItem[];
         ...(showBug ? [{ label: 'Report a bug', icon: <Ico e="🐞" />, onClick: () => (setHelp(false), openBugReport()) }] : []),
         { label: 'Suggest an idea', icon: <Ico e="🐛" />, onClick: () => (setHelp(false), openIdea()) },
         { label: "What's new", icon: <Ico e="🆕" />, onClick: () => (setHelp(false), openWhatsNew()) },
+        { label: 'ZTS docs (bot scripts)', icon: <Ico e="📚" />, onClick: () => (setHelp(false), openZtsDocs()) },
         ...(tourOn ? [{ label: 'Take the tour', icon: <Ico e="🧭" />, onClick: () => (setHelp(false), startTour()) }] : [])
       ]
     })

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import type { Profile, Room } from '../lib/supabase'
 import { sb, roleRank, APP_URL } from '../lib/supabase'
-import { app, setLobbyRoom, toast, report } from '../lib/app'
+import { app, setLobbyRoom, toast, copyText, report } from '../lib/app'
 import { settings } from '../lib/settings'
 import { setModeTheme, MODE_THEMES, levelFor } from '../lib/theme'
 import { audioCtx, sfx } from '../lib/sounds'
@@ -17,7 +17,8 @@ import { NowPlayingLine } from '../ui/NowPlaying'
 import { restrictionOf } from '../ui/Moderation'
 import { Ico } from '../ui/icons'
 import { SlashMenu, GameCardView } from '../ui/Slash'
-import { runSlash, textCommand } from '../lib/commands'
+import { runSlash, textCommand, type GameCard } from '../lib/commands'
+import { ztsOnMessage, ztsOnJoin, type ZtsCard } from '../lib/zts/client'
 import { uid } from '../lib/db'
 import { MediaPicker, MediaMsg } from '../ui/Media'
 import { Mic, MicOff, Video as VideoIcon, VideoOff, ScreenShare, Hand, Smile, MessageCircle, Dices, Users, PhoneOff, Maximize, Ellipsis, Send, X, Footprints, Blend, Square, LayoutGrid, Presentation, Volume2, Camera, Sticker } from 'lucide-react'
@@ -332,6 +333,36 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
   const groups = shared.groups
   const myGroup = groups?.[me.id] ?? ''
   const visiblePeers = Object.values(st.peers).filter((p) => (groups?.[p.uid] ?? '') === myGroup)
+  // ZeeTScript bots post into this room: buttons on cards, chat triggers and welcomes
+  const roomPoster = {
+    post: (card: ZtsCard) => ses.sendCard(card as GameCard),
+    local: (card: ZtsCard) => ses.localCard(card as GameCard),
+    poll: (q: string, options: string[]) => {
+      ses.dispatch({ t: 'poll/create', poll: { id: uid(), q, options, votes: {}, closed: false, by: ses.meProfile.id, anon: false, at: Date.now() } })
+      return ses.sendCard({ title: 'New poll', text: q + ' · Tap Polls to vote', icon: 'bar-chart' })
+    },
+    react: (emoji: string) => ses.react(emoji)
+  }
+  const posterRef = useRef(roomPoster)
+  posterRef.current = roomPoster
+  useEffect(() => {
+    const on = (t: string) => (e: Event) => {
+      const d = (e as CustomEvent).detail
+      if (!d || d.roomId !== room.id) return
+      const P = posterRef.current
+      if (t === 'post') P.post(d.card)
+      else if (t === 'local') P.local(d.card)
+      else if (t === 'poll') P.poll(d.q, d.options)
+      else if (t === 'react') P.react(d.emoji)
+    }
+    const hs = ['post', 'local', 'poll', 'react'].map((t) => [t, on(t)] as const)
+    for (const [t, h] of hs) window.addEventListener('zeet:zts-' + t, h)
+    const j = setTimeout(() => ztsOnJoin(room.id, posterRef.current).catch(() => {}), 2500)
+    return () => {
+      clearTimeout(j)
+      for (const [t, h] of hs) window.removeEventListener('zeet:zts-' + t, h)
+    }
+  }, [room.id])
   const sendRoom = async () => {
     const t = chatText.trim()
     if (!t) return
@@ -357,7 +388,8 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
       })
       if (done) return
     }
-    ses.sendChat(t)
+    await ses.sendChat(t)
+    ztsOnMessage(room.id, t, roomPoster).catch(() => {})
   }
   const tiles: TileInfo[] = []
   if (st.me) {
@@ -639,7 +671,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                     <div className="col center" style={{ alignItems: 'center' }}>
                       <QR text={`${APP_URL}/j/${liveRoom.code}`} size={200} />
                       <div className="code" style={{ fontSize: 28 }}>{liveRoom.code}</div>
-                      <button className="btn" onClick={() => { navigator.clipboard.writeText(`${APP_URL}/j/${liveRoom.code}`); toast('Link copied. Pull up!', '📋') }}><Ico e="📋" /> Copy invite link (pull up)</button>
+                      <button className="btn" onClick={() => copyText(`${APP_URL}/j/${liveRoom.code}`, 'Link copied. Pull up!')}><Ico e="📋" /> Copy invite link (pull up)</button>
                       {myRank >= 3 && (
                         <button className="btn" onClick={async () => { await sb.from('zt_rooms').update({ locked: !liveRoom.locked }).eq('id', room.id); const { loadRooms } = await import('../lib/app'); loadRooms() }}>
                           {liveRoom.locked ? <><Ico e="🔓" /> Unlock room</> : <><Ico e="🔒" /> Lock room</>}

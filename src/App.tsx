@@ -39,6 +39,8 @@ import PreJoin from './call/PreJoin'
 import { Ico } from './ui/icons'
 import { Ringer } from './call/Ringer'
 import { BotSheet } from './ui/Slash'
+import { ZtsStudio } from './ui/ZtsStudio'
+import { ZtsDocs } from './ui/ZtsDocs'
 import { gangMap } from './lib/gangmap'
 const GangMap = lazy(() => import('./ui/GangMap'))
 import { checkRinging } from './lib/calls'
@@ -329,6 +331,8 @@ export default function App() {
       {roomDetail && s.me && <RoomDetail roomId={roomDetail} onClose={() => setRoomDetail(null)} />}
       {s.me && <Ringer />}
       {s.me && <BotSheet />}
+      {s.me && <ZtsStudio />}
+      <ZtsDocs />
       {s.me && mapOpen && (
         <Suspense fallback={null}>
           <GangMap />

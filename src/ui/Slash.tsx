@@ -11,6 +11,9 @@ import { Sheet, busyClick } from './kit'
 import { Ico, ZeetCoin } from './icons'
 import { BotFace } from './BotFace'
 import { roomBot, roomBots, roomGames, type RoomBot, type BotGame } from '../lib/botgames'
+import { roomZts } from '../lib/zts/client'
+import { openStudio, openZtsDocs } from '../lib/zts/slash'
+import { ZtsCardParts, ZTS_ICONS } from './ZtsCard'
 import { BotGames, setBotRooms } from './BotGames'
 import { toast } from '../lib/app'
 import { sb } from '../lib/supabase'
@@ -35,14 +38,16 @@ export function SlashMenu({ text, onPick, roomId }: { text: string; onPick: (t: 
   const [custom, setCustom] = useState<CustomCmd[]>([])
   const [games, setGames] = useState<BotGame[]>([])
   const [rb, setRb] = useState<RoomBot | null>(null)
+  const [zts, setZts] = useState<{ name: string; about: string }[]>([])
   const open = /^\/[a-z0-9]*$/i.test(text)
   useEffect(() => {
     if (!open) return
     customCommands(false, roomId).then(setCustom, () => {})
     roomBot(roomId).then(setRb, () => {})
     roomGames(roomId).then(setGames, () => {})
+    roomZts(roomId).then((bs) => setZts(bs.flatMap((b) => b.manifest.commands.map((c) => ({ name: c.name, about: (c.about || 'A ' + b.name + ' command') + (c.usage.includes(' ') ? ' · ' + c.usage : '') })))), () => {})
   }, [open, roomId])
-  const list: CmdDef[] = open ? suggest(text, custom, games) : []
+  const list: CmdDef[] = open ? suggest(text, custom, [...zts, ...games]) : []
   if (!list.length) return null
   return (
     <div className="slash-menu" role="listbox" aria-label="Commands">
@@ -91,9 +96,9 @@ export function GameCardView({ g, from, mine, roomId }: { g: GameCard; from: str
     if (!mine && !g.only) verifyCard(g, from).then(setOk, () => setOk(null))
   }, [g, from, mine])
   const bot = useCardBot(g, roomId, mine)
-  const I = ICONS[g.icon || ''] || Sparkles
+  const I = ICONS[g.icon || ''] || ZTS_ICONS[g.icon || ''] || Sparkles
   return (
-    <div className={'gcard' + (g.only ? ' only' : '') + (ok === false ? ' fake' : '')}>
+    <div className={'gcard' + (g.only ? ' only' : '') + (ok === false ? ' fake' : '') + (g.zts?.t ? ' zts-t-' + g.zts.t : '')} style={g.zts?.c ? ({ '--zc': g.zts.c } as React.CSSProperties) : undefined}>
       <div className="gcard-head">
         <BotAvatar face={bot.face} size={30} />
         <b className="gcard-botname">{bot.name}</b>
@@ -104,7 +109,8 @@ export function GameCardView({ g, from, mine, roomId }: { g: GameCard; from: str
         <span className="gcard-ico"><I size={16} /></span>
         <b>{g.title}</b>
       </div>
-      <div className="gcard-text">{g.text}</div>
+      {g.text && <div className="gcard-text">{g.text}</div>}
+      {g.zts && <ZtsCardParts g={g} roomId={roomId} live={ok !== false} />}
       {g.byName && !g.only && <div className="gcard-for">for {g.byName}</div>}
     </div>
   )
@@ -179,6 +185,15 @@ export function BotSheet() {
         <div className="sub small" style={{ marginTop: 6, lineHeight: 1.5 }}>
           Type <b>/</b> in any chat or room. Your bot runs games (/infect, /potato, /bounty, /duel), the ZeeT pack (/hug, /rizz, /vibecheck…), rolls dice, sets your status, and pings you with <b>/remind 10 drink water</b>. Every command it runs levels it up. Only you control your bot: nobody else can run your commands.
         </div>
+      </div>
+
+      <div className="zts-botcard">
+        <div className="grow">
+          <b>ZeeTScript Studio</b>
+          <div className="sub small">Write your bot's own commands, buttons, games and welcomes</div>
+        </div>
+        <button className="btn small" onClick={() => { setOpen(false); openStudio() }}>Open Studio</button>
+        <button className="btn ghost small" onClick={() => { setOpen(false); openZtsDocs() }}>Docs</button>
       </div>
 
       <BotGames bot={bot} onBot={(b) => setBot(b as BotT)} inRooms={!!bot?.in_rooms} onRooms={async (on) => {

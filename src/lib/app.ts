@@ -44,6 +44,29 @@ export function toast(text: string, icon?: string, action?: Toast['action']) {
   setTimeout(() => app.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) })), action ? 7000 : 3500)
 }
 
+/** copy text without ever crashing: clipboard → old-style copy → show it so they can copy by hand
+ *  (in-app browsers like Snapchat/Instagram and plain http block the clipboard) */
+export async function copyText(text: string, done = 'Copied') {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast(done, '📋')
+    return true
+  } catch { /* blocked: try the old way */ }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    ta.remove()
+    if (ok) { toast(done, '📋'); return true }
+  } catch { /* still blocked */ }
+  window.prompt("Your phone blocked copying. Press and hold to copy it:", text)
+  return false
+}
+
 export function go(tab: Tab) {
   app.set({ tab, openDM: tab === 'chats' ? app.get().openDM : null })
 }
@@ -509,6 +532,20 @@ let pulling = false
 let pullAgain = false
 /** Fetch new DMs. A ping that arrives while a pull is running triggers one more pull afterwards. */
 /** a game card from someone else: keep only plain short strings, so a bad one can't break the chat */
+/** the extra parts of a ZeeTScript card (buttons, menu, form, fields, look), trimmed to safe sizes */
+function cleanZts(z: any) {
+  if (!z || typeof z !== 'object' || typeof z.o !== 'string' || !/^[0-9a-f-]{36}$/.test(z.o)) return undefined
+  const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '')
+  const out: any = { o: z.o }
+  if (Array.isArray(z.b) && z.b.length) out.b = z.b.slice(0, 5).map((b: any) => ({ label: s(b?.label, 40), style: ['purple', 'green', 'red', 'gray', 'blue'].includes(b?.style) ? b.style : 'purple', file: s(b?.file, 24), data: s(b?.data, 100) }))
+  if (z.m && typeof z.m === 'object') out.m = { placeholder: s(z.m.placeholder, 60), options: Array.isArray(z.m.options) ? z.m.options.slice(0, 25).map((x: unknown) => s(x, 60)) : [], file: s(z.m.file, 24) }
+  if (z.a && typeof z.a === 'object') out.a = { question: s(z.a.question, 100), label: s(z.a.label, 30), file: s(z.a.file, 24) }
+  if (Array.isArray(z.f) && z.f.length) out.f = z.f.slice(0, 8).map((f: any) => ({ name: s(f?.name, 40), value: s(f?.value, 200) }))
+  if (typeof z.c === 'string' && /^#[0-9a-f]{6}$/i.test(z.c)) out.c = z.c
+  if (typeof z.t === 'string' && /^[a-z]{2,12}$/.test(z.t)) out.t = z.t
+  if (z.ft) out.ft = s(z.ft, 120)
+  return out
+}
 export function cleanCard(g: any): LocalMsg['game'] {
   if (!g || typeof g !== 'object') return undefined
   const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined)
@@ -516,7 +553,7 @@ export function cleanCard(g: any): LocalMsg['game'] {
   const check = c && typeof c.k === 'string' && /^[0-9a-f]{20}$/.test(c.h) && typeof c.s === 'string'
     ? { k: c.k.slice(0, 12), h: c.h, s: c.s.slice(0, 16), done: c.done === true || undefined, o: Array.isArray(c.o) ? c.o.slice(0, 4).map((x: unknown) => String(x).slice(0, 60)) : undefined }
     : undefined
-  return { title: s(g.title, 80) || '', text: s(g.text, 600) || '', icon: s(g.icon, 24), bot: s(g.bot, 24), face: s(g.face, 16), byName: s(g.byName, 60), log: Number.isSafeInteger(g.log) ? g.log : undefined, check }
+  return { title: s(g.title, 80) || '', text: s(g.text, 1500) || '', zts: cleanZts(g.zts), icon: s(g.icon, 24), bot: s(g.bot, 24), face: s(g.face, 16), byName: s(g.byName, 60), log: Number.isSafeInteger(g.log) ? g.log : undefined, check }
 }
 export async function pullMail() {
   if (pulling) {

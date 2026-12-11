@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ContactRound } from 'lucide-react'
 import { ContactsSheet } from '../ui/Contacts'
 import { motion } from 'motion/react'
-import { app, addFriend, acceptFriend, removeFriend, blockUser, report, sendToUserLive, toast } from '../lib/app'
+import { app, addFriend, acceptFriend, removeFriend, blockUser, report, sendToUserLive, toast, copyText } from '../lib/app'
 import { APP_URL } from '../lib/supabase'
 import { alerts, toggleAlert } from '../lib/alerts'
 import { levelFor } from '../lib/theme'
@@ -139,7 +139,7 @@ export default function Friends() {
           <QR text={link} />
           <p className="small sub">Your gang scans this with their phone camera. If they don't have ZeeT, it opens the app so they can join, then adds you.</p>
           <div className="row">
-            <button className="btn" onClick={() => { navigator.clipboard.writeText(link); toast('Link copied', '📋') }}>
+            <button className="btn" onClick={() => copyText(link, 'Link copied')}>
               <Ico e="📋" /> Copy link
             </button>
             {'share' in navigator && (

@@ -89,6 +89,8 @@ try {
 
   // sticker tray opens
   await A.getByRole('button', { name: 'Stickers' }).click()
+  // the tray opens on the ZeeT Bot pack; your own stickers (and "Add a sticker") are under Mine
+  await A.getByRole('button', { name: 'Mine', exact: true }).first().click()
   ok('sticker tray', await vis(A.getByRole('button', { name: 'Add a sticker' })))
   await A.screenshot({ path: `${OUT}/C-1-chat-A.png` })
   await B.screenshot({ path: `${OUT}/C-2-chat-B.png` })

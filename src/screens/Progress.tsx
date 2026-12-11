@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { sb, APP_URL, type Profile } from '../lib/supabase'
-import { app, toast, refreshMe } from '../lib/app'
+import { app, toast, copyText, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, MODE_MULT, QUESTS, questSlots, STREAK_STEPS, TIER_COLOR, streakMult, titleFor } from '../lib/levels'
 import { Avatar, confetti, Name, TitleTag, PointsCounter } from '../ui/kit'
@@ -220,8 +220,7 @@ export default function Progress() {
             onClick={async () => {
               if (navigator.share) await navigator.share({ title: 'Join me on ZeeT', url: inviteLink }).catch(() => {})
               else {
-                await navigator.clipboard.writeText(inviteLink)
-                toast('Invite link copied', '📋')
+                await copyText(inviteLink, 'Invite link copied')
               }
             }}
           >

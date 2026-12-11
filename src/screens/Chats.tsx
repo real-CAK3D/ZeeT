@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { app, sendDM, clearThread, sendToUserLive, toast, reactTo, votePoll, markRead, sendTyping } from '../lib/app'
+import { app, sendDM, clearThread, sendToUserLive, toast, copyText, reactTo, votePoll, markRead, sendTyping } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
 import { db, threadMsgs, saveMsg, type LocalMsg } from '../lib/db'
 import { runSlash, textCommand, cardMsg, type GameCard } from '../lib/commands'
@@ -516,7 +516,7 @@ function Thread({ friendId }: { friendId: string }) {
           ))}
         </div>
         {reactFor?.text && (
-          <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => { navigator.clipboard?.writeText(reactFor.text); setReactFor(null); toast('Copied', '📋') }}>
+          <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => { copyText(reactFor.text); setReactFor(null) }}>
             <Ico e="📋" /> Copy text
           </button>
         )}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { app, go, toast, refreshMe } from '../lib/app'
+import { app, go, toast, copyText, refreshMe } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
 import { CommandsAdmin } from './AdminCommands'
 import { roles, can, loadRoles, topPosition, PERMS, EFFECTS, config, saveConfig, permsOf, type RoleDef, type AppConfig } from '../lib/roles'
@@ -688,7 +688,7 @@ function Secret({ label, value }: { label: string; value: string }) {
         className="iconbtn"
         style={{ width: 30, height: 30 }}
         aria-label="Copy"
-        onClick={() => navigator.clipboard.writeText(value).then(() => toast('Copied', '📋'))}
+        onClick={() => copyText(value)}
       >
         <Ico e="📋" />
       </button>
@@ -716,7 +716,7 @@ function ServiceCard({ s, onEdit }: { s: Service; onEdit: () => void }) {
         <div className="kv">
           <b style={{ fontFamily: 'inherit' }}>{s.key_label || 'Key'}</b>
           <span>{s.key_value}</span>
-          <button className="iconbtn" style={{ width: 30, height: 30 }} aria-label="Copy" onClick={() => navigator.clipboard.writeText(s.key_value!).then(() => toast('Copied', '📋'))}>
+          <button className="iconbtn" style={{ width: 30, height: 30 }} aria-label="Copy" onClick={() => copyText(s.key_value!)}>
             <Ico e="📋" />
           </button>
         </div>

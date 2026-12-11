@@ -1,3 +1,4 @@
+import { openZtsDocs, openStudio } from '../lib/zts/slash'
 import { useEffect, useRef, useState } from 'react'
 import { WhatsNew } from '../ui/WhatsNew'
 import { COPYRIGHT, OWNER } from '../lib/brand'
@@ -30,7 +31,7 @@ import { StatusEditor, StatusLine } from '../ui/StatusEditor'
 import { activeStatus } from '../lib/presence'
 import { SectionTabs, type TabGroup } from '../ui/SectionTabs'
 
-type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'ideas' | 'news' | 'danger'
+type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'ideas' | 'news' | 'zts' | 'danger'
 const SECS: [Sec, string][] = [
   ['profile', '🙂 Profile'],
   ['account', '👤 Account'],
@@ -42,6 +43,7 @@ const SECS: [Sec, string][] = [
   ['access', '♿ Accessibility'],
   ['keys', '⌨️ Shortcuts'],
   ['news', '🆕 What\'s new'],
+  ['zts', '📚 ZTS docs'],
   ['ideas', '🐛 Ideas'],
   ['support', '🛟 Support'],
   ['about', '📲 Install & about'],
@@ -53,7 +55,7 @@ const SEC_GROUPS: TabGroup<Sec>[] = [
   { id: 'me', label: '🙂 Me', items: (['profile', 'account'] as Sec[]).map((id) => [id, lbl(id)]) },
   { id: 'look', label: '🎨 Look & sound', items: (['look', 'av', 'access'] as Sec[]).map((id) => [id, lbl(id)]) },
   { id: 'safe', label: '🔒 Alerts & privacy', items: (['alerts', 'privacy', 'data'] as Sec[]).map((id) => [id, lbl(id)]) },
-  { id: 'help', label: '🛟 Help & more', items: (['news', 'ideas', 'support', 'about', 'keys', 'danger'] as Sec[]).map((id) => [id, lbl(id)]) }
+  { id: 'help', label: '🛟 Help & more', items: (['news', 'zts', 'ideas', 'support', 'about', 'keys', 'danger'] as Sec[]).map((id) => [id, lbl(id)]) }
 ]
 
 function Row({ title, desc, children }: { title: React.ReactNode; desc?: React.ReactNode; children: React.ReactNode }) {
@@ -97,6 +99,17 @@ export default function Settings() {
         {sec === 'support' && <SupportCenter />}
         {sec === 'ideas' && <IdeasCenter />}
         {sec === 'news' && <WhatsNew />}
+        {sec === 'zts' && (
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>ZeeTScript (ZTS)</h3>
+            <p className="sub">Teach your bot its own commands, buttons, games and welcomes. The docs explain every block with examples you can try.</p>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" onClick={() => openZtsDocs()}>Open the docs</button>
+              <button className="btn ghost" onClick={() => openZtsDocs('quickstart')}>Quick start</button>
+              <button className="btn ghost" onClick={() => openStudio()}>Open my Studio</button>
+            </div>
+          </div>
+        )}
         {sec === 'look' && <LookSec />}
         {sec === 'av' && <AVSec />}
         {sec === 'alerts' && <AlertsSec />}

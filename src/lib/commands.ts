@@ -7,9 +7,10 @@ import { MORE, runMore, moreText } from './morecmds'
 import { roomBot, roomGames, playBotGame, type Check } from './botgames'
 import { app, toast, go, updateProfile, sendToUserLive } from './app'
 import { uid, type LocalMsg } from './db'
+import { findZtsCommand, runZtsCommand, type ZtsExtra } from './zts/client'
 
 /** face: which bot posted it ('zeet' = ZeeT Bot, else the room bot's face). check: the answer check for quiz-type cards */
-export type GameCard = { title: string; text: string; icon?: string; log?: number; by?: string; byName?: string; bot?: string; face?: string; only?: boolean; check?: Check }
+export type GameCard = { title: string; text: string; icon?: string; log?: number; by?: string; byName?: string; bot?: string; face?: string; only?: boolean; check?: Check; zts?: ZtsExtra }
 export type Person = { id: string; name: string; handle?: string }
 export type SlashCtx = {
   where: 'dm' | 'room'
@@ -47,6 +48,7 @@ export const COMMANDS: CmdDef[] = [
   { name: 'aura', about: 'Check your aura', group: 'Bot' },
   { name: 'remind', args: '<minutes> <text>', about: 'Your bot pings you later', group: 'Bot' },
   { name: 'bot', about: 'Open your ZeeT Bot', group: 'Bot' },
+  { name: 'zts', args: '[docs|studio|templates|import|run]', about: 'ZeeTScript: build your bot\'s own commands', group: 'Bot' },
   { name: 'map', about: 'Open the gang map', group: 'Bot' },
   { name: 'shop', about: 'Open the Swag shop', group: 'Bot' },
   { name: 'games', about: 'Your game status and stats', group: 'Bot' },
@@ -270,6 +272,13 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
     case 'bot':
       window.dispatchEvent(new CustomEvent('zeet:bot'))
       return true
+    case 'zts':
+    case 'studio':
+    case 'docs': {
+      const { ztsCommand } = await import('./zts/slash')
+      await ztsCommand(p.cmd === 'zts' ? p.rest : p.cmd + ' ' + p.rest, ctx, say)
+      return true
+    }
     case 'map':
       import('./gangmap').then((m) => m.openGangMap())
       return true
@@ -306,6 +315,20 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
     else say({ title: r.title || '', text: r.text, icon: r.icon })
     if (r?.ok) xp()
     return true
+  }
+
+  // a room bot's ZeeTScript command (runs on the server)
+  if (ctx.where === 'room' && ctx.roomId) {
+    const z = await findZtsCommand(ctx.roomId, p.cmd).catch(() => null)
+    if (z) {
+      const raw = text.trim().replace(/^\/\S+\s*/, '')
+      await runZtsCommand(ctx.roomId, z.bot.owner_id, z.cmd.name, raw, {
+        post: (c) => ctx.post(c as GameCard), local: (c) => ctx.local(c as GameCard), poll: ctx.poll,
+        react: (e) => window.dispatchEvent(new CustomEvent('zeet:zts-react', { detail: { roomId: ctx.roomId, emoji: e } }))
+      })
+      xp()
+      return true
+    }
   }
 
   // the room bot's own games (creator-approved)
@@ -348,14 +371,21 @@ export function cardMsg(card: GameCard, thread: string): LocalMsg {
   return { id: uid(), thread, from: me.userId, name: me.me?.display_name, text: card.title + ': ' + card.text, kind: 'game', game: { ...card, by: me.userId, byName: me.me?.display_name }, ts: Date.now(), mine: true }
 }
 
+/** JSON with sorted keys (the database reorders them) */
+export function canon(v: unknown): string {
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'
+  if (v && typeof v === 'object') return '{' + Object.keys(v).filter((k) => (v as Record<string, unknown>)[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon((v as Record<string, unknown>)[k])).join(',') + '}'
+  return JSON.stringify(v ?? null)
+}
+
 /** check a card someone sent against the server log. true = real, false = faked, null = can't tell */
 const verified = new Map<number, boolean>()
 export async function verifyCard(g: GameCard, from: string): Promise<boolean | null> {
   if (!g.log) return null
   if (verified.has(g.log)) return verified.get(g.log)!
-  const { data, error } = await sb.from('zt_game_log').select('by_id, title, text').eq('id', g.log).maybeSingle()
+  const { data, error } = await sb.from('zt_game_log').select('by_id, title, text, extra').eq('id', g.log).maybeSingle()
   if (error) return null
-  const ok = !!data && data.by_id === from && data.text === g.text && data.title === g.title
+  const ok = !!data && data.by_id === from && data.text === g.text && data.title === g.title && canon(data.extra ?? null) === canon(g.zts ?? null)
   verified.set(g.log, ok)
   return ok
 }

@@ -38,6 +38,8 @@ export function followLink(link: string) {
     if (dm) app.set((s) => ({ tab: 'chats', openDM: dm, unread: { ...s.unread, [dm]: 0 } }))
     else if (join) app.set({ pendingJoin: join.toUpperCase() } as any)
     else go('home')
+  } else if (link === 'studio') {
+    window.dispatchEvent(new CustomEvent('zeet:zts-studio', { detail: {} }))
   } else if (link === 'bot') {
     window.dispatchEvent(new CustomEvent('zeet:bot'))
   } else if (link.startsWith('room-bots:')) {

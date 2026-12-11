@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { app, toast, loadGroups, loadRooms, joinGroup, sendToUserLive } from '../lib/app'
+import { app, toast, copyText, loadGroups, loadRooms, joinGroup, sendToUserLive } from '../lib/app'
 import { sb, APP_URL, type Group, type Profile, type Room } from '../lib/supabase'
 import { MODE_THEMES } from '../lib/theme'
 import { Avatar, QR, Sheet, Toggle, confetti, Name, TitleTag, busyClick } from '../ui/kit'
@@ -356,7 +356,7 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
               <div className="code" style={{ fontSize: 28 }}>{g.code}</div>
               <div className="small sub center">Anyone with this code joins {g.name} and gets its <Ico e="⭐" /> default rooms.{g.locked && ' (Locked: code joining is off.)'}</div>
               <div className="row wrap" style={{ justifyContent: 'center' }}>
-                <button className="btn" onClick={() => { navigator.clipboard.writeText(link); toast('Link copied', '📋') }}><Ico e="📋" /> Copy link</button>
+                <button className="btn" onClick={() => copyText(link, 'Link copied')}><Ico e="📋" /> Copy link</button>
                 {'share' in navigator && <button className="btn" onClick={() => navigator.share({ title: 'Join my ZeeT group', text: `Join ${g.name} on ZeeT`, url: link }).catch(() => {})}><Ico e="📤" /> Share</button>}
               </div>
             </>
