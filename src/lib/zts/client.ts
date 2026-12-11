@@ -1,5 +1,6 @@
 // ZeeTScript in the app: talk to the zt-bot server, cache what each room's bots can do, and the Studio's data calls.
 import { sb } from '../supabase'
+import { app } from '../app'
 import type { ZtsButton, ZtsMenu, ZtsAsk, ZtsOption, ZtsFile } from './engine'
 import { triggered } from './engine'
 
@@ -168,9 +169,20 @@ export async function studioSubmit() {
 export const studioPull = () => rpc('zt_bot_zts_pull')
 export const studioMemory = () => rpc<{ k: string; v: string; at: string }[]>('zt_bot_memory_mine')
 export const studioWipe = (key?: string) => rpc('zt_bot_memory_wipe', { p_key: key ?? null })
-export type ReleaseReview = { id: number; owner_id: string; by: string; handle: string; bot: string; files: ZtsFile[]; manifest: ZtsManifest; at: string; live: ZtsFile[] | null }
+export type ReleaseReview = { id: number; owner_id: string; by: string; handle: string; bot: string; files: ZtsFile[]; manifest: ZtsManifest; at: string; live: ZtsFile[] | null; room?: string | null }
 export const releaseQueue = () => rpc<ReleaseReview[]>('zt_bot_release_queue')
 export async function releaseReview(id: number, ok: boolean, note?: string) {
   const r = await rpc<{ ok: boolean; reason?: string }>('zt_bot_release_review', { p_id: id, p_ok: ok, p_note: note || null })
   if (!r.ok) throw new Error(r.reason || 'Could not save that')
 }
+
+// ---------- review rooms: a private sandbox where the maker shows a creator the waiting version ----------
+export async function openReviewRoom(release: number) {
+  const r = await rpc<{ ok: boolean; reason?: string; code?: string; room_id?: string }>('zt_bot_review_room', { p_release: release })
+  if (!r.ok || !r.code) throw new Error(r.reason || "Couldn't open the review room")
+  dropRoomZts(r.room_id)
+  app.set({ pendingJoin: r.code })
+  return r
+}
+export type ReviewCode = { id: number; status: Release['status']; note?: string | null; owner_id: string; bot: string; files: ZtsFile[]; manifest: ZtsManifest; live: ZtsFile[] | null }
+export const reviewRoomCode = (roomId: string) => rpc<ReviewCode | null>('zt_review_room_code', { p_room: roomId })

@@ -119,6 +119,13 @@ The Test bar runs the file you're on:
 
 **Turn off** stops your bot's scripts everywhere. Submit again to turn them back on.
 
+## Review rooms
+While your bot is **Waiting for a check**, tap **Review room** in the Studio (or a creator opens one for you and you get an inbox message). It's a private hangout just for this check: only you and the creators can get in, and nobody can invite anyone else.
+- In there, the bot runs the version you sent, not your live one. Type its commands in the call chat to show them off, and explain what they do.
+- The creator can run every command and tap every button too. Test runs there use pretend memory, so coins and counters on your real bot don't change.
+- The **Code** tab (or the Bot check chip in the call) shows every file, with **Copy** on each one and **Copy all**. Paste fixes into your Studio and submit again.
+- The creator can approve or ask for changes right from the Code tab. After that the room stays as a record, but the bot stops running in it.
+
 ## Memory tab
 See everything your live bot remembers, forget single things, or wipe it all.
 `

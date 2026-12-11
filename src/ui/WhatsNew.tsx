@@ -97,7 +97,7 @@ function UpdateEditor({ u, onDone }: { u: Partial<Update>; onDone: () => void })
   return (
     <div className="card wn-edit">
       <div className="row" style={{ gap: 8 }}>
-        <input className="in" style={{ width: 90 }} aria-label="Version" placeholder="0.21.0" value={version} onChange={(e) => setVersion(e.target.value.replace(/[^0-9.]/g, ''))} />
+        <input className="in" style={{ width: 90 }} aria-label="Version" placeholder="0.22.0" value={version} onChange={(e) => setVersion(e.target.value.replace(/[^0-9.]/g, ''))} />
         <input className="in grow" aria-label="Update title" placeholder="What's the big drop?" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       {items.map((it, i) => (

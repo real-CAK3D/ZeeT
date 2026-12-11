@@ -47,6 +47,9 @@ async function runBot(uid: string, b: Record<string, unknown>) {
   if (!c.files) return no("That bot has no live scripts")
   const files = c.files as ZtsFile[]
   const memory = new Map<string, string>(Object.entries(c.memory || {}))
+  // a review room runs the waiting version on its own pretend memory, so testing never touches the real bot
+  const pre = c.sandbox ? 'sbx:' : ''
+  const keyed = (o: Record<string, string>) => (pre ? Object.fromEntries(Object.entries(o).map(([k, v]) => [pre + k, v])) : o)
   const now = Date.now()
   const extra: { data?: string; picked?: string; input?: string; message?: string } = {}
   let path = ''
@@ -110,7 +113,7 @@ async function runBot(uid: string, b: Record<string, unknown>) {
     tzOffset: Math.max(-900, Math.min(900, Number(b.tz) || 0))
   }, path)
   if (out.error) {
-    await sb.rpc('zt_zts_commit', { p_owner: owner, p_user: uid, p_set: sys, p_del: [], p_card: null, p_dm: null, p_bot: null })
+    await sb.rpc('zt_zts_commit', { p_owner: owner, p_user: uid, p_set: keyed(sys), p_del: [], p_card: null, p_dm: null, p_bot: null })
     return json({ ok: false, reason: out.error, scriptError: true })
   }
   const set: Record<string, string> = { ...sys }
@@ -124,13 +127,13 @@ async function runBot(uid: string, b: Record<string, unknown>) {
   const logIt = !out.silent && (pub || !!(out.buttons.length || out.menu || out.ask))
   const title = out.card.title || c.bot?.name || 'Bot'
   const { data: lid } = await sb.rpc('zt_zts_commit', {
-    p_owner: owner, p_user: uid, p_set: set, p_del: out.removed, p_card: logIt ? { title, text: out.card.text, icon: out.card.icon || 'bot', extra: ztsExtra } : null,
+    p_owner: owner, p_user: uid, p_set: keyed(set), p_del: out.removed.map((k: string) => pre + k), p_card: logIt ? { title, text: out.card.text, icon: out.card.icon || 'bot', extra: ztsExtra } : null,
     p_dm: out.dm[0] || null, p_bot: c.bot?.name || null
   })
   return json({
     ok: true, only: out.only, silent: out.silent, log: lid ?? undefined,
     card: { title, text: out.card.text, icon: out.card.icon || 'bot' }, zts: ztsExtra,
-    bot: { name: c.bot?.name, face: c.bot?.face }, poll: out.poll, react: out.react, dm: out.dm.length > 0, file: fileName(path)
+    bot: { name: c.bot?.name, face: c.bot?.face }, sandbox: !!c.sandbox || undefined, poll: out.poll, react: out.react, dm: out.dm.length > 0, file: fileName(path)
   })
 }
 

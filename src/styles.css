@@ -1549,3 +1549,11 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
   .zts-docmain { padding: 14px; }
   .zts-top .btn.ghost.small { display: none; }
 }
+
+/* bot review rooms (v0.22) */
+.review-room { display: flex; flex-direction: column; gap: 12px; }
+.review-head { padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.zts-codefiles { display: flex; flex-direction: column; gap: 10px; }
+.zts-codefile { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.zts-codefile .zts-pre { margin: 6px 0 0; max-height: 320px; overflow: auto; user-select: text; -webkit-user-select: text; }
+.review-chip { white-space: nowrap; border-color: color-mix(in srgb, var(--accent, #a855f7) 70%, transparent); }

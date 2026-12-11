@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { RoomBots } from '../ui/RoomBots'
+import { ReviewRoomCode } from '../ui/ReviewRoom'
 import { motion } from 'motion/react'
 import { app, loadRooms, toast, copyText, addFriend, lobbyBroadcast, setRoomFlag, leaveRoom, joinGroup, sendToUserLive, type MyRoom } from '../lib/app'
 import { settings } from '../lib/settings'
@@ -301,10 +302,10 @@ type Ev = { id: number; title: string; starts_at: string; created_by: string }
 export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () => void }) {
   const s = app.use()
   const room = s.rooms.find((r) => r.id === roomId)
-  const [tab, setTab] = useState<'invite' | 'people' | 'doors' | 'bots' | 'cmds' | 'calendar' | 'streaks' | 'settings' | 'log'>(() => {
+  const [tab, setTab] = useState<'code' | 'invite' | 'people' | 'doors' | 'bots' | 'cmds' | 'calendar' | 'streaks' | 'settings' | 'log'>(() => {
     const t = sessionStorage.getItem('zeet:room-tab') // an inbox item can open a tab
     sessionStorage.removeItem('zeet:room-tab')
-    return t === 'bots' ? 'bots' : 'invite'
+    return room?.review_of ? 'code' : t === 'bots' ? 'bots' : 'invite'
   })
   const [members, setMembers] = useState<Member[]>([])
   const [events, setEvents] = useState<Ev[]>([])
@@ -375,7 +376,14 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
     })
     .sort((a, b) => b.secs - a.secs)
 
-  const tabs: [typeof tab, string][] = [
+  // a bot review room is private: no invites or guest bots, a Code tab instead
+  const review = !!room?.review_of
+  const tabs: [typeof tab, string][] = review ? [
+    ['code', '📄 Code'],
+    ['people', '👥 People'],
+    ['cmds', '⌨️ Commands'],
+    ...(myRank >= 2 ? ([['log', '📜 Mod log']] as [typeof tab, string][]) : [])
+  ] : [
     ['invite', '📨 Invite'],
     ['people', '👥 People'],
     ['doors', '🚪 Doors'],
@@ -640,6 +648,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
           <DoorStrip roomId={room.id} canEdit={myRank >= 3} />
         </div>
       )}
+      {tab === 'code' && review && <ReviewRoomCode roomId={room.id} />}
       {tab === 'bots' && <RoomBots roomId={room.id} ownerId={room.owner_id} myRank={myRank} />}
       {tab === 'cmds' && <RoomCommands roomId={room.id} canEdit={myRank >= 2} />}
 

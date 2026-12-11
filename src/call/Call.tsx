@@ -21,7 +21,7 @@ import { runSlash, textCommand, type GameCard } from '../lib/commands'
 import { ztsOnMessage, ztsOnJoin, type ZtsCard } from '../lib/zts/client'
 import { uid } from '../lib/db'
 import { MediaPicker, MediaMsg } from '../ui/Media'
-import { Mic, MicOff, Video as VideoIcon, VideoOff, ScreenShare, Hand, Smile, MessageCircle, Dices, Users, PhoneOff, Maximize, Ellipsis, Send, X, Footprints, Blend, Square, LayoutGrid, Presentation, Volume2, Camera, Sticker } from 'lucide-react'
+import { Mic, MicOff, Video as VideoIcon, VideoOff, ScreenShare, Hand, Smile, MessageCircle, Dices, Users, PhoneOff, Maximize, Ellipsis, Send, X, Footprints, Blend, Square, LayoutGrid, Presentation, Volume2, Camera, Sticker, FileCode2 } from 'lucide-react'
 
 const QUICK = ['👍', '😂', '❤️', '🔥', '👏', '😮', '🎉', '💀', '🙌', '😭', '💯', '🤯']
 
@@ -488,6 +488,11 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
         {shared.timer && activity !== 'timer' && (
           <button className="chip" onClick={() => setPanel('activities')}>
             <MiniTimer ses={ses} />
+          </button>
+        )}
+        {room.review_of && (
+          <button className="chip review-chip" title="This is a private bot check room. See the bot's code" onClick={() => window.dispatchEvent(new CustomEvent('zeet:room-detail', { detail: room.id }))}>
+            <Ico i={FileCode2} /> Bot check · Code
           </button>
         )}
         {deadline && now < deadline && <span className="chip" title="Join deadline"><Ico e="⏰" /> {fmt(deadline - now)}</span>}

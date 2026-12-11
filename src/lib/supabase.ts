@@ -89,6 +89,8 @@ export type Game = { title: string; platform: string; at: number; source: 'manua
 export type Room = {
   id: string
   is_call?: boolean
+  /** a private sandbox room for checking this bot version */
+  review_of?: number | null
   code: string
   name: string
   emoji: string

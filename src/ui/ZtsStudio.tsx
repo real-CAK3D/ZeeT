@@ -1,12 +1,12 @@
 // The Bot Studio: edit your bot's ZeeTScript files, test them right here, import templates, send them for a check.
 // Creators also get the Review tab for versions waiting to go live.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { X, FilePlus2, Save, Play, Trash2, Send, BookOpen, FolderOpen, Package, Database, ShieldCheck, FileCode2, ChevronRight, Power, RotateCcw } from 'lucide-react'
+import { X, FilePlus2, Save, Play, Trash2, Send, BookOpen, FolderOpen, Package, Database, ShieldCheck, FileCode2, ChevronRight, Power, RotateCcw, Copy, DoorOpen } from 'lucide-react'
 import { run, checkFile, parseMeta, BLOCKS, LIMITS, NAME_RE, fileKind, type ZtsFile, type ZtsOut } from '../lib/zts/engine'
 import { TEMPLATES, type Template } from '../lib/zts/templates'
-import { studioMine, studioSave, studioDelete, studioImport, studioSubmit, studioPull, studioMemory, studioWipe, releaseQueue, releaseReview, dropRoomZts, type Mine, type ReleaseReview } from '../lib/zts/client'
+import { studioMine, studioSave, studioDelete, studioImport, studioSubmit, studioPull, studioMemory, studioWipe, releaseQueue, releaseReview, dropRoomZts, openReviewRoom, type Mine, type ReleaseReview } from '../lib/zts/client'
 import { openZtsDocs } from '../lib/zts/slash'
-import { app, toast } from '../lib/app'
+import { app, toast, copyText } from '../lib/app'
 import { myBot } from '../lib/commands'
 import { BotAvatar } from './Slash'
 import { ZTS_ICONS } from './ZtsCard'
@@ -50,8 +50,10 @@ export function ZtsStudio() {
       const f = (e as CustomEvent).detail?.file
       load(f)
     }
+    const c = () => setOpen(false)
     window.addEventListener('zeet:zts-studio', o)
-    return () => window.removeEventListener('zeet:zts-studio', o)
+    window.addEventListener('zeet:zts-studio-close', c)
+    return () => { window.removeEventListener('zeet:zts-studio', o); window.removeEventListener('zeet:zts-studio-close', c) }
   }, [])
   const load = async (pick?: string) => {
     try {
@@ -193,6 +195,9 @@ export function ZtsStudio() {
             ))}
             <div className="zts-tree-foot">
               <button className="btn small" onClick={submit} disabled={!files.length}><Send size={14} /> Submit for a check</button>
+              {status?.status === 'pending' && (
+                <button className="btn ghost small" onClick={async () => { try { await openReviewRoom(status.id); close() } catch (e) { toast((e as Error).message, '⚠️') } }}><DoorOpen size={14} /> Review room</button>
+              )}
               {mine?.live && <button className="btn ghost small" onClick={async () => { if (confirm('Turn your bot\'s scripts off everywhere? You can submit again later.')) { await studioPull(); dropRoomZts(); load() } }}><Power size={14} /> Turn off</button>}
               <p className="sub tiny">{files.length}/{LIMITS.files} files · {files.filter((f) => f.path.startsWith('commands/')).length}/{LIMITS.commands} commands</p>
             </div>
@@ -500,11 +505,11 @@ function Review() {
       <p className="sub">Bot scripts waiting for a check. Read every file: kid-safe words, no bullying, no spam loops, nothing that asks for personal info.</p>
       {q && !q.length && <p className="sub">All caught up.</p>}
       {q?.map((r) => {
-        const live = new Map((r.live || []).map((f) => [f.path, f.body]))
         return (
           <div key={r.id} className="zts-rev">
             <div className="row" style={{ gap: 8 }}>
               <b className="grow">{r.bot} <span className="sub small">by {r.by} (@{r.handle})</span></b>
+              <button className="btn ghost small" onClick={() => openReviewRoom(r.id).then(() => window.dispatchEvent(new CustomEvent('zeet:zts-studio-close')), (e) => toast(e.message, '⚠️'))}><DoorOpen size={14} /> {r.room ? 'Join sandbox room' : 'Open sandbox room'}</button>
               <button className="btn small" onClick={() => decide(r, true)}>Approve</button>
               <button className="btn ghost small" onClick={() => decide(r, false)}>Needs changes</button>
             </div>
@@ -513,15 +518,34 @@ function Review() {
               {r.manifest.join ? ' · welcome event' : ''}{r.manifest.triggers ? ' · triggers: ' + r.manifest.triggers.words.join(', ') : ''}
             </div>
             <button className="linkbtn" onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? 'Hide' : 'Read'} {r.files.length} files</button>
-            {open === r.id && r.files.map((f) => (
-              <div key={f.path}>
-                <b className="tiny">{f.path}</b> {r.live && <span className={'zts-diff ' + (!live.has(f.path) ? 'new' : live.get(f.path) !== f.body ? 'changed' : '')}>{!live.has(f.path) ? 'new' : live.get(f.path) !== f.body ? 'changed' : 'same'}</span>}
-                <pre className="zts-pre">{f.body}</pre>
-              </div>
-            ))}
+            {open === r.id && <CodeFiles files={r.files} live={r.live} />}
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** a version's files, read-only, each with a Copy button (Review tab and a review room's Code tab) */
+export function CodeFiles({ files, live }: { files: ZtsFile[]; live?: ZtsFile[] | null }) {
+  const old = new Map((live || []).map((f) => [f.path, f.body]))
+  const tag = (f: ZtsFile) => (!live ? '' : !old.has(f.path) ? 'new' : old.get(f.path) !== f.body ? 'changed' : 'same')
+  const all = files.map((f) => '// ' + f.path + '\n' + f.body.trim()).join('\n\n')
+  return (
+    <div className="zts-codefiles">
+      <div className="row" style={{ gap: 6 }}>
+        <span className="sub small grow">{files.length} file{files.length === 1 ? '' : 's'}{live ? ' · compared with the live version' : ''}</span>
+        <button className="btn ghost small" onClick={() => copyText(all, 'Copied every file')}><Copy size={13} /> Copy all</button>
+      </div>
+      {files.map((f) => (
+        <div key={f.path} className="zts-codefile">
+          <div className="row" style={{ gap: 6 }}>
+            <b className="tiny grow">{f.path} {tag(f) && <span className={'zts-diff ' + (tag(f) === 'same' ? '' : tag(f))}>{tag(f)}</span>}</b>
+            <button className="iconbtn tiny" aria-label={'Copy ' + f.path} title="Copy" onClick={() => copyText(f.body, 'Copied ' + f.path)}><Copy size={13} /></button>
+          </div>
+          <pre className="zts-pre">{f.body}</pre>
+        </div>
+      ))}
     </div>
   )
 }
