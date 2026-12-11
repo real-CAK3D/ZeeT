@@ -8,7 +8,8 @@ export const HALF = 6
 const H = 4.2 // wall height
 
 export type Group = 'Basics' | 'Walls' | 'Decor' | 'Seats' | 'Tables' | 'Tech' | 'Fun'
-export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep'
+export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep' | 'lamp'
+// seat = how high the seat is (the bot hops up and sits there); lift = stand on it (bed, treadmill)
 // spot = where the bot goes to use it, relative to the item (before turning), what it does there, and how it sits / lies
 export type Spot0 = { dx: number; dz: number; act: Act; face: number; seat?: number; lift?: number; lie?: boolean }
 export type Catalog = { type: string; name: string; color: string; group: Group; wall?: boolean; spot?: Spot0 }
@@ -19,12 +20,12 @@ export const CATALOG: Catalog[] = [
   { type: 'window', name: 'Window', color: '#e9e4f5', group: 'Basics', wall: true, spot: { dx: 0, dz: 1.1, act: 'window', face: P } },
   { type: 'desk', name: 'Computer table', color: '#3b2a4f', group: 'Basics', spot: { dx: 0, dz: 1.05, act: 'computer', face: P } },
   { type: 'chair', name: 'Gaming chair', color: '#b026ff', group: 'Basics' },
-  { type: 'couch', name: 'Couch', color: '#5b3f9e', group: 'Basics', spot: { dx: 0, dz: 0.15, act: 'tv', face: 0, seat: 0.42 } },
+  { type: 'couch', name: 'Couch', color: '#5b3f9e', group: 'Basics', spot: { dx: 0, dz: 0.15, act: 'tv', face: 0, seat: 0.72 } },
   { type: 'coffee_table', name: 'Coffee table', color: '#6b4a2f', group: 'Basics' },
   { type: 'tv', name: 'TV + stand', color: '#22192e', group: 'Basics' },
   { type: 'rug', name: 'Rug', color: '#2fd1c5', group: 'Basics' },
   { type: 'plant', name: 'Plant', color: '#2bb85a', group: 'Basics', spot: { dx: 0, dz: 0.8, act: 'plant', face: P } },
-  { type: 'lamp', name: 'Floor lamp', color: '#ffd36e', group: 'Basics' },
+  { type: 'lamp', name: 'Floor lamp', color: '#ffd36e', group: 'Basics', spot: { dx: 0, dz: 0.6, act: 'lamp', face: P } },
   // wall stuff
   { type: 'poster', name: 'ZeeT poster', color: '#ff7a1a', group: 'Walls', wall: true },
   { type: 'poster_space', name: 'Space poster', color: '#3a6ee8', group: 'Walls', wall: true },
@@ -36,12 +37,12 @@ export const CATALOG: Catalog[] = [
   // decor
   { type: 'cactus', name: 'Cactus', color: '#3fa45b', group: 'Decor' },
   { type: 'rug_round', name: 'Round rug', color: '#ff7a1a', group: 'Decor' },
-  { type: 'lava_lamp', name: 'Lava lamp', color: '#ff4fa3', group: 'Decor' },
-  { type: 'arc_lamp', name: 'Arc lamp', color: '#9ff7ff', group: 'Decor' },
+  { type: 'lava_lamp', name: 'Lava lamp', color: '#ff4fa3', group: 'Decor', spot: { dx: 0, dz: 0.55, act: 'lamp', face: P } },
+  { type: 'arc_lamp', name: 'Arc lamp', color: '#9ff7ff', group: 'Decor', spot: { dx: 0, dz: -0.6, act: 'lamp', face: 0 } },
   // seats
-  { type: 'stool', name: 'Stool', color: '#ffd36e', group: 'Seats', spot: { dx: 0, dz: 0, act: 'sit', face: 0, seat: 0.56 } },
-  { type: 'armchair', name: 'Armchair', color: '#2fd1c5', group: 'Seats', spot: { dx: 0, dz: 0.1, act: 'read', face: 0, seat: 0.42 } },
-  { type: 'beanbag', name: 'Beanbag', color: '#ff4fa3', group: 'Seats', spot: { dx: 0, dz: 0, act: 'nap', face: 0, seat: 0.25 } },
+  { type: 'stool', name: 'Stool', color: '#ffd36e', group: 'Seats', spot: { dx: 0, dz: 0, act: 'sit', face: 0, seat: 0.7 } },
+  { type: 'armchair', name: 'Armchair', color: '#2fd1c5', group: 'Seats', spot: { dx: 0, dz: 0.1, act: 'read', face: 0, seat: 0.7 } },
+  { type: 'beanbag', name: 'Beanbag', color: '#ff4fa3', group: 'Seats', spot: { dx: 0, dz: 0, act: 'nap', face: 0, seat: 0.55 } },
   { type: 'bed', name: 'Bed', color: '#3a6ee8', group: 'Seats', spot: { dx: 0, dz: 0.55, act: 'nap', face: 0, lift: 0.86, lie: true } },
   // tables + shelves
   { type: 'side_table', name: 'Side table', color: '#6b4a2f', group: 'Tables' },
@@ -116,7 +117,10 @@ export function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext
 /** screens get their own material so the bot can turn them on */
 export type Screen = { mat: THREE.MeshBasicMaterial; kind: 'tv' | 'pc' | 'retro' | 'game'; off: string; idle?: THREE.Texture }
 /** anim runs every frame: on = the bot is using this thing right now */
-export type Built = { group: THREE.Group; screens: Screen[]; light?: THREE.PointLight; anim?: (t: number, on: boolean) => void }
+/** what a thing is doing right now: the bot flips these (TV on, lamp on, record playing, fish fed...) */
+export type ItemState = { on?: boolean; open?: boolean; playing?: boolean; feedUntil?: number; taken?: boolean }
+export type Built = { group: THREE.Group; screens: Screen[]; state: ItemState; light?: THREE.PointLight; mouse?: THREE.Object3D; anim?: (t: number, on: boolean) => void }
+export const LAMPS = ['lamp', 'arc_lamp', 'lava_lamp']
 const glow = (color: string, extra: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color, ...extra })
 function plane(g: THREE.Group | THREE.Object3D, w: number, h: number, m: THREE.Material, x: number, y: number, z: number) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); g.add(p); return p }
 function screen(out: Built, g: THREE.Group | THREE.Object3D, w: number, h: number, kind: Screen['kind'], off: string, x: number, y: number, z: number, idle?: THREE.Texture) {
@@ -169,7 +173,8 @@ function skyTex(phase: Phase) {
 export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'): Built {
   const g = new THREE.Group()
   const c = it.color
-  const out: Built = { group: g, screens: [] }
+  const out: Built = { group: g, screens: [], state: {} }
+  const st = out.state
   const dark = std('#18141f', 0.5)
   switch (it.type) {
     case 'door': {
@@ -198,7 +203,7 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       screen(out, g, 1.0, 0.54, 'pc', '#1a1424', 0, 1.55, -0.22)
       rbox(g, 0.08, 0.3, 0.08, dark, 0, 1.18, -0.28, 0.02); rbox(g, 0.35, 0.03, 0.2, dark, 0, 1.05, -0.28, 0.01)
       rbox(g, 0.7, 0.03, 0.22, std('#2a2234', 0.6), -0.05, 1.06, 0.12, 0.01)
-      rbox(g, 0.12, 0.03, 0.17, std('#2a2234', 0.6), 0.5, 1.06, 0.12, 0.01)
+      out.mouse = rbox(g, 0.12, 0.03, 0.17, std('#2a2234', 0.6), 0.5, 1.06, 0.12, 0.01)
       rbox(g, 0.25, 0.55, 0.5, dark, -0.8, 1.32, -0.15, 0.03)
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.45), new THREE.MeshBasicMaterial({ color: accent })); glow.position.set(-0.67, 1.32, 0.11); g.add(glow)
       break
@@ -245,6 +250,8 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       rbox(g, 1.9, 1.08, 0.07, dark, 0, 1.25, -0.05, 0.02)
       screen(out, g, 1.8, 0.98, 'tv', '#0d0a12', 0, 1.25, -0.01)
       rbox(g, 0.4, 0.04, 0.25, dark, 0, 0.6, -0.05, 0.01)
+      const led = glow('#ff3b3b'); plane(g, 0.035, 0.035, led, 0.82, 0.745, -0.005)
+      out.anim = () => led.color.set(st.on ? '#3bff6b' : '#ff3b3b')
       break
     }
     case 'rug': {
@@ -273,7 +280,10 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       cyl(g, 0.025, 0.025, 1.6, dark, 0, 0.82, 0, 8)
       const shadeM = std(c, 0.9, { emissive: new THREE.Color(c), emissiveIntensity: 0.6 })
       cyl(g, 0.2, 0.35, 0.4, shadeM, 0, 1.75, 0, 18)
-      const light = new THREE.PointLight(c, 6, 6, 1.6); light.position.set(0, 1.6, 0); g.add(light); out.light = light
+      cyl(g, 0.01, 0.01, 0.25, dark, 0.12, 1.45, 0, 6) // the pull chain
+      const light = new THREE.PointLight(c, 7, 6, 1.6); light.position.set(0, 1.6, 0); g.add(light); out.light = light
+      let lv = 1
+      out.anim = () => { lv += ((st.on ? 1 : 0) - lv) * 0.25; light.intensity = 7 * lv; shadeM.emissiveIntensity = 0.05 + 0.75 * lv }
       break
     }
     case 'bookshelf': {
@@ -310,8 +320,12 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
     }
     case 'speaker': {
       rbox(g, 0.5, 1.1, 0.45, std(c, 0.5), 0, 0.55, 0, 0.04)
-      for (const [y, r] of [[0.8, 0.14], [0.4, 0.2]] as const) { const s = cyl(g, r, r, 0.04, std('#3a3344', 0.4), 0, y, 0.23, 20); s.rotation.x = Math.PI / 2 }
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.015, 8, 30), new THREE.MeshBasicMaterial({ color: accent })); ring.position.set(0, 0.4, 0.25); g.add(ring)
+      const cones: THREE.Mesh[] = []
+      for (const [y, r] of [[0.8, 0.14], [0.4, 0.2]] as const) { const s = cyl(g, r, r, 0.04, std('#3a3344', 0.4), 0, y, 0.23, 20); s.rotation.x = Math.PI / 2; cones.push(s) }
+      const ringM = new THREE.MeshBasicMaterial({ color: accent })
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.015, 8, 30), ringM); ring.position.set(0, 0.4, 0.25); g.add(ring)
+      const base = new THREE.Color(accent)
+      out.anim = (t) => { const b = st.on ? Math.max(0, Math.sin(t / 120)) : 0; cones.forEach((k) => k.scale.set(1 + b * 0.12, 1, 1 + b * 0.12)); ring.scale.setScalar(1 + b * 0.1); ringM.color.copy(base).multiplyScalar(0.6 + b * 0.8) }
       break
     }
     case 'wall_clock': {
@@ -375,7 +389,8 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const bm = glow(shade(c, 1.4)), blobs: THREE.Mesh[] = []
       for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.05 + i * 0.012, 12, 10), bm); g.add(b); blobs.push(b) }
       const l = new THREE.PointLight(c, 2.5, 4, 1.6); l.position.set(0, 0.7, 0); g.add(l)
-      out.anim = (t) => blobs.forEach((b, i) => { const u = 0.5 + 0.5 * Math.sin(t / (1800 + i * 500) + i * 1.7); b.position.set(Math.sin(t / 900 + i) * 0.03, 0.42 + u * 0.45, Math.cos(t / 1100 + i) * 0.03); b.scale.y = 1 + 0.4 * Math.sin(t / 600 + i) })
+      const gm = glass.material as THREE.MeshStandardMaterial
+      out.anim = (t) => { l.intensity = st.on ? 2.5 : 0; gm.emissiveIntensity = st.on ? 0.4 : 0.02; blobs.forEach((b) => (b.visible = !!st.on)); blobs.forEach((b, i) => { const u = 0.5 + 0.5 * Math.sin(t / (1800 + i * 500) + i * 1.7); b.position.set(Math.sin(t / 900 + i) * 0.03, 0.42 + u * 0.45, Math.cos(t / 1100 + i) * 0.03); b.scale.y = 1 + 0.4 * Math.sin(t / 600 + i) }) }
       break
     }
     case 'arc_lamp': {
@@ -385,7 +400,11 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const arm = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.025, 8), metal); arm.castShadow = true; g.add(arm)
       const dome = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 12, 0, P * 2, 0, P / 2), std('#2a2234', 0.4, { side: THREE.DoubleSide })); dome.position.set(0, 2.2, 1.5); g.add(dome)
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), glow(c)); bulb.position.set(0, 2.12, 1.5); g.add(bulb)
-      const light = new THREE.PointLight(c, 6, 6, 1.6); light.position.set(0, 1.95, 1.5); g.add(light); out.light = light
+      const light = new THREE.PointLight(c, 7, 6, 1.6); light.position.set(0, 1.95, 1.5); g.add(light); out.light = light
+      const bm = bulb.material as THREE.MeshBasicMaterial, on = new THREE.Color(c), off = new THREE.Color('#3a3344')
+      cyl(g, 0.04, 0.04, 0.03, glow('#ff3b3b'), 0.18, 0.1, 0, 10) // foot switch
+      let lv = 1
+      out.anim = () => { lv += ((st.on ? 1 : 0) - lv) * 0.25; light.intensity = 7 * lv; bm.color.copy(off).lerp(on, lv) }
       break
     }
     case 'stool': {
@@ -463,7 +482,7 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       }
       rbox(g, 0.85, 0.03, 0.28, std('#0e0b14', 0.4), -0.1, 1.05, 0.2, 0.01)
       const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.22), rgbM); keys.rotation.x = -P / 2; keys.position.set(-0.1, 1.068, 0.2); g.add(keys)
-      rbox(g, 0.12, 0.04, 0.18, std('#0e0b14', 0.4), 0.5, 1.055, 0.2, 0.02)
+      out.mouse = rbox(g, 0.12, 0.04, 0.18, std('#0e0b14', 0.4), 0.5, 1.055, 0.2, 0.02)
       // the tower, glass side with glowing fans
       rbox(g, 0.45, 0.95, 0.9, std(c, 0.3), 1.6, 0.475, 0, 0.03)
       const glassSide = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshStandardMaterial({ color: '#0d0a12', transparent: true, opacity: 0.55, roughness: 0.1 })); glassSide.rotation.y = -P / 2; glassSide.position.set(1.37, 0.5, 0); g.add(glassSide)
@@ -484,9 +503,21 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       disc.castShadow = false
       const label = cyl(plat, 0.07, 0.07, 0.017, std(accent, 0.6), 0, 0.001, 0, 20); label.castShadow = false
       rbox(plat, 0.04, 0.02, 0.06, std('#fff', 0.6), 0.04, 0.012, 0, 0.005)
-      const arm = rbox(g, 0.025, 0.02, 0.3, std('#c9c4d6', 0.3, { metalness: 0.8 }), 0.24, 0.9, 0.02, 0.008); arm.rotation.y = 0.35
-      let spin = 0
-      out.anim = (t, on) => { spin += on ? 0.06 : 0.0; plat.rotation.y = -spin }
+      const armP = new THREE.Group(); armP.position.set(0.26, 0.9, -0.16); g.add(armP)
+      rbox(armP, 0.025, 0.02, 0.3, std('#c9c4d6', 0.3, { metalness: 0.8 }), 0, 0, 0.15, 0.008)
+      cyl(g, 0.03, 0.03, 0.04, std('#c9c4d6', 0.3, { metalness: 0.8 }), 0.26, 0.89, -0.16, 10)
+      // little music notes float up while it plays
+      const noteTex = canvasTex(64, 64, (x) => { x.fillStyle = '#fff'; x.font = 'bold 50px sans-serif'; x.textAlign = 'center'; x.fillText('♪', 32, 50) })
+      const notes: THREE.Sprite[] = []
+      for (let i = 0; i < 4; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: noteTex, color: [accent, '#ffd36e', '#2fd1c5', '#ff4fa3'][i], transparent: true, depthWrite: false })); sp.scale.setScalar(0.2); g.add(sp); notes.push(sp) }
+      let spin = 0, arm = 0
+      out.anim = (t) => {
+        const p = !!st.playing
+        arm += ((p ? 1 : 0) - arm) * 0.08; armP.rotation.y = 0.15 - arm * 0.55
+        if (p && arm > 0.9) spin += 0.06
+        plat.rotation.y = -spin
+        notes.forEach((n, i) => { const u = (t / 2200 + i / 4) % 1; n.visible = p; n.position.set(-0.1 + Math.sin(t / 500 + i * 2) * 0.25, 1.0 + u * 1.3, Math.cos(t / 700 + i) * 0.1); (n.material as THREE.SpriteMaterial).opacity = 1 - u })
+      }
       break
     }
     case 'coffee_maker': {
@@ -505,7 +536,8 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const steam: THREE.Mesh[] = []
       const sm = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.0, depthWrite: false })
       for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), sm.clone()); g.add(p); steam.push(p) }
-      out.anim = (t, on) => {
+      out.anim = (t) => {
+        const on = !!st.on
         lit.color.set(on ? '#3bff6b' : '#ff3b3b')
         steam.forEach((p, i) => { const u = ((t / 1400 + i / 4) % 1); p.position.set(0.15 + Math.sin(t / 300 + i) * 0.03, 1.48 + u * 0.5, -0.02); p.scale.setScalar(0.6 + u * 1.2); (p.material as THREE.MeshBasicMaterial).opacity = on ? 0.45 * (1 - u) : 0 })
         brew.scale.y = on ? 1 + 0.5 * (0.5 + 0.5 * Math.sin(t / 700)) : 1
@@ -525,7 +557,7 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const sticker = canvasTex(64, 64, (x) => { x.fillStyle = accent; x.beginPath(); x.arc(32, 32, 28, 0, P * 2); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 22px sans-serif'; x.textAlign = 'center'; x.fillText('Z', 32, 40) })
       plane(door, 0.2, 0.2, new THREE.MeshBasicMaterial({ map: sticker, transparent: true }), -0.3, 0.9, 0.035)
       let open = 0
-      out.anim = (_t, on) => { open += ((on ? 1 : 0) - open) * 0.08; door.rotation.y = -open * 1.7 }
+      out.anim = () => { open += ((st.open ? 1 : 0) - open) * 0.08; door.rotation.y = -open * 1.7 }
       break
     }
     case 'guitar': {
@@ -540,7 +572,7 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       rbox(gt, 0.07, 0.7, 0.04, std('#3b2212', 0.5), 0, 1.1, 0.03, 0.01)
       rbox(gt, 0.1, 0.16, 0.03, std('#1d1726', 0.5), 0, 1.5, 0.03, 0.01)
       gt.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true })
-      out.anim = (_t, on) => { gt.visible = !on }
+      out.anim = () => { gt.visible = !st.taken }
       break
     }
     case 'fish_tank': {
@@ -560,8 +592,20 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const bub = glow('#e6f6ff', { transparent: true, opacity: 0.7 }); const bubbles: THREE.Mesh[] = []
       for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 4), bub); g.add(b); bubbles.push(b) }
       const l = new THREE.PointLight('#5fd0ff', 2, 3, 1.6); l.position.set(0, y0 + 0.6, 0.4); g.add(l)
+      // fish food: flakes drift down and the fish swim up to eat
+      const flakeM = glow('#ffb347'); const flakes: THREE.Mesh[] = []
+      for (let i = 0; i < 14; i++) { const fl = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.006, 0.022), flakeM); fl.visible = false; g.add(fl); flakes.push(fl) }
+      const lerpV = new THREE.Vector3()
       out.anim = (t) => {
-        fish.forEach((f, k) => { const s = t / (2200 + k * 400) + k * 1.6; f.position.set(Math.sin(s) * 0.45, y0 + 0.2 + k * 0.1 + Math.sin(s * 2.3) * 0.04, Math.cos(s * 0.7) * 0.12); f.rotation.y = Math.cos(s) > 0 ? 0 : P; f.children[1].rotation.y = Math.sin(t / 90) * 0.5 })
+        const feed = (st.feedUntil || 0) - t, feeding = feed > 0, age = 9000 - feed
+        flakes.forEach((fl, i) => { const u = Math.min(1, Math.max(0, (age - i * 120) / 6000)); fl.visible = feeding && age > i * 120; fl.position.set(0.15 + Math.sin(i * 2.4) * 0.18, y0 + Hh - 0.06 - u * (Hh - 0.15), Math.cos(i * 1.7) * 0.12); fl.rotation.y = t / 300 + i })
+        fish.forEach((f, k) => {
+          const s = t / (2200 + k * 400) + k * 1.6
+          lerpV.set(Math.sin(s) * 0.45, y0 + 0.2 + k * 0.1 + Math.sin(s * 2.3) * 0.04, Math.cos(s * 0.7) * 0.12)
+          if (feeding) { lerpV.set(0.15 + Math.sin(t / 300 + k * 1.5) * 0.15, y0 + Hh - 0.15 - (k % 2) * 0.06, Math.cos(t / 400 + k) * 0.1) }
+          f.position.lerp(lerpV, feeding ? 0.04 : 0.1)
+          f.rotation.y = feeding ? Math.sin(t / 200 + k) : Math.cos(s) > 0 ? 0 : P; f.children[1].rotation.y = Math.sin(t / (feeding ? 50 : 90)) * 0.5
+        })
         bubbles.forEach((b, i) => { const u = (t / 2500 + i / 6) % 1; b.position.set(0.4 + Math.sin(t / 400 + i) * 0.02, y0 + 0.08 + u * (Hh - 0.15), 0.1) })
       }
       break
@@ -600,61 +644,6 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
   g.rotation.y = -it.rot * (Math.PI / 2)
   g.userData.itemId = it.id
   return out
-}
-
-// ---------------------------------------------------------------- the bot
-export type BotRig = { group: THREE.Group; head: THREE.Group; face: THREE.MeshBasicMaterial; armL: THREE.Group; armR: THREE.Group; legL: THREE.Mesh; legR: THREE.Mesh; antenna: THREE.Mesh; mug: THREE.Group; guitar: THREE.Group; book: THREE.Group }
-export function buildBot(color: string, accent: string): BotRig {
-  const g = new THREE.Group()
-  const body = std(color, 0.4, { metalness: 0.2 })
-  const dark = std('#1d1726', 0.4)
-  rbox(g, 0.55, 0.55, 0.38, body, 0, 0.62, 0, 0.14)
-  const belly = new THREE.Mesh(new THREE.CircleGeometry(0.1, 20), new THREE.MeshBasicMaterial({ color: accent })); belly.position.set(0, 0.62, 0.195); g.add(belly)
-  const legL = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.34, 0.16, 2, 0.06), dark); legL.position.set(-0.13, 0.2, 0); legL.castShadow = true; g.add(legL)
-  const legR = legL.clone(); legR.position.x = 0.13; g.add(legR)
-  const arm = (sx: number) => { const a = new THREE.Group(); a.position.set(sx * 0.33, 0.8, 0); const m = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.36, 0.13, 2, 0.05), body); m.position.y = -0.16; m.castShadow = true; a.add(m); g.add(a); return a }
-  const armL = arm(-1), armR = arm(1)
-  const head = new THREE.Group(); head.position.y = 1.08; g.add(head)
-  rbox(head, 0.62, 0.46, 0.46, body, 0, 0, 0, 0.16)
-  rbox(head, 0.5, 0.32, 0.03, dark, 0, 0, 0.225, 0.08)
-  const face = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true })
-  const fm = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.28), face); fm.position.set(0, 0, 0.243); head.add(fm)
-  const antenna = cyl(head as THREE.Group, 0.015, 0.015, 0.2, dark, 0, 0.33, 0, 6)
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), new THREE.MeshBasicMaterial({ color: accent })); tip.position.y = 0.45; head.add(tip)
-  // props it can hold: a coffee mug (right hand), a guitar, a book
-  const mug = new THREE.Group(); mug.position.set(0, -0.36, 0.06); armR.add(mug)
-  const mm = std('#f3f0ff', 0.35)
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.13, 14), mm); mug.add(cup)
-  const hd = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.012, 6, 12), mm); hd.position.x = 0.07; mug.add(hd)
-  const cof = new THREE.Mesh(new THREE.CircleGeometry(0.055, 14), std('#3b2212', 0.3)); cof.rotation.x = -Math.PI / 2; cof.position.y = 0.06; mug.add(cof)
-  mug.visible = false
-  const guitar = new THREE.Group(); guitar.position.set(0.02, 0.6, 0.26); guitar.rotation.set(0, 0, 1.0); g.add(guitar)
-  const gw = std('#d9542b', 0.35)
-  const gb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), gw); gb.scale.set(1, 1, 0.35); guitar.add(gb)
-  const gb2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), gw); gb2.scale.set(1, 1, 0.35); gb2.position.y = 0.22; guitar.add(gb2)
-  rbox(guitar, 0.05, 0.55, 0.03, std('#3b2212', 0.5), 0, 0.55, 0.02, 0.01)
-  guitar.visible = false
-  const book = new THREE.Group(); book.position.set(0, 0.85, 0.34); book.rotation.x = -0.5; g.add(book)
-  for (const sx of [-1, 1]) { const pg = rbox(book, 0.2, 0.26, 0.02, std(sx < 0 ? accent : '#3a6ee8', 0.7), sx * 0.1, 0, 0, 0.01); pg.rotation.y = sx * -0.3 }
-  book.visible = false
-  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true })
-  return { group: g, head, face, armL, armR, legL, legR, antenna, mug, guitar, book }
-}
-/** draw the bot's face (eyes) on its screen */
-export function faceTex(mood: 'happy' | 'blink' | 'sleep' | 'look' | 'love' | 'tired', color: string) {
-  return canvasTex(128, 80, (x, w, h) => {
-    x.clearRect(0, 0, w, h); x.fillStyle = color; x.strokeStyle = color; x.lineWidth = 7; x.lineCap = 'round'
-    const eye = (cx: number) => {
-      if (mood === 'blink' || mood === 'sleep') { x.beginPath(); x.moveTo(cx - 13, 38); x.lineTo(cx + 13, 38); x.stroke() }
-      else if (mood === 'tired') { x.beginPath(); x.ellipse(cx + 2, 40, 9, 6, 0, 0, Math.PI); x.fill(); x.fillRect(cx - 13, 36, 26, 4) }
-      else if (mood === 'happy') { x.beginPath(); x.arc(cx, 42, 13, Math.PI * 1.1, Math.PI * 1.9); x.stroke() }
-      else if (mood === 'love') { x.beginPath(); x.arc(cx - 6, 32, 7, 0, Math.PI * 2); x.arc(cx + 6, 32, 7, 0, Math.PI * 2); x.fill(); x.beginPath(); x.moveTo(cx - 13, 35); x.lineTo(cx, 50); x.lineTo(cx + 13, 35); x.fill() }
-      else { x.beginPath(); x.ellipse(cx + 4, 36, 9, 13, 0, 0, Math.PI * 2); x.fill() }
-    }
-    eye(40); eye(88)
-    if (mood === 'sleep') { x.font = 'bold 20px sans-serif'; x.fillText('z', 104, 18) }
-    if (mood === 'happy' || mood === 'love') { x.beginPath(); x.arc(64, 54, 10, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke() }
-  })
 }
 
 // ---------------------------------------------------------------- the shell

@@ -1,0 +1,4 @@
+-- v0.26.0 (posted at release)
+insert into public.zt_updates (version, title, items) values
+('0.26.0', 'Bots that actually move', '[{"k":"new","t":"Bots got a glow up: a real face that blinks, smiles, talks and gets sleepy, plus glowing ears, an antenna, a heart light and a battery pack"},{"k":"new","t":"Jointed arms and legs, so bots walk, bend, wave, stretch and dance way smoother"},{"k":"new","t":"Bots hop up onto the couch, chairs and the bed, and hop back down when they''re done"},{"k":"new","t":"They use the remote to turn the TV on and off, flip lamps on and off, feed the fish, use the mouse and keyboard, and drop the needle on the record player"},{"k":"new","t":"Bots walk around your furniture now instead of through it"},{"k":"new","t":"Lamps come on in the evening, and your bot turns them off before bed"}]')
+on conflict (version) do nothing;

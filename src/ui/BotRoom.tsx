@@ -36,6 +36,12 @@ const ACT_LINES: Record<string, string[]> = {
   yawn: ['*yawn* It’s getting late.', 'So sleepy…', 'Bedtime soon.'],
   nocoffee: ['I could really use a coffee maker…', 'Morning without coffee? Rough. (Coffee maker’s in the shop 👀)'],
   go: ['On it!', 'Bet, going.', 'Say less.'],
+  lights_on: ['Lights on. Cozy mode.', 'Let there be light.'],
+  lights_off: ['Lights out.', 'Click. Dark mode IRL.'],
+  feed: ['Snack time, fishies!', 'Fish food incoming.'],
+  tv_on: ['Remote secured. TV on.', 'Click. What’s on?'],
+  music_on: ['Dropping the needle…', 'Record’s spinning.'],
+  stretch: ['*stretches* Ahh.', 'Stretch break.'],
 }
 const ALWAYS = new Set(['sleep', 'yawn', 'nocoffee', 'go', 'coffee'])
 /** a little icon for each thing in the shop */
@@ -93,6 +99,7 @@ const ZEET_ROOM: RoomStatus = {
     { id: 'clock', type: 'wall_clock', x: -2.4, z: -6, rot: 0, color: '#f3f0ff' },
     { id: 'lights', type: 'string_lights', x: 6, z: -0.5, rot: 1, color: '#ffd36e' },
     { id: 'guitar', type: 'guitar', x: 1.6, z: -5.5, rot: 0, color: '#d9542b' },
+    { id: 'records', type: 'record_player', x: -3.3, z: 5.5, rot: 2, color: '#6b4a2f' },
   ] },
 }
 
@@ -214,7 +221,7 @@ function RoomInside({ who, st, onClose }: { who: Who; st: RoomStatus; onClose: (
       <div className="botroom-stage">
         <Suspense fallback={<div className="botroom-gate"><div className="sub">Building the room…</div></div>}>
           <View layout={layout} botColor={botColor} decorating={decor} selected={sel} onSelect={setSel}
-            onMove={(id, x, z) => patch(id, { x, z })} onBotTap={() => { if (!decor) { muse() } }} onAct={onAct} bubble={bubble} />
+            onMove={(id, x, z) => patch(id, { x, z })} onBotTap={() => { if (!decor) { muse() } }} onAct={onAct} bubble={bubble} talking={!!say} />
         </Suspense>
         <div ref={bubble} className={'botroom-bubble' + (say ? ' on' : '')} aria-live="polite">{say}</div>
       </div>
