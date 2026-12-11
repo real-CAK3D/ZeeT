@@ -1,0 +1,4 @@
+-- v0.23.0 (posted at release)
+insert into public.zt_updates (version, title, items) values
+('0.23.0', 'Bot Rooms and bot brains', '[{"k":"new","t":"Bot Room: your bot gets its own 3D room with a couch, TV, computer table, window and door. It walks around, watches TV, codes and naps"},{"k":"new","t":"Your Bot Room key unlocks after your first day on ZeeT. Buy the room with aura to wake up your bot"},{"k":"new","t":"Decorate your Bot Room: add, move, turn and recolor stuff, and change the walls, floor and lights"},{"k":"new","t":"Bot brains: tell your bot stuff and it remembers it, reads your profile and brings it up later"},{"k":"new","t":"Chat with ZeeT Bot: ask how anything in ZeeT works, right from the helper"},{"k":"better","t":"See, edit and delete everything a bot remembers. The bar shows how much memory is left, and private info never gets saved"}]')
+on conflict (version) do nothing;

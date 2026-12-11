@@ -3,6 +3,7 @@
 // and opens a little menu when you tap him. When he has nothing to say he ducks down and peeks.
 // Other code can make him talk with helperSay() or window event 'zeet:buddy' (detail = a HelperLine).
 import { useEffect, useState } from 'react'
+import { openBrain } from '../lib/brain/client'
 import { motion, AnimatePresence } from 'motion/react'
 import { createStore } from '../lib/store'
 import { app, toast } from '../lib/app'
@@ -123,7 +124,8 @@ export function Helper({ hidden }: { hidden?: boolean }) {
       title: 'What do you need?',
       text: 'Pick one and I got you.',
       actions: [
-        { label: 'Show me around', primary: true, run: startTour },
+        { label: 'Chat with me', primary: true, run: () => openBrain('zeet') },
+        { label: 'Show me around', run: startTour },
         { label: "What's this page?", run: () => setTimeout(() => helperSay({ text: TIPS[app.get().tab] || 'Tap the ? and then anything on screen to see what it does.', ms: 7000 }), 50) },
         { label: 'Help mode', run: () => setHelp(true) },
         { label: 'My bot & commands', run: () => window.dispatchEvent(new CustomEvent('zeet:bot')) },

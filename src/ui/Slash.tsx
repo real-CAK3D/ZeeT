@@ -1,6 +1,7 @@
 // Slash-command bits shared by DMs and rooms: the suggestion menu above the composer,
 // the game card a command posts, and the ZeeT Bot sheet.
 import { useEffect, useState } from 'react'
+import { openBotRoom, openBrain } from '../lib/brain/client'
 import {
   Bot, Biohazard, Shield, Thermometer, Heart, Pill, Syringe, Flame, Crosshair, Trophy, EyeOff, Swords, Gamepad2, Sparkles, Dices,
   CircleHelp, Search, Smile, BellOff, Bell, Gem, AlarmClock, Wand2, Trash2, TriangleAlert, BadgeCheck, Ghost, Cat, Skull,
@@ -185,6 +186,15 @@ export function BotSheet() {
         <div className="sub small" style={{ marginTop: 6, lineHeight: 1.5 }}>
           Type <b>/</b> in any chat or room. Your bot runs games (/infect, /potato, /bounty, /duel), the ZeeT pack (/hug, /rizz, /vibecheck…), rolls dice, sets your status, and pings you with <b>/remind 10 drink water</b>. Every command it runs levels it up. Only you control your bot: nobody else can run your commands.
         </div>
+      </div>
+
+      <div className="zts-botcard">
+        <div className="grow">
+          <b>Bot Room & brain</b>
+          <div className="sub small">Your bot's own 3D room. Unlocking it wakes up its brain: it remembers stuff and chats with you.</div>
+        </div>
+        <button className="btn small" onClick={() => { setOpen(false); openBotRoom() }}>Bot Room</button>
+        <button className="btn ghost small" onClick={() => { setOpen(false); openBrain('mine', 'memory') }}>Memory</button>
       </div>
 
       <div className="zts-botcard">

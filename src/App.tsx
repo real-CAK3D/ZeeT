@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { BotRoomHost } from './ui/BotRoom'
+import { BrainSheet } from './ui/BrainChat'
 import { AnimatePresence, motion } from 'motion/react'
 import { app, boot, go, toast, joinGroup, refreshMe, pullMail, type Tab } from './lib/app'
 import { sb, type Room } from './lib/supabase'
@@ -331,6 +333,8 @@ export default function App() {
       {roomDetail && s.me && <RoomDetail roomId={roomDetail} onClose={() => setRoomDetail(null)} />}
       {s.me && <Ringer />}
       {s.me && <BotSheet />}
+      {s.me && <BotRoomHost />}
+      {s.me && <BrainSheet />}
       {s.me && <ZtsStudio />}
       <ZtsDocs />
       {s.me && mapOpen && (
