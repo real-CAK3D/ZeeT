@@ -155,8 +155,8 @@ try {
 
   // ---------- decorate ----------
   await P.getByRole('button', { name: /Decorate/ }).click()
-  await P.getByRole('button', { name: /Beanbag/ }).click()
-  ok('new thing is picked to move', await vis(P.locator('.botroom-panel b', { hasText: 'Beanbag' })))
+  await P.getByRole('button', { name: 'Add Floor lamp' }).click()
+  ok('new thing is picked to move', await vis(P.locator('.botroom-panel b', { hasText: 'Floor lamp' })))
   await P.getByRole('button', { name: 'Move right' }).click(); await P.getByRole('button', { name: 'Move right' }).click()
   await P.getByRole('button', { name: 'Turn it' }).click()
   await P.getByLabel('Color', { exact: true }).evaluate((el) => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, '#00ff88'); el.dispatchEvent(new Event('input', { bubbles: true })) })
@@ -165,7 +165,7 @@ try {
   await P.getByRole('button', { name: 'Save room' }).click()
   await P.waitForTimeout(1200)
   const lay = (await rpc(P, 'zt_bot_room_status', {})).data.layout
-  const bb = (lay.items || []).find((i) => i.type === 'beanbag')
+  const bb = (lay.items || []).find((i) => i.type === 'lamp' && i.color === '#00ff88')
   ok('decorating saves', !!bb && bb.x === 1 && bb.rot === 1 && bb.color === '#00ff88' && lay.wall === '#123456', JSON.stringify(bb) + ' wall ' + lay.wall)
   ok('default room has door, window, desk, couch, coffee table and TV', ['door', 'window', 'desk', 'couch', 'coffee_table', 'tv'].every((t) => lay.items.some((i) => i.type === t)))
   const tooMany = await rpc(P, 'zt_bot_room_save', { p_layout: { items: Array.from({ length: 41 }, (_, i) => ({ id: 'x' + i, type: 'plant', x: 0, z: 0, rot: 0, color: '#00ff00' })) } })

@@ -1,0 +1,4 @@
+-- v0.25.0 (posted at release)
+insert into public.zt_updates (version, title, items) values
+('0.25.0', 'The Bot Room shop', '[{"k":"new","t":"A room shop in your Bot Room: tap Decorate for 29 new things like posters, a neon sign, string lights, lamps, chairs, a bed, PC setups, an arcade, a fish tank, a treadmill and more"},{"k":"new","t":"Buy a thing once with aura, then place it as many times as you want (40 things per room)"},{"k":"new","t":"Your bot has a day now: coffee in the morning, sleepy and off to bed at night, and the window and lights follow your clock"},{"k":"new","t":"Your bot uses your stuff on its own: games, music, guitar, snacks, the fish tank, the treadmill. Tap a thing to send it there"},{"k":"new","t":"ZeeT Bot''s room got an upgrade too. Go say hi"}]')
+on conflict (version) do nothing;

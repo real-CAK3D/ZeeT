@@ -57,6 +57,7 @@ export function saveLog(who: Who, lines: ChatLine[]) { try { localStorage.setIte
 const EXTRA: Knowledge[] = [
   { title: 'Aura', words: ['aura', 'points', 'coins', 'money', 'earn'], text: 'Aura is ZeeT money. Earn it from your Daily W, side quests, streaks, games and gifts. Spend it in the Swag shop, the Drip market and on your Bot Room.' },
   { title: 'Bot Room', words: ['bot room', 'key', 'unlock', 'brain', 'buy room', 'my own bot', 'my bot'], text: 'Everyone gets their very own bot, asleep behind its Bot Room door. After your first full day on ZeeT the key goes on sale in the Swag shop. Buy it with aura to open the door and wake your bot up. Until then I run your commands. You can visit my room any time, no key needed.' },
+  { title: 'Room shop', words: ['room shop', 'decorate', 'furniture', 'coffee maker', 'bed', 'buy stuff', 'arcade', 'fish tank'], text: 'Once your Bot Room is open, tap Decorate to find the room shop: posters, lamps, chairs, beds, PC setups, an arcade, a fish tank and more. Buy a thing once with aura, then place it as many times as you want. Your bot uses stuff on its own: coffee in the morning (if you got it a coffee maker), games, music, and bed when it gets late.' },
   { title: 'Bot memory', words: ['memory', 'remember', 'forget', 'notes', 'brain', 'context'], text: 'Tell a bot “remember that…” or “my favorite game is…” and it saves it. Open its memory to see everything, edit it or delete it. The bar shows how much room is left.' },
   { title: 'ZeeTScript', words: ['zeetscript', 'zts', 'script', 'code', 'studio', 'commands', 'make a command'], text: 'ZeeTScript lets you write your own bot commands, buttons and games. Open your bot, tap Open Studio, write it, then Submit for a check. A creator approves it before it runs in rooms.' },
   { title: 'Review rooms', words: ['review', 'check', 'approve', 'sandbox'], text: 'While your bot waits for a check, tap Review room in the Studio. It’s a private room for you and the creators to try the waiting version together.' },
@@ -96,6 +97,21 @@ export async function saveLayout(layout: RoomLayout) {
   if (error) throw new Error(errText(error))
   const r = data as { ok: boolean; reason?: string }
   if (!r.ok) throw new Error(r.reason || 'Couldn’t save')
+}
+export type ShopItem = { type: string; name: string; price: number; owned: boolean }
+export async function roomShop(): Promise<ShopItem[]> {
+  const { data, error } = await sb.rpc('zt_bot_room_shop')
+  if (error) throw new Error(errText(error))
+  return (data as ShopItem[]) || []
+}
+export async function buyRoomItem(type: string): Promise<number> {
+  const { data, error } = await sb.rpc('zt_bot_room_buy_item', { p_type: type })
+  if (error) throw new Error(errText(error))
+  const r = data as { ok: boolean; reason?: string; balance?: number }
+  if (!r.ok) throw new Error(r.reason || 'Couldn’t buy it')
+  const me = app.get().me
+  if (me && r.balance !== undefined) app.set({ me: { ...me, points: r.balance } })
+  return r.balance ?? 0
 }
 export const openBotRoom = (who: Who = 'mine') => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { who } }))
 export const openBrain = (who: Who, tab: 'chat' | 'memory' = 'chat') => window.dispatchEvent(new CustomEvent('zeet:brain', { detail: { who, tab } }))

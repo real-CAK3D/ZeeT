@@ -2,17 +2,18 @@
 // where the bot chills, does stuff, says things it remembers about you, and you can redecorate.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, Brain, Check, DoorClosed, KeyRound, MessageCircle, Paintbrush, Plus, RotateCw, Trash2, Undo2, X } from 'lucide-react'
+import { AppWindow, Armchair, ArrowLeft, BedDouble, Brain, Check, Circle, Clock, Coffee, Computer, DoorClosed, Disc3, Fish, Footprints, Guitar, Image, Joystick, KeyRound, Lamp, LampFloor, Laptop, LibraryBig, Lightbulb, Lock, MessageCircle, Monitor, Paintbrush, PcCase, Plus, Refrigerator, RotateCw, Sofa, Speaker, Sprout, Square, Table, Trash2, Tv, Undo2, X, Zap, type LucideIcon } from 'lucide-react'
 import { app, toast } from '../lib/app'
 import { myBot, type Bot } from '../lib/commands'
 import { musing, type BrainRow } from '../lib/brain/brain'
-import { roomStatus, saveLayout, loadBrain, myFacts, type RoomItem, type RoomLayout, type RoomStatus, type Who } from '../lib/brain/client'
+import { roomStatus, saveLayout, loadBrain, myFacts, roomShop, buyRoomItem, type RoomItem, type RoomLayout, type RoomStatus, type ShopItem, type Who } from '../lib/brain/client'
 import { goShop, useCountdown } from './BotKey'
 import { Ico } from './icons'
 import { busyClick } from './kit'
 import { helperSay } from './Helper'
 import { BrainPanel } from './BrainChat'
-import { CATALOG, DEFAULT_LAYOUT, snapWall, type Act } from './botroom/scene'
+import { CATALOG, DEFAULT_LAYOUT, snapWall, type Group } from './botroom/scene'
+import type { Say } from './botroom/BotRoomView'
 
 const View = lazy(() => import('./botroom/BotRoomView'))
 const ACT_LINES: Record<string, string[]> = {
@@ -23,7 +24,31 @@ const ACT_LINES: Record<string, string[]> = {
   read: ['Reading. Big brain moves.', 'This book is goated.'],
   nap: ['Zzz…', 'Power nap. Recharging.'],
   dance: ['Vibing to the music.', 'Can’t stop won’t stop.'],
+  coffee: ['Morning coffee. Loading…', 'Coffee first, then vibes.', 'Can’t talk. Coffee.'],
+  snack: ['Snack run. Don’t tell anyone.', 'Fridge check… W snacks.'],
+  game: ['Gaming. Don’t talk to me rn.', 'One more round.', 'New high score incoming.'],
+  music: ['This track slaps.', 'Spinning records like a pro.'],
+  guitar: ['Learning a new song.', 'Lowkey a rockstar.'],
+  fish: ['Hi fishies.', 'The fish are vibing too.'],
+  run: ['Cardio era.', 'Gotta keep these servos fresh.'],
+  sit: ['Just chilling.', 'Sitting here, being iconic.'],
+  sleep: ['Zzz…', 'Goodnight… zzz', 'Sleepy bot hours.'],
+  yawn: ['*yawn* It’s getting late.', 'So sleepy…', 'Bedtime soon.'],
+  nocoffee: ['I could really use a coffee maker…', 'Morning without coffee? Rough. (Coffee maker’s in the shop 👀)'],
+  go: ['On it!', 'Bet, going.', 'Say less.'],
 }
+const ALWAYS = new Set(['sleep', 'yawn', 'nocoffee', 'go', 'coffee'])
+/** a little icon for each thing in the shop */
+const ICON: Record<string, LucideIcon> = {
+  door: DoorClosed, window: AppWindow, desk: Monitor, chair: Armchair, couch: Sofa, coffee_table: Table, tv: Tv, rug: Square, plant: Sprout, lamp: LampFloor,
+  poster: Image, poster_space: Image, poster_game: Image, poster_music: Image, wall_clock: Clock, neon_sign: Zap, string_lights: Lightbulb,
+  cactus: Sprout, rug_round: Circle, lava_lamp: Lamp, arc_lamp: LampFloor, stool: Circle, armchair: Armchair, beanbag: Sofa, bed: BedDouble,
+  side_table: Table, round_table: Table, bookshelf: LibraryBig, laptop_desk: Laptop, retro_pc: Computer, gaming_rig: PcCase, speaker: Speaker,
+  record_player: Disc3, coffee_maker: Coffee, mini_fridge: Refrigerator, guitar: Guitar, fish_tank: Fish, arcade: Joystick, treadmill: Footprints,
+}
+/** dark item colors would vanish on the dark tiles */
+const tint = (hex: string) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) < 90 ? '#c9b8ff' : hex }
+const GROUPS: Group[] = ['Basics', 'Walls', 'Decor', 'Seats', 'Tables', 'Tech', 'Fun']
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
 const full = (l: RoomLayout): Required<RoomLayout> => ({ ...DEFAULT_LAYOUT, ...l, items: l.items?.length ? l.items : DEFAULT_LAYOUT.items })
 
@@ -62,6 +87,12 @@ const ZEET_ROOM: RoomStatus = {
     { id: 'speaker', type: 'speaker', x: 5.4, z: -5.3, rot: 1, color: '#18141f' },
     { id: 'poster', type: 'poster', x: 0.4, z: -6, rot: 0, color: '#ec4899' },
     { id: 'bag', type: 'beanbag', x: -4.3, z: 4.2, rot: 0, color: '#ec4899' },
+    { id: 'coffee_maker', type: 'coffee_maker', x: -5.4, z: 2.4, rot: 3, color: '#6b4a2f' },
+    { id: 'fish', type: 'fish_tank', x: -1.6, z: 5.4, rot: 2, color: '#2a2234' },
+    { id: 'arcade', type: 'arcade', x: 1.6, z: 5.4, rot: 2, color: '#8b5cf6' },
+    { id: 'clock', type: 'wall_clock', x: -2.4, z: -6, rot: 0, color: '#f3f0ff' },
+    { id: 'lights', type: 'string_lights', x: 6, z: -0.5, rot: 1, color: '#ffd36e' },
+    { id: 'guitar', type: 'guitar', x: 1.6, z: -5.5, rot: 0, color: '#d9542b' },
   ] },
 }
 
@@ -134,22 +165,41 @@ function RoomInside({ who, st, onClose }: { who: Who; st: RoomStatus; onClose: (
   }, [me, bot, talk])
   // every so often it says something it knows about you
   useEffect(() => { const first = setTimeout(muse, 2500); const t = setInterval(muse, 22000); return () => { clearTimeout(first); clearInterval(t) } }, [muse])
-  const onAct = useCallback((a: Act | 'walk' | 'idle') => { if (ACT_LINES[a] && Math.random() < 0.6) talk(pick(ACT_LINES[a])) }, [talk])
+  const onAct = useCallback((a: Say) => { if (ACT_LINES[a] && (ALWAYS.has(a) || Math.random() < 0.6)) talk(pick(ACT_LINES[a])) }, [talk])
 
+  const [shop, setShop] = useState<ShopItem[] | null>(null)
+  const [tab, setTab] = useState<Group>('Basics')
+  const [buying, setBuying] = useState<ShopItem | null>(null)
+  const points = app.use((s) => s.me?.points ?? 0)
+  useEffect(() => { if (decor && !zeet && !shop) roomShop().then(setShop, (e) => toast((e as Error).message, '⚠️')) }, [decor])
+  const owns = (type: string) => !!shop?.find((x) => x.type === type)?.owned
   const item = layout.items.find((i) => i.id === sel) || null
   const patch = (id: string, p: Partial<RoomItem>) => setLayout((l) => ({ ...l, items: l.items.map((i) => (i.id === id ? snapWall({ ...i, ...p }) : i)) }))
   const add = (type: string) => {
     if (layout.items.length >= 40) return toast('40 things max', '⚠️')
+    const s = shop?.find((x) => x.type === type)
+    if (s && !s.owned) return setBuying(s)
+    add2(type)
+  }
+  const dirty = useMemo(() => JSON.stringify(layout) !== JSON.stringify(saved), [layout, saved])
+  const buy = async (s: ShopItem) => {
+    try {
+      await buyRoomItem(s.type)
+      setShop((l) => l && l.map((x) => (x.type === s.type ? { ...x, owned: true } : x)))
+      setBuying(null); toast('Copped it! ' + s.name + ' is yours', '🛍️')
+      add2(s.type)
+    } catch (e) { toast((e as Error).message, '⚠️') }
+  }
+  const add2 = (type: string) => {
     const c = CATALOG.find((x) => x.type === type)!
     const it = snapWall({ id: type + '-' + Math.random().toString(36).slice(2, 7), type, x: 0, z: c.wall ? -6 : 0, rot: 0, color: c.color })
     setLayout((l) => ({ ...l, items: [...l.items, it] })); setSel(it.id)
   }
-  const dirty = useMemo(() => JSON.stringify(layout) !== JSON.stringify(saved), [layout, saved])
   const save = async () => {
     try { await saveLayout(layout); setSaved(layout); setDecor(false); setSel(null); toast('Bet, saved.', '🎨') } catch (e) { toast((e as Error).message, '⚠️') }
   }
   const botColor = zeet ? '#8b5cf6' : me?.color || '#b026ff'
-  const name = zeet ? 'ZeeT Bot' : bot?.name || 'Your bot'
+  const name = zeet ? 'ZeeT Bot' : bot && !bot.locked && bot.name && bot.name !== 'ZeeT Bot' ? bot.name : 'Your bot'
 
   return (
     <div className="botroom-inside">
@@ -193,10 +243,34 @@ function RoomInside({ who, st, onClose }: { who: Who; st: RoomStatus; onClose: (
                   <label key={k} className="botroom-swatch">{label}<input type="color" value={layout[k]} aria-label={label + ' color'} onChange={(e) => setLayout((l) => ({ ...l, [k]: e.target.value }))} /></label>
                 ))}
               </div>
-              <label className="slbl">Add stuff</label>
-              <div className="row wrap" style={{ gap: 6 }}>
-                {CATALOG.map((c) => <button key={c.type} className="chip small" onClick={() => add(c.type)}><Ico i={Plus} /> {c.name}</button>)}
+              <div className="row" style={{ alignItems: 'center', marginTop: 10 }}>
+                <label className="slbl grow" style={{ margin: 0 }}>Room shop</label>
+                <span className="botroom-aura"><Ico e="🪙" /> {points.toLocaleString()}</span>
               </div>
+              <div className="botroom-tabs" role="tablist">
+                {GROUPS.map((g) => <button key={g} role="tab" aria-selected={tab === g} className={'chip small' + (tab === g ? ' on' : '')} onClick={() => setTab(g)}>{g}</button>)}
+              </div>
+              <div className="botroom-shop">
+                {CATALOG.filter((c) => c.group === tab).map((c) => {
+                  const s = shop?.find((x) => x.type === c.type)
+                  const own = !shop || owns(c.type)
+                  return (
+                    <button key={c.type} className={'botroom-tile' + (own ? ' owned' : '')} onClick={() => add(c.type)} aria-label={(own ? 'Add ' : 'Buy ') + c.name}>
+                      <span className="botroom-tile-ico" style={{ color: tint(c.color) }}><Ico i={ICON[c.type] || Square} size={22} /></span>
+                      <span className="botroom-tile-name">{c.name}</span>
+                      <span className="botroom-tile-price">{own ? <><Ico i={Plus} /> Add</> : <><Ico e="🪙" /> {(s?.price ?? 0).toLocaleString()}</>}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              {buying && (
+                <div className="card botroom-buy" role="dialog" aria-label={'Buy ' + buying.name}>
+                  <span className="botroom-tile-ico"><Ico i={ICON[buying.type] || Lock} size={26} /></span>
+                  <div className="grow"><b>{buying.name}</b><div className="sub small">{points >= buying.price ? 'Buy it once, place it as many times as you want.' : `You need ${(buying.price - points).toLocaleString()} more aura`}</div></div>
+                  <button className="btn ghost small" onClick={() => setBuying(null)}>Nah</button>
+                  <button className="btn small" disabled={points < buying.price} onClick={busyClick(() => buy(buying))}><Ico e="🪙" /> {buying.price.toLocaleString()}</button>
+                </div>
+              )}
             </>
           )}
           <div className="row" style={{ gap: 8, marginTop: 10 }}>

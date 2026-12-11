@@ -1617,3 +1617,15 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .botkey.owned .botkey-ico { background: var(--soft); color: var(--accent); }
 .botkey .grow { min-width: 160px; }
 .botkey-short { width: 100%; text-align: right; }
+
+/* Bot Room shop (v0.25) */
+.botroom-aura { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--gold, #ffd36e); }
+.botroom-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 4px; scrollbar-width: none; }
+.botroom-shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 6px; }
+.botroom-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 8px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg3, rgba(255,255,255,.04)); color: inherit; cursor: pointer; font: inherit; }
+.botroom-tile:hover { border-color: var(--accent); }
+.botroom-tile-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.06); }
+.botroom-tile-name { font-size: .8em; font-weight: 600; text-align: center; line-height: 1.15; }
+.botroom-tile-price { font-size: .78em; display: inline-flex; align-items: center; gap: 3px; color: var(--gold, #ffd36e); font-weight: 700; }
+.botroom-tile.owned .botroom-tile-price { color: var(--sub, #b9b0cc); font-weight: 600; }
+.botroom-buy { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-color: var(--accent); }
