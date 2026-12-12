@@ -9,7 +9,7 @@ import {
   Rocket, Zap, Star, Flower2, BarChart3, Brain, Split, MessageCircle, Hand, Eye, Shuffle, Hash, Film, Users, Laugh, Lightbulb,
   Quote, Calculator, Timer, Sticker, Image as ImageIcon, X, Check, type LucideIcon
 } from 'lucide-react'
-import { Sheet, busyClick } from './kit'
+import { Sheet, busyClick, Avatar } from './kit'
 import { Ico, ZeetCoin } from './icons'
 import { BotFace } from './BotFace'
 import { roomBot, roomBots, roomGames, type RoomBot, type BotGame } from '../lib/botgames'
@@ -72,6 +72,18 @@ const ownBot = (uid: string) => {
   if (!ownBots.has(uid)) ownBots.set(uid, Promise.resolve(sb.rpc('zt_bot_card', { p_user: uid })).then(({ data }) => (data as { name: string; face: string; verified: boolean } | null) || null, () => null))
   return ownBots.get(uid)!
 }
+/** who sent a card (for your own commands the card is from you; your bot just does it) */
+type Sender = { id: string; display_name: string; avatar: string; color: string; avatar_url: string | null }
+const senders = new Map<string, Promise<Sender | null>>()
+const sender = (uid: string) => {
+  if (!senders.has(uid)) senders.set(uid, Promise.resolve(sb.from('zt_profiles').select('id, display_name, avatar, color, avatar_url').eq('id', uid).maybeSingle()).then(({ data }) => (data as Sender | null) || null, () => null))
+  return senders.get(uid)!
+}
+function useSender(uid: string, on: boolean) {
+  const [s, setS] = useState<Sender | null>(null)
+  useEffect(() => { if (on && uid) sender(uid).then(setS) }, [uid, on])
+  return s
+}
 /** the bot that posted a card: ZeeT Bot, a room's own bot when the card really comes from that room's bot,
  *  or the sender's own bot for their own commands (checked with the server, so nobody can fake one) */
 function useCardBot(g: GameCard, roomId?: string, mine?: boolean, from?: string) {
@@ -108,13 +120,25 @@ export function GameCardView({ g, from, mine, roomId }: { g: GameCard; from: str
     if (!mine && !g.only) verifyCard(g, from).then(setOk, () => setOk(null))
   }, [g, from, mine])
   const bot = useCardBot(g, roomId, mine, from)
+  // your own commands: the card is from you, your bot just did the work
+  const you = useSender(from, !!g.own && bot.face !== 'zeet')
   const I = ICONS[g.icon || ''] || ZTS_ICONS[g.icon || ''] || Sparkles
   return (
     <div className={'gcard' + (g.only ? ' only' : '') + (ok === false ? ' fake' : '') + (g.zts?.t ? ' zts-t-' + g.zts.t : '')} style={g.zts?.c ? ({ '--zc': g.zts.c } as React.CSSProperties) : undefined}>
       <div className="gcard-head">
-        <BotAvatar face={bot.face} size={30} />
-        <b className="gcard-botname">{bot.name}</b>
-        <BotTag verified={bot.face === 'zeet' || !!(bot as { verified?: boolean }).verified} />
+        {g.own && bot.face !== 'zeet' ? (
+          <>
+            <Avatar emoji={you?.avatar || '🙂'} color={you?.color || '#b026ff'} url={you?.avatar_url} size={30} />
+            <b className="gcard-botname">{mine ? 'You' : you?.display_name || 'Someone'}</b>
+            <span className="gcard-via" title={bot.name + ' did it'}><BotAvatar face={bot.face} size={16} /> {bot.name} did it</span>
+          </>
+        ) : (
+          <>
+            <BotAvatar face={bot.face} size={30} />
+            <b className="gcard-botname">{bot.name}</b>
+            <BotTag verified={bot.face === 'zeet' || !!(bot as { verified?: boolean }).verified} />
+          </>
+        )}
         {g.only ? <span className="gcard-tag">only you</span> : ok ? <span className="gcard-tag ok" title="Checked with ZeeT"><BadgeCheck size={13} /> real</span> : ok === false ? <span className="gcard-tag bad">not verified</span> : null}
       </div>
       <div className="gcard-top">

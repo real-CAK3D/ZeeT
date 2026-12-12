@@ -73,7 +73,7 @@ export const CATALOG: Catalog[] = [
   { type: 'gaming_rig', name: 'Gaming rig', color: '#18141f', group: 'Tech', spot: { dx: 0, dz: 1.05, act: 'game', face: P } },
   { type: 'speaker', name: 'Speaker', color: '#18141f', group: 'Tech', spot: { dx: 0, dz: 1, act: 'dance', face: P } },
   { type: 'record_player', name: 'Record player', color: '#ff7a1a', group: 'Tech', spot: { dx: 0, dz: 0.9, act: 'music', face: P } },
-  { type: 'game_console', name: 'Game console', color: '#f3f0ff', group: 'Tech' },
+  { type: 'game_console', name: 'ZeeT Station', color: '#f3f0ff', group: 'Tech' },
   // fun stuff the bot uses
   { type: 'coffee_maker', name: 'Coffee maker', color: '#6b4a2f', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'coffee', face: P } },
   { type: 'mini_fridge', name: 'Mini fridge', color: '#e8e6f0', group: 'Fun', spot: { dx: 0.1, dz: 1.1, act: 'snack', face: P } },
@@ -129,7 +129,7 @@ export const DEFAULT_LAYOUT: Required<RoomLayout> = {
     { id: 'chair', type: 'chair', x: -2.4, z: -4.2, rot: 0, color: '#b026ff' },
     { id: 'tv', type: 'tv', x: 5.5, z: 1.5, rot: 1, color: '#22192e' },
     { id: 'coffee', type: 'coffee_table', x: 2.6, z: 1.5, rot: 1, color: '#6b4a2f' },
-    { id: 'console', type: 'game_console', x: 2.6, z: 1.75, rot: 1, color: '#f3f0ff' },
+    { id: 'console', type: 'game_console', x: 5.5, z: 2.8, rot: 1, color: '#f3f0ff' },
     { id: 'couch', type: 'couch', x: 0, z: 1.5, rot: 3, color: '#5b3f9e' },
     { id: 'rug', type: 'rug', x: 2.6, z: 1.5, rot: 1, color: '#2fd1c5' },
     { id: 'plant', type: 'plant', x: -5.3, z: -5.3, rot: 0, color: '#2bb85a' },
@@ -204,6 +204,12 @@ export type Built = { group: THREE.Group; screens: Screen[]; state: ItemState; l
   sky?: THREE.MeshBasicMaterial; tv?: THREE.Mesh; grow?: THREE.Object3D; pad?: THREE.Object3D }
 /** how high the top of each table is (the game console sits on one) */
 export const TABLE_TOP: Record<string, number> = { coffee_table: 0.535, side_table: 0.65, round_table: 0.79 }
+/** a spot right next to a TV, facing the same way (where the ZeeT Station goes) */
+export function besideTv(tv: { x: number; z: number; rot: number }, side = 1) {
+  const a = -tv.rot * (Math.PI / 2), dx = 1.3 * side
+  const c = (v: number) => Math.max(-HALF + 0.35, Math.min(HALF - 0.35, Math.round(v * 10) / 10))
+  return { x: c(tv.x + dx * Math.cos(a)), z: c(tv.z - dx * Math.sin(a)), rot: tv.rot }
+}
 export const LAMPS = ['lamp', 'arc_lamp', 'lava_lamp']
 const glow = (color: string, extra: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color, ...extra })
 function plane(g: THREE.Group | THREE.Object3D, w: number, h: number, m: THREE.Material, x: number, y: number, z: number) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); g.add(p); return p }
@@ -707,14 +713,16 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       break
     }
     case 'game_console': {
-      // our own console: a slim white box with a glowing strip, and its controller in front
+      // the ZeeT Station: stands up next to the TV (white side panels, a dark core, a glowing stripe).
+      // Its controller lives on the coffee table (the room moves it there) or sits in front of it.
       const body = std(c, 0.35), dk = std('#18141f', 0.4)
-      rbox(g, 0.5, 0.08, 0.34, body, 0, 0.05, -0.05, 0.03)
-      rbox(g, 0.52, 0.02, 0.36, dk, 0, 0.1, -0.05, 0.01)
-      rbox(g, 0.44, 0.05, 0.3, body, 0, 0.13, -0.05, 0.02)
-      const strip = glow(accent); plane(g, 0.3, 0.012, strip, 0, 0.1, 0.131)
-      const led = glow('#3a6ee8'); plane(g, 0.02, 0.02, led, 0.2, 0.06, 0.122)
-      const pad = new THREE.Group(); pad.position.set(0.05, 0.025, 0.25); pad.rotation.y = 0.35; g.add(pad); out.pad = pad
+      rbox(g, 0.34, 0.03, 0.46, dk, 0, 0.015, 0, 0.01)
+      rbox(g, 0.12, 0.62, 0.42, dk, 0, 0.34, 0, 0.02)
+      for (const sx of [-1, 1]) { const pnl = rbox(g, 0.05, 0.66, 0.46, body, sx * 0.085, 0.36, 0, 0.025); pnl.rotation.z = sx * -0.04 }
+      const strip = glow(accent); const sm = plane(g, 0.012, 0.5, strip, 0, 0.36, 0.212)
+      sm.renderOrder = 1
+      const led = glow('#3a6ee8'); plane(g, 0.03, 0.03, led, 0, 0.66, 0.205)
+      const pad = new THREE.Group(); pad.position.set(0, 0.025, 0.45); pad.rotation.y = 0.35; g.add(pad); out.pad = pad
       rbox(pad as THREE.Group, 0.24, 0.045, 0.11, std('#f3f0ff', 0.4), 0, 0, 0, 0.02)
       for (const sx of [-1, 1]) { const st = cyl(pad as THREE.Group, 0.016, 0.016, 0.02, dk, sx * 0.05, 0.03, 0.01, 10); st.castShadow = false }
       out.anim = (t) => { pad.visible = !st.taken; led.color.set(st.on ? '#ffffff' : '#3a6ee8'); strip.color.set(accent).multiplyScalar(st.on ? 0.7 + 0.3 * Math.sin(t / 300) : 0.35) }

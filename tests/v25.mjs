@@ -67,7 +67,7 @@ try {
   const tabs = await P.locator('.botroom-tabs [role=tab]').allInnerTexts()
   ok('8 shop tabs (with Holiday)', tabs.length === 8, tabs.join(','))
   const shop = (await rpc(P, 'zt_bot_room_shop', {})).data
-  ok('69 things in the catalog, 58 to buy', shop.length === 69 && shop.filter((s) => !s.owned).length === 58, `${shop.length} / ${shop.filter((s) => !s.owned).length}`)
+  ok('69 things in the catalog, 59 to buy (the ZeeT Station costs aura now)', shop.length === 69 && shop.filter((s) => !s.owned).length === 59, `${shop.length} / ${shop.filter((s) => !s.owned).length}`)
   await P.getByRole('tab', { name: 'Fun' }).click()
   ok('Fun tab has the coffee maker for 800', await vis(P.getByRole('button', { name: 'Buy Coffee maker' }).filter({ hasText: '800' })))
   await P.waitForTimeout(600)

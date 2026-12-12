@@ -6,7 +6,7 @@ export const refresh = (P) => P.evaluate(async () => { const { app } = await imp
 // the room ZeeT Bot used to have (v0.24-0.26), plus the game console
 export const FUN_ROOM = [
   ['door', 3.5, -6, 0], ['window', -6, -1, 3], ['desk', -2.4, -5.35, 0], ['chair', -2.4, -4.2, 0], ['tv', 5.5, 1.5, 1], ['coffee_table', 2.6, 1.5, 1],
-  ['game_console', 2.6, 1.75, 1], ['couch', 0, 1.5, 3], ['rug', 2.6, 1.5, 1], ['plant', -5.3, -5.3, 0], ['lamp', -0.2, 3.6, 0],
+  ['game_console', 5.5, 2.8, 1], ['couch', 0, 1.5, 3], ['rug', 2.6, 1.5, 1], ['plant', -5.3, -5.3, 0], ['lamp', -0.2, 3.6, 0],
   ['bookshelf', 5.4, -3.6, 1], ['speaker', 5.4, -5.3, 1], ['poster', 0.4, -6, 0], ['beanbag', -4.3, 4.2, 0], ['coffee_maker', -5.4, 2.4, 3],
   ['fish_tank', -1.6, 5.4, 2], ['arcade', 1.6, 5.4, 2], ['wall_clock', -2.4, -6, 0], ['string_lights', 6, -0.5, 1], ['guitar', 1.6, -5.5, 0], ['record_player', -3.3, 5.5, 2],
 ]

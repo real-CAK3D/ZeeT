@@ -9,15 +9,18 @@ import { sb, privateChannel } from '../lib/supabase'
 import { useBack } from '../lib/back'
 import { askLocation, forgetLocation, getWeather, hasLocation, type Weather } from '../lib/weather'
 import { CHANNELS, GAMES, onAir } from './botroom/screens'
-import { myBot, type Bot } from '../lib/commands'
+import { myBot, saveLook, type Bot } from '../lib/commands'
+import { SOCIALS } from '../lib/levels'
 import { musing, type BrainRow } from '../lib/brain/brain'
 import { roomStatus, saveLayout, loadBrain, myFacts, roomShop, buyRoomItem, visitRoom, gangRooms, inviteToRoom, roomMsgs, roomSay, openBotRoom, type GangRoom, type RoomItem, type RoomLayout, type RoomMsg, type ShopItem } from '../lib/brain/client'
 import { goShop, useCountdown } from './BotKey'
 import { Ico } from './icons'
+import { roomSfx, roomSound, type RoomSfx } from '../lib/sounds'
 import { busyClick } from './kit'
 import { helperSay } from './Helper'
 import { BrainPanel } from './BrainChat'
-import { CATALOG, DEFAULT_LAYOUT, SEASONS, cat, inSeason, phaseOf, roomHour, seasonBack, seasonsNow, snapWall, starterLayout, type Group, type SeasonKey } from './botroom/scene'
+import { BOT_COLORS, BOT_STYLES } from './botroom/bot'
+import { CATALOG, DEFAULT_LAYOUT, SEASONS, TABLE_TOP, besideTv, cat, inSeason, phaseOf, roomHour, seasonBack, seasonsNow, snapWall, starterLayout, type Group, type SeasonKey } from './botroom/scene'
 import type { Guest, Say, TvMode } from './botroom/BotRoomView'
 
 const View = lazy(() => import('./botroom/BotRoomView'))
@@ -63,7 +66,15 @@ const ACT_LINES: Record<string, string[]> = {
   'item:ghost': ['Boo! Hah, got you.', 'This ghost is my roommate now.', 'Friendly ghost, no scary stuff.'],
   admire: ['Ooh, nice.', 'That’s fire.', 'Love this.'],
 }
+const LOOK_LINES = ['New fit, who dis?', 'I look so fresh right now.', 'Glow-up complete.', 'Okay I’m actually serving.', 'Do I look cool? Be honest. Actually don’t.']
+/** your bot scrolling one of your socials on its computer */
+const SOCIAL_LINES = ['Scrolling your {s} rn.', 'Checking out your {s}. Lowkey fire.', 'Your {s} is giving main character.', 'Hyping up your {s}. Everyone should follow.', 'Peep this, your {s}!', 'Catching up on your {s}.']
 const ALWAYS = new Set(['sleep', 'yawn', 'nocoffee', 'go', 'coffee', 'console_on'])
+/** what you hear when your bot does stuff (if room sound is on) */
+const SFX: Record<string, RoomSfx> = {
+  tv_on: 'click', lights_on: 'click', lights_off: 'click', feed: 'bubbles', music_on: 'tune', console_on: 'boot', pet: 'purr', box: 'punch',
+  paint: 'swish', stargaze: 'twinkle', admire: 'twinkle', coffee: 'pour', guitar: 'strum', sleep: 'snore', computer: 'beep', game: 'beep', go: 'hop', snack: 'pop', dance: 'tune',
+}
 
 // ---------- your bot notices its room: how full it is, what's missing, what you just added
 const ROOM_LINES = {
@@ -71,7 +82,7 @@ const ROOM_LINES = {
     'It’s kinda empty in here, not gonna lie.', 'Echo… echo… yeah this room needs stuff.', 'Minimalist era? Or we just broke?', 'Bare walls. Bare floor. Big potential.',
     'This room is a blank canvas. Let’s cook.', 'I could use a few more things in here, just saying.', 'Hit Decorate and let’s glow up this place.',
     'It’s giving empty apartment on move-in day.', 'I have so much room to zoom around. Too much room.', 'Lowkey lonely in here. Add something?',
-    'Every cool room starts empty. This is the start.', 'The Swag shop has room stuff. Just saying. 👀',
+    'Every cool room starts empty. This is the start.', 'The Swag shop has room stuff. Just saying.',
   ],
   some: [
     'It’s coming together!', 'Getting cozy in here.', 'This room is starting to feel like home.', 'Okay we’re getting somewhere.',
@@ -143,20 +154,22 @@ const GROUPS: Group[] = ['Basics', 'Walls', 'Decor', 'Seats', 'Tables', 'Tech', 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
 const full = (l: RoomLayout): Required<RoomLayout> => ({ ...DEFAULT_LAYOUT, ...l, items: l.items?.length ? l.items : DEFAULT_LAYOUT.items })
 /** v0.28: a brand-new room starts empty: the door, your bot and 3 random basics (no surprise console on top) */
-function fresh(owner: string): Required<RoomLayout> { localStorage.setItem('zeet:console-added:' + owner, '1'); return starterLayout() }
+function fresh(): Required<RoomLayout> { return starterLayout() }
 /** someone else's room they haven't set up yet: just the door */
 const bare = (l: RoomLayout): Required<RoomLayout> => (l.items?.length ? full(l) : { ...DEFAULT_LAYOUT, ...l, items: DEFAULT_LAYOUT.items.filter((i) => i.type === 'door') })
-/** v0.27: the free game console lands on your coffee table once (remove it and it stays gone) */
-function withConsole(l: Required<RoomLayout>, owner: string): Required<RoomLayout> {
-  const k = 'zeet:console-added:' + owner
-  if (localStorage.getItem(k) || l.items.some((i) => i.type === 'game_console')) return l
-  localStorage.setItem(k, '1')
-  const t = l.items.find((i) => i.type === 'coffee_table')
-  if (!t) return l
-  return { ...l, items: [...l.items, { id: 'console', type: 'game_console', x: t.x, z: t.z + 0.25, rot: t.rot, color: '#f3f0ff' }] }
+/** v0.29: the ZeeT Station moved off the coffee table to the TV (its controller stays on the table).
+ *  Rooms saved with the console on a table get it moved next to the TV. It's a shop item now, so it's never added for you. */
+function withConsole(l: Required<RoomLayout>): Required<RoomLayout> {
+  const tv = l.items.find((i) => i.type === 'tv')
+  if (!tv) return l
+  const items = l.items.map((i) => {
+    if (i.type !== 'game_console' || !l.items.some((o) => TABLE_TOP[o.type] && Math.hypot(o.x - i.x, o.z - i.z) < 1.1)) return i
+    return { ...i, ...besideTv(tv) }
+  })
+  return items.some((i, k) => i !== l.items[k]) ? { ...l, items } : l
 }
 /** whose room this is */
-type Owner = { id: string; name: string; color: string; bot: string; vibe: string; bought_at: string | null; layout: RoomLayout; mine: boolean }
+type Owner = { id: string; name: string; color: string; bot: string; vibe: string; bought_at: string | null; layout: RoomLayout; mine: boolean; botColor: string; style: string; socials: { id: string; handle: string }[] }
 
 export default function BotRoom({ visit, onClose }: { visit: string; onClose: () => void }) {
   const me = app.use((s) => s.me)
@@ -166,11 +179,12 @@ export default function BotRoom({ visit, onClose }: { visit: string; onClose: ()
   useBack(true, onClose)
   useEffect(() => {
     if (!me) return
-    if (visit) visitRoom(visit).then((v) => setOwner({ id: v.id, name: v.name, color: v.color, bot: v.bot.name, vibe: v.bot.vibe, bought_at: v.bought_at, layout: v.layout, mine: false }), (e) => setErr((e as Error).message))
+    if (visit) visitRoom(visit).then((v) => setOwner({ id: v.id, name: v.name, color: v.color, bot: v.bot.name, vibe: v.bot.vibe, bought_at: v.bought_at, layout: v.layout, mine: false, botColor: v.bot.color || v.color || '#b026ff', style: v.bot.style || 'classic', socials: v.socials || [] }), (e) => setErr((e as Error).message))
     else roomStatus().then(async (r) => {
       if (!r.owned) return setGate(r)
       const b = await myBot().catch(() => null)
-      setOwner({ id: me.id, name: me.display_name, color: me.color || '#b026ff', bot: b && !b.locked && b.name && b.name !== 'ZeeT Bot' ? b.name : 'Your bot', vibe: b?.vibe || 'hype', bought_at: r.bought_at, layout: r.layout, mine: true })
+      setOwner({ id: me.id, name: me.display_name, color: me.color || '#b026ff', bot: b && !b.locked && b.name && b.name !== 'ZeeT Bot' ? b.name : 'Your bot', vibe: b?.vibe || 'hype', bought_at: r.bought_at, layout: r.layout, mine: true,
+        botColor: b?.color || me.color || '#b026ff', style: b?.style || 'classic', socials: (me.socials || []).filter((x) => x.handle?.trim()) })
     }, (e) => setErr((e as Error).message))
   }, [visit, me?.id])
   useEffect(() => {
@@ -180,7 +194,7 @@ export default function BotRoom({ visit, onClose }: { visit: string; onClose: ()
   }, [onClose])
   return (
     <div className="botroom" role="dialog" aria-label="Bot Room">
-      {owner ? <RoomInside key={owner.id} owner={owner} onClose={onClose} />
+      {owner ? <RoomInside key={owner.id} owner={owner} onClose={onClose} onLook={(c, st) => setOwner((o) => o && { ...o, botColor: c, style: st })} />
         : gate ? <Gate st={gate} onClose={onClose} />
         : <div className="botroom-gate"><div className="sub">{err || 'Cooking…'}</div><button className="btn ghost" onClick={onClose}>Close</button></div>}
     </div>
@@ -215,18 +229,18 @@ function Gate({ st, onClose }: { st: { key_at: string; key: boolean; price: numb
   )
 }
 
-function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
+function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => void; onLook: (color: string, style: string) => void }) {
   const mine = owner.mine
   const me = app.use((s) => s.me)
   const friends = app.use((s) => s.friends)
   const isNew = mine && !owner.layout.items?.length
-  const [saved, setSaved] = useState<Required<RoomLayout>>(() => (isNew ? fresh(owner.id) : mine ? withConsole(full(owner.layout), owner.id) : bare(owner.layout)))
+  const [saved, setSaved] = useState<Required<RoomLayout>>(() => (isNew ? fresh() : withConsole(mine ? full(owner.layout) : bare(owner.layout))))
   const [layout, setLayout] = useState<Required<RoomLayout>>(saved)
   const [decor, setDecor] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
   const [say, setSay] = useState('')
   const [chat, setChat] = useState<null | 'chat' | 'memory'>(null)
-  const [panel, setPanel] = useState<null | 'tv' | 'gang' | 'door'>(null)
+  const [panel, setPanel] = useState<null | 'tv' | 'gang' | 'door' | 'look'>(null)
   const memory = useRef<BrainRow[]>([])
   const bubble = useRef<HTMLDivElement>(null)
   useEffect(() => { if (mine) loadBrain('mine').then((r) => (memory.current = r), () => {}) }, [])
@@ -249,7 +263,14 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
   }, [me, talk])
   // every so often it says something it knows about you
   useEffect(() => { const first = setTimeout(muse, 2500); const t = setInterval(muse, 26000); return () => { clearTimeout(first); clearInterval(t) } }, [muse])
-  const onAct = useCallback((a: Say) => { if (ACT_LINES[a] && (ALWAYS.has(a) || Math.random() < 0.6)) talk(pick(ACT_LINES[a])) }, [talk])
+  const onAct = useCallback((a: Say) => {
+    const fx = SFX[a] || (a.startsWith('item:') ? 'twinkle' : undefined); if (fx) roomSfx(fx)
+    if (a.startsWith('social:')) { const so = SOCIALS.find((x) => x.id === a.slice(7)); if (so) talk(pick(SOCIAL_LINES).replace('{s}', so.name)); return }
+    if (ACT_LINES[a] && (ALWAYS.has(a) || Math.random() < 0.6)) talk(pick(ACT_LINES[a]))
+  }, [talk])
+  // room sound: your own switch (also mutes the TV)
+  const [sound, setSound] = useState(roomSound.get())
+  useEffect(() => { if (say) roomSfx('chirp') }, [say])
 
   // ---------- the TV
   const [channel, setChannel] = useState(() => Math.min(CHANNELS.length - 1, Math.max(0, Number(localStorage.getItem('zeet:tv-ch') || 0))))
@@ -270,15 +291,16 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
     if (!v) return
     if (!air) { v.pause(); v.removeAttribute('src'); v.load(); return }
     if (v.dataset.url !== air.url) { v.dataset.url = air.url; v.src = air.url; v.currentTime = air.at }
-    v.muted = muted
+    v.muted = muted || !roomSound.get()
     v.play().catch(() => { v.muted = true; setMuted(true); v.play().catch(() => {}) })
   }, [tvMode, channel, muted])
   useEffect(() => { tune() }, [tvMode, channel])
-  useEffect(() => { if (video.current) video.current.muted = muted }, [muted])
+  useEffect(() => { if (video.current) video.current.muted = muted || !sound }, [muted, sound])
   const chName = CHANNELS[channel].name
 
   // ---------- the gang: who's in the room (presence) and room chat
-  const [here, setHere] = useState<{ id: string; name: string; color: string }[]>([])
+  type Here = { id: string; name: string; color: string; bc?: string; bs?: string }
+  const [here, setHere] = useState<Here[]>([])
   const [msgs, setMsgs] = useState<RoomMsg[]>([])
   const [said, setSaid] = useState<Record<string, { text: string; at: number }>>({})
   const [text, setText] = useState('')
@@ -293,9 +315,14 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
       if (!alive) { sb.removeChannel(ch); return }
       pres = ch
       ch.on('presence', { event: 'sync' }, () => {
-        const st = ch.presenceState() as Record<string, { id: string; name: string; color: string }[]>
+        const st = ch.presenceState() as Record<string, Here[]>
         setHere(Object.values(st).map((v) => v[0]).filter(Boolean))
-      }).subscribe((status) => { if (status === 'SUBSCRIBED') ch.track({ id: me.id, name: me.display_name, color: me.color || '#b026ff' }) })
+      }).subscribe(async (status) => {
+        if (status !== 'SUBSCRIBED') return
+        // your bot shows up looking like your bot
+        const b = await myBot().catch(() => null)
+        ch.track({ id: me.id, name: me.display_name, color: me.color || '#b026ff', bc: b?.color || me.color || '#b026ff', bs: b?.style || 'classic' })
+      })
     })
     roomMsgs(owner.id).then((m) => alive && setMsgs(m), () => {})
     const live = sb.channel('zt-botroom-msgs-' + owner.id + '-' + Math.random().toString(36).slice(2, 6))
@@ -310,7 +337,7 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
   }, [owner.id, me?.id])
   // bubbles fade after a few seconds
   const now = useTick(1000)
-  const guests: Guest[] = useMemo(() => here.filter((h) => h.id !== owner.id).map((h) => ({ id: h.id, color: h.color, talking: !!said[h.id] && now - said[h.id].at < 5000 })), [here, said, now, owner.id])
+  const guests: Guest[] = useMemo(() => here.filter((h) => h.id !== owner.id).map((h) => ({ id: h.id, color: h.bc || h.color, style: h.bs, talking: !!said[h.id] && now - said[h.id].at < 5000 })), [here, said, now, owner.id])
   const send = async () => {
     const t = text.trim(); if (!t) return
     setText('')
@@ -351,10 +378,10 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
   }
   // the console the first time: save it so your gang sees it too
   useEffect(() => { if (mine && JSON.stringify(saved) !== JSON.stringify(full(owner.layout))) saveLayout(saved).catch(() => {}) }, [])
-  const botColor = owner.color || '#b026ff'
+  const botColor = owner.botColor
   const name = owner.bot
   const nameOf = (id: string) => (id === me?.id ? 'You' : here.find((h) => h.id === id)?.name || msgs.find((m) => m.user_id === id)?.name || 'Someone')
-  const togglePanel = (p: 'tv' | 'gang' | 'door') => { setPanel((x) => (x === p ? null : p)); if (p === 'gang') setUnread(0) }
+  const togglePanel = (p: 'tv' | 'gang' | 'door' | 'look') => { setPanel((x) => (x === p ? null : p)); if (p === 'gang') setUnread(0) }
   useBack(!!panel, () => setPanel(null))
   useBack(!!chat, () => setChat(null))
 
@@ -367,15 +394,17 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
         {!decor && <button className={'btn small' + (panel === 'tv' ? '' : ' ghost')} aria-label="TV remote" onClick={() => togglePanel('tv')}><Ico i={Tv} /></button>}
         {!decor && mine && <button className="btn ghost small" aria-label={'Talk to ' + name} onClick={() => setChat('chat')}><Ico i={MessageCircle} /></button>}
         {!decor && mine && <button className="btn ghost small" onClick={() => setChat('memory')} aria-label="Bot memory"><Ico i={Brain} /></button>}
+        {!decor && mine && <button className={'btn small' + (panel === 'look' ? '' : ' ghost')} aria-label="Bot look" onClick={() => togglePanel('look')}><Ico i={Palette} /></button>}
+        <button className="btn ghost small" aria-label={sound ? 'Room sound off' : 'Room sound on'} aria-pressed={sound} title={sound ? 'Room sound is on' : 'Room sound is off'} onClick={() => { roomSound.set(!sound); setSound(!sound); if (!sound) roomSfx('pop') }}><Ico i={sound ? Volume2 : VolumeX} /></button>
         {mine && <button className={'btn small' + (decor ? '' : ' ghost')} aria-label={decor ? 'Cancel decorating' : 'Decorate'} onClick={() => { if (decor && dirty) setLayout(saved); setDecor(!decor); setSel(null); setPanel(null) }}><Ico i={decor ? X : Paintbrush} /><span className="lbl"> {decor ? 'Cancel' : 'Decorate'}</span></button>}
       </div>
 
       <div className="botroom-stage">
         <div ref={tvEl} className="botroom-tv" style={{ display: 'none' }}><video ref={video} playsInline muted preload="none" onEnded={tune} onError={() => setTimeout(tune, 3000)} /></div>
         <Suspense fallback={<div className="botroom-gate"><div className="sub">Building the room…</div></div>}>
-          <View layout={layout} botColor={botColor} decorating={decor} selected={sel} onSelect={setSel}
+          <View key={botColor + owner.style} layout={layout} botColor={botColor} botStyle={owner.style} socials={owner.socials} decorating={decor} selected={sel} onSelect={setSel}
             onMove={(id, x, z) => patch(id, { x, z })} onBotTap={() => { if (!decor) { muse() } }} onAct={onAct} bubble={bubble} talking={!!say}
-            grow={grow} tv={tv} tvEl={tvEl} onTv={setTvMode} guests={guests} guestEls={guestEls} onDoor={() => setPanel('door')} />
+            grow={grow} tv={tv} tvEl={tvEl} onTv={setTvMode} guests={guests} guestEls={guestEls} onDoor={() => { roomSfx('door'); setPanel('door') }} />
         </Suspense>
         <div ref={bubble} className={'botroom-bubble' + (say ? ' on' : '')} aria-live="polite">{say}</div>
         {guests.map((g) => {
@@ -384,6 +413,8 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
         })}
         {tvMode !== 'off' && !panel && !decor && <button className="botroom-onair" onClick={() => setPanel('tv')}><Ico i={Tv} /> {tvMode === 'console' ? 'ZeeT Station' : chName}</button>}
       </div>
+
+      {panel === 'look' && mine && <LookPanel name={name} color={botColor} style={owner.style} onClose={() => setPanel(null)} onLook={(c, st) => { onLook(c, st); talk(pick(LOOK_LINES)) }} />}
 
       {panel === 'tv' && (
         <div className="botroom-panel botroom-remote">
@@ -396,7 +427,7 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
             <button className="btn small ghost" aria-label="Channel down" onClick={() => { setChannel((c) => (c + CHANNELS.length - 1) % CHANNELS.length); setPower(true) }}><Ico i={ChevronDown} /></button>
             <div className="grow center"><b>{channel + 1}</b> <span className="small">{chName}</span></div>
             <button className="btn small ghost" aria-label="Channel up" onClick={() => { setChannel((c) => (c + 1) % CHANNELS.length); setPower(true) }}><Ico i={ChevronUp} /></button>
-            <button className="btn small ghost" aria-label={muted ? 'Sound on' : 'Sound off'} onClick={() => { setMuted(!muted); if (video.current) { video.current.muted = !muted; video.current.play().catch(() => {}) } }}><Ico i={muted ? VolumeX : Volume2} /></button>
+            <button className="btn small ghost" aria-label={muted ? 'Sound on' : 'Sound off'} onClick={() => { if (muted && !sound) { roomSound.set(true); setSound(true) } setMuted(!muted); if (video.current) { video.current.muted = !muted; video.current.play().catch(() => {}) } }}><Ico i={muted ? VolumeX : Volume2} /></button>
           </div>
           <div className="botroom-chans">
             {CHANNELS.map((c, i) => <button key={c.name} className={'chip small' + (i === channel ? ' on' : '')} onClick={() => { setChannel(i); setPower(true) }}>{i + 1} · {c.name}</button>)}
@@ -553,6 +584,34 @@ function GangDoors({ mine, here, friends = [] }: { mine: boolean; here?: string;
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+/** pick your bot's look: 5 styles and a color (saves right away, everyone sees it) */
+function LookPanel({ name, color, style, onClose, onLook }: { name: string; color: string; style: string; onClose: () => void; onLook: (c: string, s: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  const pickT = useRef(0)
+  const set = async (c: string, st: string) => {
+    if (busy || (c === color && st === style)) return
+    setBusy(true)
+    try { const b = await saveLook(c, st); onLook(b.color || c, b.style || st) } catch (e) { toast((e as Error).message, '⚠️') }
+    setBusy(false)
+  }
+  return (
+    <div className="botroom-panel botroom-look" role="dialog" aria-label="Bot look">
+      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+        <b className="grow"><Ico i={Palette} /> {name}’s look</b>
+        <button className="iconbtn" aria-label="Close the look picker" onClick={onClose}><Ico i={X} /></button>
+      </div>
+      <div className="sub small" style={{ margin: '4px 0 8px' }}>Your gang sees this when your bot visits them.</div>
+      <div className="botroom-styles" role="radiogroup" aria-label="Style">
+        {BOT_STYLES.map((s) => <button key={s.id} role="radio" aria-checked={style === s.id} className={'chip small' + (style === s.id ? ' on' : '')} title={s.about} disabled={busy} onClick={() => set(color, s.id)}>{s.name}</button>)}
+      </div>
+      <div className="botroom-swatches" role="radiogroup" aria-label="Color">
+        {BOT_COLORS.map((c) => <button key={c} role="radio" aria-checked={color === c} aria-label={'Color ' + c} className={'botlook-swatch' + (color === c ? ' on' : '')} style={{ background: c }} disabled={busy} onClick={() => set(c, style)} />)}
+        <label className="botlook-swatch custom" title="Pick your own"><Ico i={Plus} /><input type="color" aria-label="Your own color" defaultValue={color} onChange={(e) => { const v = e.target.value.toLowerCase(); clearTimeout(pickT.current); pickT.current = window.setTimeout(() => set(v, style), 500) }} /></label>
+      </div>
     </div>
   )
 }

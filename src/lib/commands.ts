@@ -90,7 +90,7 @@ export async function customCommands(force = false, roomId?: string): Promise<Cu
 }
 export const dropCustomCache = () => (customCache.at = 0)
 
-export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number; in_rooms?: boolean; verify_state?: 'none' | 'asked' | 'verified' | 'declined'; verify_note?: string | null; unlocked?: boolean; locked?: boolean }
+export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number; in_rooms?: boolean; verify_state?: 'none' | 'asked' | 'verified' | 'declined'; verify_note?: string | null; unlocked?: boolean; locked?: boolean; color?: string | null; style?: string | null }
 /** before you buy its key, your own bot is asleep and ZeeT Bot (the app's bot) does everything */
 export const ZEET_BOT: Bot = { name: 'ZeeT Bot', face: 'bot', vibe: 'hype', xp: 0, locked: true }
 let botCache: Bot | null = null
@@ -103,6 +103,13 @@ export async function myBot(force = false): Promise<Bot> {
 }
 export async function saveBot(b: Partial<Bot>) {
   const { data, error } = await sb.rpc('zt_bot_set', { p_name: b.name ?? null, p_face: b.face ?? null, p_vibe: b.vibe ?? null })
+  if (error) throw error
+  botCache = data as Bot
+  return botCache
+}
+/** your bot's look: a color and one of 5 styles (only once it's unlocked) */
+export async function saveLook(color: string | null, style: string | null) {
+  const { data, error } = await sb.rpc('zt_bot_look', { p_color: color, p_style: style })
   if (error) throw error
   botCache = data as Bot
   return botCache

@@ -1,0 +1,4 @@
+-- v0.29.0 (posted at release)
+insert into public.zt_updates (version, title, items) values
+('0.29.0', 'Your bot, your drip', '[{"k":"new","t":"Give your bot a new look: 5 styles (Classic, Bubble, Blocky, Kitty, Astro) and any color you want. Tap the palette in your Bot Room. Your gang sees it when your bot visits"},{"k":"new","t":"Room sound: little robot blips when your bot talks, plus clicks, purrs, bubbles, music and more. Turn it on or off with the speaker button"},{"k":"new","t":"Your bot sometimes pulls up your socials on its computer and hypes them"},{"k":"new","t":"The ZeeT Station stands next to the TV now, with just the controller on the coffee table. New rooms can buy it in the shop. Already have one? It''s still yours, free"},{"k":"fix","t":"Your own commands now say they came from you. Your bot just does the work"}]')
+on conflict (version) do nothing;

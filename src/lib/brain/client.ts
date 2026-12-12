@@ -126,7 +126,7 @@ const rpcOk = async <T,>(fn: string, args?: Record<string, unknown>): Promise<T>
 }
 export type GangRoom = { id: string; name: string; handle: string; avatar: string; avatar_url: string | null; color: string; bot: string }
 export const gangRooms = () => rpcOk<GangRoom[]>('zt_gang_rooms').then((r) => r || [])
-export type Visit = { id: string; name: string; color: string; bought_at: string; layout: RoomLayout; bot: { name: string; face: string; vibe: string } }
+export type Visit = { id: string; name: string; color: string; bought_at: string; layout: RoomLayout; socials?: { id: string; handle: string }[]; bot: { name: string; face: string; vibe: string; color?: string | null; style?: string } }
 export const visitRoom = (owner: string) => rpcOk<Visit>('zt_bot_room_visit', { p_owner: owner })
 export const inviteToRoom = (friend: string) => rpcOk('zt_botroom_invite', { p_friend: friend })
 export type RoomMsg = { id: number; owner_id: string; user_id: string; name: string; color: string; text: string; created_at: string }

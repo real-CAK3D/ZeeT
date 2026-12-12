@@ -8,16 +8,21 @@ import type { RoomItem, RoomLayout } from '../../lib/brain/client'
 import { buildItem, buildShell, cat, snapWall, roomHour, phaseOf, HALF, DEFAULT_LAYOUT, LAMPS, TABLE_TOP, type Act, type Built, type Phase, type Screen } from './scene'
 import { drawConsole, drawSky, drawWeather } from './screens'
 import type { Weather } from '../../lib/weather'
+import { SOCIALS } from '../../lib/levels'
 import { buildBot, faceTex, setJ, keepLevel, mix, STAND, SIT, LIE, TUCK, CROUCH, JKEYS, HIP, type J, type Prop, type Mood } from './bot'
 import { makeGrid, findPath, type Box, type Pt } from './path'
 
-export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on' | `item:${string}`
+export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on' | `item:${string}` | `social:${string}`
 /** a gang member's bot hanging out in the room */
-export type Guest = { id: string; color: string; talking: boolean }
+export type Guest = { id: string; color: string; style?: string; talking: boolean }
 export type TvMode = 'off' | 'video' | 'weather' | 'console'
 export type ViewProps = {
   layout: RoomLayout
   botColor: string
+  /** one of BOT_STYLES */
+  botStyle?: string
+  /** the owner's socials (from their profile): the bot sometimes pulls one up on its computer */
+  socials?: { id: string; handle: string }[]
   decorating: boolean
   selected: string | null
   onSelect: (id: string | null) => void
@@ -148,10 +153,14 @@ export default function BotRoomView(props: ViewProps) {
         const c = cat(it.type)
         if (b.grow) b.grow.scale.setScalar(0.35 + 0.65 * Math.min(1, Math.max(0, live.current.grow ?? 1)))
         if (b.sky) { b.sky.map = skyT.t; b.sky.needsUpdate = true }
-        if (it.type === 'game_console') {
-          // it sits on a table if there's one right there
-          const tb = L.items.filter((o) => TABLE_TOP[o.type] && Math.hypot(o.x - it.x, o.z - it.z) < 1.1).sort((p, q) => Math.hypot(p.x - it.x, p.z - it.z) - Math.hypot(q.x - it.x, q.z - it.z))[0]
-          if (tb) b.group.position.y = TABLE_TOP[tb.type]
+        if (it.type === 'game_console' && b.pad) {
+          // the console stands by the TV; its controller waits on the closest coffee table (if there's one in the room)
+          const tb = L.items.filter((o) => TABLE_TOP[o.type]).sort((p, q) => (p.type === 'coffee_table' ? 0 : 1) - (q.type === 'coffee_table' ? 0 : 1) || Math.hypot(p.x - it.x, p.z - it.z) - Math.hypot(q.x - it.x, q.z - it.z))[0]
+          if (tb) {
+            const pad = b.pad
+            b.group.remove(pad); room.add(pad)
+            pad.position.set(tb.x + 0.15, TABLE_TOP[tb.type] + 0.025, tb.z + 0.1); pad.rotation.y = -tb.rot * (Math.PI / 2) + 0.35
+          }
         }
         if (c?.spot) {
           const a = -it.rot * (Math.PI / 2)
@@ -192,7 +201,7 @@ export default function BotRoomView(props: ViewProps) {
 
     // ---------- the bot
     const accent = full(live.current.layout).accent
-    const rig = buildBot(live.current.botColor, accent)
+    const rig = buildBot(live.current.botColor, accent, live.current.botStyle)
     scene.add(rig.root)
     const MOODS: Mood[] = ['look', 'blink', 'happy', 'sleep', 'love', 'tired', 'talk', 'wow']
     const faces = Object.fromEntries(MOODS.map((m) => [m, faceTex(m, m === "love" ? "#ff9fd9" : "#9ff7ff")])) as unknown as Record<Mood, THREE.Texture>
@@ -280,7 +289,10 @@ export default function BotRoomView(props: ViewProps) {
         case 'computer': case 'game': {
           if (!b) break
           const arcade = T === 'arcade', seated = sp.seat > 0, m0 = b.mouse?.position.clone()
-          S.push({ d: 0.8, pose: midway({ sRx: seated ? -1.05 : -1.25, eR: -0.35 }), at: once(() => (b.state.on = true), 0.5) })
+          // now and then it pulls up one of your socials on the computer
+          const soc = live.current.socials?.filter((x) => x.handle.trim() && SOCIALS.some((y) => y.id === x.id)) || []
+          const pickSoc = sp.act === 'computer' && soc.length && Math.random() < 0.55 ? soc[Math.floor(Math.random() * soc.length)] : null
+          S.push({ d: 0.8, pose: midway({ sRx: seated ? -1.05 : -1.25, eR: -0.35 }), at: once(() => { b.state.on = true; pcSocial = pickSoc; if (pickSoc) say(`social:${pickSoc.id}`) }, 0.5) })
           S.push({
             d: long, mood: sp.act === 'game' ? 'happy' : 'look',
             pose: (_u, t) => arcade
@@ -289,7 +301,7 @@ export default function BotRoomView(props: ViewProps) {
             at: (_u, t) => { if (b.mouse && m0) b.mouse.position.set(m0.x + Math.sin(t / 420) * 0.04, m0.y, m0.z + Math.cos(t / 610) * 0.03) },
             end: () => { if (b.mouse && m0) b.mouse.position.copy(m0) },
           })
-          S.push({ d: 0.7, exit: true, pose: midway({ sRx: -1.05, eR: -0.35 }), at: once(() => (b.state.on = false), 0.5) })
+          S.push({ d: 0.7, exit: true, pose: midway({ sRx: -1.05, eR: -0.35 }), at: once(() => { b.state.on = false; pcSocial = null }, 0.5) })
           break
         }
         case 'coffee': {
@@ -442,6 +454,7 @@ export default function BotRoomView(props: ViewProps) {
     // where the video shows through: this material clears the canvas to see-through, so the <video> under it shows
     const HOLE = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending })
     let tvMode: TvMode = 'off', videoOn: Screen | null = null
+    let pcSocial: { id: string; handle: string } | null = null
     const draw = (k: keyof typeof tex, t: number) => {
       const T = tex[k]; if (T.at === t) return T.t; T.at = t
       const x = T.x, w = T.c.width, h = T.c.height
@@ -451,6 +464,8 @@ export default function BotRoomView(props: ViewProps) {
         x.fillStyle = g; x.fillRect(0, 0, w, h)
         x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(80 + Math.sin(t / 500) * 50, 50 + Math.cos(t / 300) * 15, 10, 0, Math.PI * 2); x.fill()
         x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, 78, w, 12)
+      } else if (k === 'pc' && pcSocial) {
+        drawSocial(x, w, h, t, pcSocial)
       } else if (k === 'pc') {
         x.fillStyle = '#0e0b16'; x.fillRect(0, 0, w, h); x.fillStyle = '#b026ff'; x.fillRect(0, 0, w, 10)
         const lines = Math.floor(t / 180) % 14
@@ -581,7 +596,7 @@ export default function BotRoomView(props: ViewProps) {
       a.path = findPath(grid, { x: a.x, z: a.z }, to); a.mode = 'walk'; a.y = 0; a.hop = 0
     }
     const addGuest = (g: Guest) => {
-      const rig = buildBot(g.color, full(live.current.layout).accent)
+      const rig = buildBot(g.color, full(live.current.layout).accent, g.style)
       rig.face.map = faces.look
       scene.add(rig.root)
       const p = doorIn()
@@ -908,4 +923,29 @@ export default function BotRoomView(props: ViewProps) {
   useEffect(() => { api.current?.rebuild(props.layout) }, [props.layout])
   useEffect(() => { api.current?.select(props.selected) }, [props.selected])
   return <div ref={host} className="botroom-canvas" />
+}
+
+/** a made-up profile page for one of your socials (no real site, no logos): your handle, a bio bar and a scrolling post grid */
+export function drawSocial(x: CanvasRenderingContext2D, w: number, h: number, t: number, s: { id: string; handle: string }) {
+  const so = SOCIALS.find((y) => y.id === s.id)!
+  const col = so.color === '#111' || so.color === '#333' ? '#8b5cf6' : so.color
+  x.fillStyle = '#f6f4fb'; x.fillRect(0, 0, w, h)
+  x.fillStyle = col; x.fillRect(0, 0, w, 11)
+  x.fillStyle = so.color === '#fffc00' ? '#111' : '#fff'; x.font = 'bold 8px sans-serif'; x.fillText(so.name, 5, 8.5)
+  // you
+  x.fillStyle = col; x.beginPath(); x.arc(16, 25, 9, 0, Math.PI * 2); x.fill()
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 23, 3.5, 0, Math.PI * 2); x.fill(); x.fillRect(11, 28, 10, 3)
+  const handle = (s.id === 'website' ? s.handle : '@' + s.handle.replace(/^@/, '')).slice(0, 22)
+  x.fillStyle = '#1d1726'; x.font = 'bold 9px sans-serif'; x.fillText(handle, 30, 24)
+  x.fillStyle = '#9a92ad'; x.fillRect(30, 28, 60, 2.5); x.fillRect(30, 32, 40, 2.5)
+  // posts scroll by
+  const off = (t / 40) % 34
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    const y = 40 + r * 34 - off; if (y > h || y < 36 - 34) continue
+    const hue = ((r * 4 + c) * 47 + Math.floor((t / 40) / 34) * 20) % 360
+    x.fillStyle = `hsl(${hue},65%,${60 + ((r + c) % 2) * 10}%)`; x.fillRect(4 + c * 38, Math.max(38, y), 36, Math.min(32, y + 32 - Math.max(38, y)))
+  }
+  // a heart pops now and then
+  const p = (t % 2600) / 2600
+  if (p < 0.4) { x.fillStyle = `rgba(255,60,120,${1 - p / 0.4})`; const hx = 120, hy = 70 - p * 30; x.beginPath(); x.arc(hx - 3, hy, 3.5, 0, Math.PI * 2); x.arc(hx + 3, hy, 3.5, 0, Math.PI * 2); x.fill(); x.beginPath(); x.moveTo(hx - 6.5, hy + 1); x.lineTo(hx, hy + 8); x.lineTo(hx + 6.5, hy + 1); x.fill() }
 }

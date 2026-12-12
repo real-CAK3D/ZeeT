@@ -34,7 +34,20 @@ function rb(p: THREE.Object3D, w: number, h: number, d: number, m: THREE.Materia
 function ball(p: THREE.Object3D, r: number, m: THREE.Material, x: number, y: number, z: number) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); s.position.set(x, y, z); s.castShadow = true; p.add(s); return s }
 const grp = (p: THREE.Object3D, x: number, y: number, z: number) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g }
 
-export function buildBot(color: string, accent: string): Rig {
+/** the 5 looks your bot can have (v0.29) */
+export const BOT_STYLES = [
+  { id: 'classic', name: 'Classic', about: 'The OG: screen face, round ears, antenna' },
+  { id: 'bubble', name: 'Bubble', about: 'Round and squishy with a glass dome' },
+  { id: 'blocky', name: 'Blocky', about: 'Sharp corners, bolts and two antennas' },
+  { id: 'kitty', name: 'Kitty', about: 'Cat ears and a swishy tail' },
+  { id: 'astro', name: 'Astro', about: 'Space helmet, jetpack and a fin' },
+] as const
+export type BotStyle = (typeof BOT_STYLES)[number]['id']
+/** colors to pick from (or pick your own) */
+export const BOT_COLORS = ['#b026ff', '#3a6ee8', '#2fd1c5', '#22c55e', '#ffd36e', '#ff7a1a', '#ff3b3b', '#ff4fa3', '#f3f0ff', '#8b8a9b', '#2a2438', '#8b5a2b']
+
+export function buildBot(color: string, accent: string, style: string = 'classic'): Rig {
+  const st = (BOT_STYLES.some((x) => x.id === style) ? style : 'classic') as BotStyle
   const root = new THREE.Group(); root.rotation.order = 'YXZ'
   const body = std(color, 0.35, { metalness: 0.25 })
   const light = std(shade(color, 1.35), 0.4, { metalness: 0.15 })
@@ -59,28 +72,74 @@ export function buildBot(color: string, accent: string): Rig {
 
   // torso (bends at the spine), with a glowing heart light, belly plate, belt and a little battery pack
   const torso = grp(hips, 0, 0.06, 0)
-  rb(torso, 0.56, 0.5, 0.38, body, 0, 0.27, 0, 0.14)
+  if (st === 'bubble') { const tb = ball(torso, 0.3, body, 0, 0.27, 0); tb.scale.set(1, 0.9, 0.72) }
+  else rb(torso, 0.56, 0.5, 0.38, body, 0, 0.27, 0, st === 'blocky' ? 0.03 : 0.14)
   rb(torso, 0.34, 0.28, 0.04, light, 0, 0.22, 0.18, 0.06)
   const heart = glow(accent)
   const hm = new THREE.Mesh(new THREE.CircleGeometry(0.055, 20), heart); hm.position.set(0, 0.33, 0.203); torso.add(hm)
   rb(torso, 0.58, 0.05, 0.4, acc, 0, 0.05, 0, 0.02)
-  rb(torso, 0.3, 0.28, 0.1, dark, 0, 0.3, -0.22, 0.04)
+  if (st === 'astro') {
+    // jetpack: two tanks and little flames
+    for (const sx of [-1, 1]) { const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.34, 14), std('#d9d6e3', 0.3, { metalness: 0.5 })); tank.position.set(sx * 0.1, 0.3, -0.26); tank.castShadow = true; torso.add(tank)
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 10), glow('#ffb347')); fl.rotation.x = Math.PI; fl.position.set(sx * 0.1, 0.07, -0.26); torso.add(fl) }
+  } else rb(torso, 0.3, 0.28, 0.1, dark, 0, 0.3, -0.22, 0.04)
   const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.025), glow(accent)); strip.position.set(0, 0.36, -0.271); strip.rotation.y = Math.PI; torso.add(strip)
 
   // head on a neck: screen face, ears that glow, a ridge on top and an antenna
   const head = grp(torso, 0, 0.53, 0)
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 12), dark); neck.position.y = 0.03; head.add(neck)
-  rb(head, 0.68, 0.5, 0.5, body, 0, 0.3, 0, 0.17)
-  rb(head, 0.56, 0.37, 0.04, std('#07050c', 0.15, { metalness: 0.4 }), 0, 0.29, 0.24, 0.1)
   const face = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true })
+  const tip = glow(accent)
+  const screenM = std('#07050c', 0.15, { metalness: 0.4 })
+  const ears = (r = 0.1) => { for (const sx of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.07, 20), acc); ear.rotation.z = Math.PI / 2; ear.position.set(sx * 0.36, 0.29, 0); ear.castShadow = true; head.add(ear)
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.6, 0.012, 8, 24), glow(accent)); ring.rotation.y = Math.PI / 2; ring.position.set(sx * 0.4, 0.29, 0); head.add(ring) } }
+  const antenna = (x: number, rz: number) => { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.18, 8), dark); a.position.set(x, 0.62, -0.05); a.rotation.z = rz; head.add(a); ball(head, 0.045, tip, x + Math.sin(-rz) * 0.09, 0.71, -0.05) }
   const fm = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.33), face); fm.position.set(0, 0.29, 0.263); head.add(fm)
-  for (const sx of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 20), acc); ear.rotation.z = Math.PI / 2; ear.position.set(sx * 0.36, 0.29, 0); ear.castShadow = true; head.add(ear)
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 8, 24), glow(accent)); ring.rotation.y = Math.PI / 2; ring.position.set(sx * 0.4, 0.29, 0); head.add(ring)
+  if (st === 'bubble') {
+    const hb = ball(head, 0.36, body, 0, 0.3, 0); hb.scale.set(1, 0.82, 0.74)
+    const scr = new THREE.Mesh(new THREE.CircleGeometry(0.21, 28), screenM); scr.scale.set(1.25, 0.85, 1); scr.position.set(0, 0.29, 0.262); head.add(scr)
+    fm.position.z = 0.268; fm.scale.set(0.9, 0.9, 1)
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.45, roughness: 0.05 })); dome.position.set(0, 0.52, 0); head.add(dome)
+    ball(head, 0.06, tip, 0, 0.57, 0)
+    for (const sx of [-1, 1]) ball(head, 0.07, acc, sx * 0.36, 0.29, 0)
+  } else if (st === 'blocky') {
+    rb(head, 0.7, 0.52, 0.5, body, 0, 0.3, 0, 0.025)
+    rb(head, 0.58, 0.38, 0.04, screenM, 0, 0.29, 0.24, 0.015)
+    for (const sx of [-1, 1]) { rb(head, 0.08, 0.16, 0.16, acc, sx * 0.38, 0.29, 0, 0.01); const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 6), std('#d9d6e3', 0.3, { metalness: 0.6 })); bolt.rotation.z = Math.PI / 2; bolt.position.set(sx * 0.44, 0.29, 0); head.add(bolt) }
+    antenna(-0.18, 0.2); antenna(0.18, -0.2)
+  } else if (st === 'astro') {
+    rb(head, 0.68, 0.5, 0.5, body, 0, 0.3, 0, 0.17)
+    rb(head, 0.56, 0.37, 0.04, screenM, 0, 0.29, 0.24, 0.1)
+    // helmet ring and a fin on top
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 10, 32), std('#d9d6e3', 0.3, { metalness: 0.5 })); ring.position.set(0, 0.29, 0.2); ring.scale.set(1, 0.78, 1); head.add(ring)
+    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2.2), new THREE.MeshStandardMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.18, roughness: 0.05 })); visor.rotation.x = Math.PI / 2; visor.position.set(0, 0.29, 0.05); visor.scale.set(1, 1, 0.55); head.add(visor)
+    rb(head, 0.05, 0.16, 0.3, acc, 0, 0.6, -0.04, 0.02)
+    ball(head, 0.035, tip, 0, 0.69, 0.09)
+    ears(0.08)
+  } else {
+    rb(head, 0.68, 0.5, 0.5, body, 0, 0.3, 0, 0.17)
+    rb(head, 0.56, 0.37, 0.04, screenM, 0, 0.29, 0.24, 0.1)
+    if (st === 'kitty') {
+      for (const sx of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 4), body); ear.position.set(sx * 0.22, 0.62, 0); ear.rotation.set(0, Math.PI / 4, sx * -0.3); ear.castShadow = true; head.add(ear)
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.12, 4), glow(accent)); inner.position.set(sx * 0.22, 0.6, 0.035); inner.rotation.set(0, Math.PI / 4, sx * -0.3); head.add(inner)
+      }
+      // whiskers glow on the face screen edges
+      for (const sx of [-1, 1]) for (const dy of [-0.03, 0.03]) { const wk = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.01), glow(accent)); wk.position.set(sx * 0.33, 0.24 + dy, 0.26); wk.rotation.z = sx * dy * 3; head.add(wk) }
+    } else {
+      ears()
+      rb(head, 0.12, 0.05, 0.36, acc, 0, 0.56, -0.02, 0.02)
+      antenna(0.14, -0.25)
+    }
   }
-  rb(head, 0.12, 0.05, 0.36, acc, 0, 0.56, -0.02, 0.02)
-  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.18, 8), dark); ant.position.set(0.14, 0.62, -0.05); ant.rotation.z = -0.25; head.add(ant)
-  const tip = glow(accent); ball(head, 0.045, tip, 0.165, 0.71, -0.05)
+  if (st === 'kitty') {
+    // a curvy tail off the hips
+    const tail = grp(hips, 0, 0.02, -0.16)
+    const pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.05, -0.18), new THREE.Vector3(0.05, 0.25, -0.28), new THREE.Vector3(0.02, 0.42, -0.22)]
+    const tm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.035, 8), body); tm.castShadow = true; tail.add(tm)
+    ball(tail, 0.05, acc, 0.02, 0.42, -0.22)
+  }
 
   // arms: shoulder ball -> upper arm -> elbow -> forearm -> round hand
   const arm = (sx: number) => {

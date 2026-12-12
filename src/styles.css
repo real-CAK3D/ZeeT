@@ -1666,3 +1666,15 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .botroom-tile.away { opacity: .5; cursor: default; }
 .botroom-tile.away .botroom-tile-price { color: var(--sub, #b9b0cc); font-weight: 600; }
 .botroom-shopnote { grid-column: 1 / -1; padding: 4px 2px; }
+
+/* v0.29: your own commands' cards are from you; your bot did it */
+.gcard-via { display: inline-flex; align-items: center; gap: 4px; font-size: .74em; color: var(--sub, #b9b0cc); padding: 2px 7px 2px 3px; border-radius: 999px; background: rgba(255,255,255,.06); }
+.gcard-via .bot-av-custom { border-radius: 50%; }
+
+/* v0.29: your bot's look */
+.botroom-styles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.botroom-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.botlook-swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,.18); cursor: pointer; padding: 0; position: relative; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+.botlook-swatch.on { border-color: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
+.botlook-swatch.custom { background: conic-gradient(#ff3b3b, #ffd36e, #22c55e, #2fd1c5, #3a6ee8, #b026ff, #ff3b3b); }
+.botlook-swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
