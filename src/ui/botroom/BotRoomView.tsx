@@ -547,6 +547,8 @@ export default function BotRoomView(props: ViewProps) {
       if (!el) return
       const s = videoOn
       if (!s) { el.style.display = 'none'; return }
+      // the camera moved this frame: refresh its matrices now (render() would do it too late, so the video lagged behind)
+      camera.updateMatrixWorld()
       s.mesh.updateMatrixWorld()
       nrm.set(0, 0, 1).transformDirection(s.mesh.matrixWorld)
       s.mesh.getWorldPosition(toCam); toCam.subVectors(camera.position, toCam)

@@ -160,7 +160,6 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         <div className={'pc-header' + (p.flair?.header_fx ? ' has-fx' : '')} style={p.header_url && !p.flair?.header_fx ? { backgroundImage: `url(${p.header_url})` } : undefined}>
           {!p.flair?.header_fx && !p.header_url && <div className="pc-header-art" />}
           <button className="iconbtn pc-close" onClick={onClose} aria-label="Close">✕</button>
-          <button className={'iconbtn pc-shine' + (shine ? ' on' : '')} onClick={() => settings.set({ holoShine: !shine })} aria-label={shine ? 'Turn holo shine off' : 'Turn holo shine on'} title="Holo shine"><Ico e="✨" /></button>
           {p.active_streak > 1 && (
             <motion.div className="pc-streak" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.35, type: 'spring' }}>
               <Ico e="🔥" /> {p.active_streak}
@@ -293,7 +292,9 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
             </>
           )}
         </div>
-        <div className="pc-fliprow">{flipBtn('Flip for stats, badges & gifts')}</div>
+        <div className="pc-fliprow">
+          {flipBtn('Flip for stats, badges & gifts')}
+        </div>
       </div>
   )
 
@@ -478,6 +479,8 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
           idle={false}
           tiltMax={anim && shine ? tune.tilt : 4}
         />
+        {/* the holo switch lives in the card's lower-left corner */}
+        <button className={'iconbtn pc-shine' + (shine ? ' on' : '')} onClick={() => settings.set({ holoShine: !shine })} aria-label={shine ? 'Turn holo shine off' : 'Turn holo shine on'} title="Holo shine"><Ico e="✨" /></button>
       </motion.div>
       {!isMe && <GiftSheet open={giftOpen} onClose={() => setGiftOpen(false)} to={p} onSent={load} />}
       {!isMe && reportOpen && <ReportSheet target={p} onClose={() => setReportOpen(false)} />}

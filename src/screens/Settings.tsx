@@ -233,7 +233,7 @@ function ImagesEditor() {
           <Avatar emoji={me.avatar} color={me.color} size={76} url={me.avatar_url} flair={me.flair} />
           <span className="imged-cam">{busy === 'avatar' ? <Ico e="⏳" /> : <Ico e="📷" />}</span>
         </label>
-        <div className="row wrap" style={{ gap: 6 }}>
+        <div className="row wrap" style={{ gap: 6, marginTop: 42 }}>
           {me.avatar_url && <button className="chip" onClick={() => setCrop({ kind: 'avatar', src: me.avatar_url! })}><Ico e="✂️" /> Adjust picture</button>}
           {me.header_url && <button className="chip" onClick={() => setCrop({ kind: 'header', src: me.header_url! })}><Ico e="✂️" /> Adjust header</button>}
           <button className="chip" onClick={() => setBitmoji(true)}><Ico e="🙂" /> Use my Bitmoji</button>

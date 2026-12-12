@@ -185,7 +185,7 @@ export function Helper({ hidden }: { hidden?: boolean }) {
 
   if (!show) return null
   return (
-    <div className={'helper' + (line ? ' up' : '') + (pos ? ' moved' : '') + (high ? ' high' : '') + (right ? ' right' : '')} data-help-ui style={pos ? { left: pos.x, bottom: pos.y } : undefined}>
+    <div className={'helper' + (line ? ' up' : '') + (pos ? ' moved' : '') + (high ? ' high' : '') + (right ? ' right' : '')} data-help-ui style={pos ? (right ? { left: 'auto', right: Math.max(4, window.innerWidth - pos.x - 60), bottom: pos.y } : { left: pos.x, bottom: pos.y }) : undefined}>
       <AnimatePresence>
         {line && (
           <motion.div key={line.text} className="helper-bubble" role="status" initial={{ opacity: 0, scale: 0.85, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9, y: 6 }} transition={{ type: 'spring', stiffness: 420, damping: 26 }}>
