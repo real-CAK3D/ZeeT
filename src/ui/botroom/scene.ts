@@ -9,7 +9,7 @@ export const HALF = 6
 const H = 4.2 // wall height
 
 export type Group = 'Basics' | 'Walls' | 'Decor' | 'Seats' | 'Tables' | 'Tech' | 'Fun' | 'Holiday'
-export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep' | 'lamp' | 'console' | 'admire' | 'pet' | 'box' | 'stargaze' | 'paint'
+export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep' | 'lamp' | 'console' | 'admire' | 'pet' | 'box' | 'stargaze' | 'paint' | 'feed'
 // seat = how high the seat is (the bot hops up and sits there); lift = stand on it (bed, treadmill)
 // spot = where the bot goes to use it, relative to the item (before turning), what it does there, and how it sits / lies
 export type Spot0 = { dx: number; dz: number; act: Act; face: number; seat?: number; lift?: number; lie?: boolean }
@@ -89,9 +89,9 @@ export const CATALOG: Catalog[] = [
   { type: 'disco_ball', name: 'Disco ball', color: '#e8e6f0', group: 'Fun', spot: { dx: 0, dz: 0, act: 'dance', face: 0 } },
   { type: 'robo_cat', name: 'Robo cat', color: '#ff7a1a', group: 'Fun', spot: { dx: 0, dz: 0.8, act: 'pet', face: P } },
   { type: 'robo_dog', name: 'Robo dog', color: '#ffd36e', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'pet', face: P } },
-  { type: 'snake_tank', name: 'Snake terrarium', color: '#4a3220', group: 'Fun', spot: { dx: 0, dz: 0.95, act: 'fish', face: P } },
+  { type: 'snake_tank', name: 'Snake terrarium', color: '#4a3220', group: 'Fun', spot: { dx: 0, dz: 0.95, act: 'feed', face: P } },
   { type: 'chameleon_tank', name: 'Chameleon terrarium', color: '#2a2234', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'fish', face: P } },
-  { type: 'bird_cage', name: 'Bird cage', color: '#d9b45a', group: 'Fun', spot: { dx: 0, dz: 0.75, act: 'fish', face: P } },
+  { type: 'bird_cage', name: 'Bird cage', color: '#d9b45a', group: 'Fun', spot: { dx: 0, dz: 0.75, act: 'feed', face: P } },
   { type: 'punching_bag', name: 'Punching bag', color: '#d9542b', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'box', face: P } },
   { type: 'telescope', name: 'Telescope', color: '#f3f0ff', group: 'Tech', spot: { dx: 0, dz: 0.75, act: 'stargaze', face: P } },
   { type: 'easel', name: 'Paint easel', color: '#c9a06b', group: 'Decor', spot: { dx: 0, dz: 0.85, act: 'paint', face: P } },
@@ -806,6 +806,8 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       break
     }
     case 'robo_cat': {
+      // its food bowl next to the bed: fills up when your bot feeds it, and empties as it eats
+      const bowl = petBowl(g, 0.62, 0.15, '#ff8ad8', '#c98a4a')
       // a little robot cat in its bed: its tail wags, and it purrs when your bot pets it
       const bed = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 10, 24), std('#5b3f9e', 1)); bed.rotation.x = P / 2; bed.position.y = 0.1; g.add(bed)
       cyl(g, 0.34, 0.34, 0.06, std('#7a5fbe', 1), 0, 0.05, 0, 24)
@@ -820,10 +822,10 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const tail = new THREE.Group(); tail.position.set(0, 0.16, -0.22); cat.add(tail)
       cyl(tail, 0.025, 0.02, 0.28, dk, 0, 0.14, 0, 6).rotation.x = -0.4
       out.anim = (t) => {
-        const pet = !!st.on
-        tail.rotation.z = Math.sin(t / (pet ? 120 : 400)) * (pet ? 0.6 : 0.3)
-        head.rotation.x = pet ? -0.3 + Math.sin(t / 150) * 0.05 : Math.sin(t / 2200) * 0.1
-        head.rotation.y = pet ? 0 : Math.sin(t / 3100) * 0.5
+        const pet = !!st.on, eat = bowl.anim(t, st.feedUntil || 0, 9000)
+        tail.rotation.z = Math.sin(t / (pet ? 120 : eat ? 200 : 400)) * (pet || eat ? 0.6 : 0.3)
+        head.rotation.x = eat ? 0.55 + Math.max(0, Math.sin(t / 140)) * 0.2 : pet ? -0.3 + Math.sin(t / 150) * 0.05 : Math.sin(t / 2200) * 0.1
+        head.rotation.y = eat ? 0.9 : pet ? 0 : Math.sin(t / 3100) * 0.5
         eyes.forEach((e) => e.scale.set(1, pet ? 0.25 : Math.sin(t / 2700) > 0.97 ? 0.1 : 1, 1))
         body.scale.setScalar(1 + (pet ? Math.sin(t / 90) * 0.015 : Math.sin(t / 900) * 0.02))
       }
@@ -843,13 +845,14 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), dk); nose.position.set(0, -0.04, 0.155); head.add(nose)
       const ears = [-1, 1].map((sx) => { const e = rbox(head, 0.05, 0.14, 0.08, dk, sx * 0.12, -0.02, 0, 0.02); return e })
       const tail = new THREE.Group(); tail.position.set(0, 0.38, -0.25); dog.add(tail)
+      const bowl = petBowl(g, 0.5, 0.35, '#3a6ee8', '#8b5a2b')
       cyl(tail, 0.02, 0.015, 0.16, dk, 0, 0.07, -0.02, 6).rotation.x = -0.6
       out.anim = (t) => {
-        const pet = !!st.on
-        tail.rotation.z = Math.sin(t / (pet ? 70 : 260)) * (pet ? 0.8 : 0.4)
+        const pet = !!st.on, eat = bowl.anim(t, st.feedUntil || 0, 9000)
+        tail.rotation.z = Math.sin(t / (pet || eat ? 70 : 260)) * (pet || eat ? 0.8 : 0.4)
         head.rotation.z = pet ? Math.sin(t / 300) * 0.25 : 0
-        head.rotation.y = pet ? 0 : Math.sin(t / 2600) * 0.6
-        head.rotation.x = pet ? -0.25 : Math.sin(t / 1900) * 0.08
+        head.rotation.y = pet || eat ? 0 : Math.sin(t / 2600) * 0.6
+        head.rotation.x = eat ? 0.75 + Math.max(0, Math.sin(t / 120)) * 0.15 : pet ? -0.25 : Math.sin(t / 1900) * 0.08
         dog.position.y = pet ? Math.abs(Math.sin(t / 160)) * 0.04 : 0
         ears.forEach((e, k) => (e.rotation.z = (k ? -1 : 1) * (pet ? 0.5 + Math.sin(t / 120) * 0.2 : 0.15)))
         eyes.forEach((e) => e.scale.set(1, Math.sin(t / 3100) > 0.97 ? 0.1 : pet ? 0.4 : 1, 1))
@@ -872,13 +875,26 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const segs = Array.from({ length: 20 }, (_, i) => { const r = 0.035 * (1 - i / 26); const sg = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), i % 3 === 1 ? belly : scale); sg.castShadow = true; g.add(sg); return sg })
       const head = segs[0]; head.scale.set(1.3, 0.8, 1.1)
       const tongue = plane(head, 0.05, 0.01, glow('#ff3b6b', { side: THREE.DoubleSide }), 0.05, 0, 0); tongue.rotation.x = P / 2
+      const prey = new THREE.Group(); g.add(prey); prey.visible = false
+      const preyM = std('#b9b4c4', 0.8)
+      const pb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), preyM); pb.scale.set(1.4, 0.8, 0.8); prey.add(pb)
+      for (const sx of [-1, 1]) { const ea = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), std('#ffb3c8', 0.6)); ea.position.set(0.03, 0.025, sx * 0.015); prey.add(ea) }
+      const preyAt = new THREE.Vector3(0.2, y0 + 0.085, 0.13)
+      const bulge = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), scale); bulge.visible = false; g.add(bulge)
+      const off = new THREE.Vector3()
       const at = (u: number, fed: boolean, out3: THREE.Vector3) => out3.set(Math.sin(u) * (W / 2 - 0.15), y0 + 0.095, fed ? 0.12 + Math.sin(u * 3) * 0.03 : Math.sin(u * 2) * (D / 2 - 0.12) + Math.sin(u * 11) * 0.015)
       const v = new THREE.Vector3(), v2 = new THREE.Vector3()
       out.anim = (t) => {
-        const fed = (st.feedUntil || 0) > t, sp = fed ? 1400 : 3600
-        segs.forEach((sg, i) => { at(t / sp - i * 0.06, fed, v); sg.position.copy(v) })
-        at(t / sp + 0.03, fed, v2); head.lookAt(v2); head.rotateY(-P / 2)
-        if (fed) head.position.y += 0.05
+        // feeding: 0-1.2s the mouse drops in, then the snake glides over to it, gulps it at 4.5s, and a lump slides down
+        const age = 12000 - ((st.feedUntil || 0) - t), feeding = age >= 0 && age < 12000, sp = 3600
+        prey.visible = feeding && age < 4700
+        if (prey.visible) { prey.position.set(preyAt.x, preyAt.y + Math.max(0, 1 - age / 1200) * (Hh - 0.15), preyAt.z); prey.scale.setScalar(age > 4300 ? Math.max(0.01, (4700 - age) / 400) : 1) }
+        segs.forEach((sg, i) => { at(t / sp - i * 0.06, false, v); sg.position.copy(v) })
+        const reach = !feeding ? 0 : age < 1200 ? 0 : age < 4300 ? (age - 1200) / 3100 : age < 8000 ? 1 : Math.max(0, 1 - (age - 8000) / 2500)
+        if (reach > 0) { off.subVectors(preyAt, segs[0].position).multiplyScalar(reach * reach * (3 - 2 * reach)); off.y = 0; segs.forEach((sg, i) => sg.position.addScaledVector(off, Math.max(0, 1 - i / 14))) }
+        at(t / sp + 0.03, false, v2); if (reach > 0.95) v2.copy(preyAt); head.lookAt(v2); head.rotateY(-P / 2)
+        bulge.visible = feeding && age > 4700 && age < 11000
+        if (bulge.visible) { const k = Math.min(segs.length - 2, Math.floor(1 + ((age - 4700) / 6300) * (segs.length - 3))); bulge.position.copy(segs[k].position); bulge.scale.setScalar(1 - k / 30) }
         tongue.visible = (t % 1600) < 260; tongue.scale.x = 0.6 + Math.sin(t / 30) * 0.4
       }
       break
@@ -931,6 +947,10 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const hook = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 14), metal); hook.position.y = yb + Hc + R + 0.03; g.add(hook)
       const perches = [[-0.12, yb + 0.18], [0.1, yb + 0.3]] as const
       for (const [x, y] of perches) { const pr = cyl(g, 0.01, 0.01, R * 1.6, std('#8b5a2b', 0.8), x, y, 0, 6); pr.rotation.x = P / 2 }
+      const dish = new THREE.Group(); dish.position.set(0.05, yb + 0.03, 0.12); g.add(dish)
+      const dm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.03, 16, 1, true), std('#e9e4f5', 0.4, { side: THREE.DoubleSide })); dish.add(dm)
+      cyl(dish, 0.05, 0.05, 0.005, std('#e9e4f5', 0.4), 0, -0.013, 0, 16)
+      const seedPile = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 6, 0, P * 2, 0, P / 2), std('#d9b45a', 1)); seedPile.scale.y = 0.35; seedPile.position.y = -0.01; dish.add(seedPile)
       const feather = std(accent, 0.6), bellyM = std('#ffd36e', 0.6)
       const bird = new THREE.Group(); g.add(bird)
       const bd = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), feather); bd.scale.set(0.85, 1, 1.25); bd.position.y = 0.05; bird.add(bd)
@@ -942,7 +962,15 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       const wings = [-1, 1].map((sx) => { const w = new THREE.Group(); w.position.set(sx * 0.04, 0.07, 0); bird.add(w); const wm = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), feather); wm.scale.set(0.25, 0.7, 1.1); wm.position.set(0, -0.015, -0.01); w.add(wm); return w })
       const tl = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 4), feather); tl.rotation.x = -P / 2 - 0.4; tl.position.set(0, 0.04, -0.08); bird.add(tl)
       out.anim = (t) => {
-        const fed = (st.feedUntil || 0) > t
+        const age = 9000 - ((st.feedUntil || 0) - t), fed = age >= 0 && age < 9000
+        seedPile.visible = fed; if (fed) seedPile.scale.set(1 - age / 12000, 0.35 * (1 - age / 10000), 1 - age / 12000)
+        if (fed && age > 1500) {
+          // hops down to the dish and pecks
+          bird.position.set(dish.position.x - 0.07, yb + 0.02, dish.position.z - 0.02); bird.rotation.y = 0.9
+          hd.rotation.x = Math.max(0, Math.sin(t / 110)) * 0.9; hd.rotation.y = 0
+          wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * Math.max(0, Math.sin(t / 300)) * 0.2))
+          return
+        }
         const cyc = t / (fed ? 1200 : 4000), k = Math.floor(cyc) % 2, u = cyc % 1
         const [x0, y0] = perches[k], [x1, y1] = perches[1 - k]
         const hop = u > 0.85 ? (u - 0.85) / 0.15 : 0
@@ -1303,4 +1331,21 @@ function glowTex() {
     const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.15, 'rgba(255,255,255,0.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)')
     x.fillStyle = gr; x.fillRect(0, 0, w, h)
   }))
+}
+
+/** a pet food bowl on the floor: kibble shows up when it's fed and goes down as the pet eats. anim() says if it's eating now. */
+function petBowl(g: THREE.Group, x: number, z: number, color: string, kib: string) {
+  const b = new THREE.Group(); b.position.set(x, 0, z); g.add(b)
+  const m = std(color, 0.4)
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.06, 18, 1, true), new THREE.MeshStandardMaterial({ color, roughness: 0.4, side: THREE.DoubleSide })); wall.position.y = 0.03; wall.castShadow = true; b.add(wall)
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.01, 18), m); base.position.y = 0.005; b.add(base)
+  const food = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: kib, roughness: 1, flatShading: true })); food.scale.y = 0.3; food.position.y = 0.02; b.add(food)
+  return {
+    anim(t: number, until: number, len: number) {
+      const age = len - (until - t), on = age >= 0 && age < len
+      food.visible = on
+      if (on) { const left = 1 - Math.max(0, age - 1800) / (len - 1800); food.scale.set(0.4 + 0.6 * left, 0.3 * left + 0.02, 0.4 + 0.6 * left) }
+      return on && age > 1800
+    },
+  }
 }

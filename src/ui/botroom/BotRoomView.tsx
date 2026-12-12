@@ -12,7 +12,7 @@ import { SOCIALS } from '../../lib/levels'
 import { buildBot, faceTex, setJ, keepLevel, mix, STAND, SIT, LIE, TUCK, CROUCH, JKEYS, HIP, type J, type Prop, type Mood } from './bot'
 import { makeGrid, findPath, type Box, type Pt } from './path'
 
-export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on' | 'pet_dog' | 'feed_snake' | 'feed_chameleon' | 'feed_bird' | 'oil' | 'creaky' | `item:${string}` | `social:${string}`
+export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on' | 'pet_dog' | 'feed_snake' | 'feed_chameleon' | 'feed_bird' | 'feed_cat' | 'feed_dog' | 'oil' | 'creaky' | `item:${string}` | `social:${string}`
 /** a gang member's bot hanging out in the room */
 export type Guest = { id: string; color: string; style?: string; talking: boolean }
 export type TvMode = 'off' | 'video' | 'weather' | 'console'
@@ -45,6 +45,10 @@ export type ViewProps = {
   guests?: Guest[]
   guestEls?: React.RefObject<Record<string, HTMLDivElement | null>>
   onDoor?: () => void
+  /** tapping the robo cat or dog asks first: pet it or feed it (x, y = where you tapped, on screen) */
+  onPetTap?: (id: string, type: string, x: number, y: number) => void
+  /** BotRoom calls this to send the bot to an item to do something there (feed a pet) */
+  doRef?: React.MutableRefObject<((id: string, act: 'pet' | 'feed') => void) | null>
 }
 
 type Spot = { x: number; z: number; yaw: number; face: number; act: Act; item: string; seat: number; lift?: number; lie?: boolean }
@@ -373,6 +377,28 @@ export default function BotRoomView(props: ViewProps) {
           S.push({ d: 0.4, exit: true, at: once(() => { if (b) b.state.on = false }, 0.5) })
           break
         }
+        case 'feed': {
+          // the right food for each pet: a mouse for the snake, seed for the bird, cat food, dog kibble
+          const food: Prop = T === 'snake_tank' ? 'mouse' : T === 'bird_cage' ? 'seeds' : T === 'robo_cat' ? 'catfood' : 'dogfood'
+          const line: Say = T === 'snake_tank' ? 'feed_snake' : T === 'bird_cage' ? 'feed_bird' : T === 'robo_cat' ? 'feed_cat' : 'feed_dog'
+          const len = T === 'snake_tank' ? 12000 : 9000
+          const serve = () => { if (b) b.state.feedUntil = performance.now() + len; say(line) }
+          if (T === 'snake_tank' || T === 'bird_cage') {
+            // reach up over the tank / to the cage door, let go, then watch it eat
+            S.push({ d: 1.1, props: [food], pose: midway({ sRx: -2.3, eR: -0.35, spx: 0.05, nx: -0.15 }) })
+            S.push({ d: 0.9, props: [food], pose: () => ({ sRx: -2.3, eR: -0.35, nx: -0.15 }), tilt: (u) => (T === 'bird_cage' ? u * 1.6 : 0), end: serve })
+            S.push({ d: T === 'snake_tank' ? 9 : 6, mood: 'wow', pose: (_u, t) => ({ spx: 0.2, nx: 0.12, ny: Math.sin(t / 900) * 0.3, sLx: 0.25, sRx: 0.25, sLz: 0.2, sRz: -0.2 }) })
+            S.push({ d: 1.5, mood: 'happy' })
+          } else {
+            // kneel by the bowl and pour
+            const kneel = { spx: 0.45, kL: 0.65, kR: 0.65, hLx: -0.55, hRx: -0.55, bob: -0.1, nx: 0.3 }
+            S.push({ d: 1.0, props: [food], pose: midway({ ...kneel, sRx: -1.1, eR: -0.4 }) })
+            S.push({ d: 1.6, props: [food], pose: () => ({ ...kneel, sRx: -1.1, eR: -0.4 }), tilt: (u) => bell(u) * 2.0, at: once(serve, 0.4) })
+            S.push({ d: 6, mood: 'love', pose: (_u, t) => ({ ...kneel, ny: Math.sin(t / 1100) * 0.2, sLx: -0.2, sRx: -0.2 }) })
+            S.push({ d: 0.9, exit: true, pose: midway(kneel) })
+          }
+          break
+        }
         case 'pet': {
           const kneel = { spx: 0.45, kL: 0.65, kR: 0.65, hLx: -0.55, hRx: -0.55, bob: -0.1, nx: 0.3 }
           S.push({ d: 1.0, pose: midway(kneel), at: once(() => { if (b) b.state.on = true; say(T === 'robo_dog' ? 'pet_dog' : 'pet') }, 0.6) })
@@ -424,7 +450,7 @@ export default function BotRoomView(props: ViewProps) {
       if (!sp) { finish(now); return }
       bot.mode = 'act'; bot.yawTo = sp.yaw; bot.v = 0
       bot.steps = script(sp); bot.si = 0; startStep(now)
-      if (!['tv', 'lamp', 'fish', 'music', 'sleep', 'console', 'admire', 'pet', 'box', 'stargaze', 'paint'].includes(sp.act)) say(sp.item || sp.act === 'dance' ? sp.act : 'idle')
+      if (!['tv', 'lamp', 'fish', 'feed', 'music', 'sleep', 'console', 'admire', 'pet', 'box', 'stargaze', 'paint'].includes(sp.act)) say(sp.item || sp.act === 'dance' ? sp.act : 'idle')
     }
 
     // ---------- deciding what to do next
@@ -700,11 +726,15 @@ export default function BotRoomView(props: ViewProps) {
       }),
       send: (type: string) => { const s = spotOf(type); if (!s) return false; reset(); const ap = approach(s); bot.x = ap.x; bot.z = ap.z + 0.01; go(s); return true },
       pos: () => ({ x: +bot.x.toFixed(2), z: +bot.z.toFixed(2), yaw: +bot.yaw.toFixed(2), v: +bot.v.toFixed(2), path: bot.path.map((p) => [+p.x.toFixed(2), +p.z.toFixed(2)]) }),
+      /** where an item shows on screen (tests tap it) */
+      screen: (type: string) => { const b = Object.values(built).find((x) => x.item.type === type); if (!b) return null; const v = new THREE.Box3().setFromObject(b.group).getCenter(new THREE.Vector3()).project(camera); const r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } },
+      feed: (type: string) => { const s = spotOf(type); if (s) interrupt({ ...s, act: 'feed' }, performance.now()); return !!s },
       tap: (type: string) => { const s = spotOf(type); if (s) interrupt(s, performance.now()); return !!s },
       door: () => live.current.onDoor?.(),
       hour: (h: number) => { (window as unknown as { __zeetRoomHour?: number }).__zeetRoomHour = h; checkPhase(true) },
       focus: (on: boolean) => { orbit.follow = on; orbit.r = on ? 6.5 : 17; if (on) { orbit.az = bot.yaw; orbit.pol = 1.15 } if (!on) { orbit.tx = 0; orbit.tz = 0 } },
     }
+    if (live.current.doRef) live.current.doRef.current = (id, act) => { const s = spots.find((p) => p.item === id); if (s) { interrupt({ ...s, act }, performance.now()); say('go') } }
     const phaseTimer = setInterval(() => checkPhase(), 30000)
 
     // ---------- input: orbit, zoom, tap the bot, tap a thing to send the bot there, drag furniture
@@ -758,6 +788,9 @@ export default function BotRoomView(props: ViewProps) {
       if (d.id && d.moved) { const it = built[d.id].item; live.current.onMove(d.id, it.x, it.z); return }
       if (!d.moved) {
         toNdc(e)
+        // a pet right by the bot still gets the Pet / Feed choice (the bot tends to stand in front of it)
+        const pid = !live.current.decorating && live.current.onPetTap ? itemAt() : null
+        if (pid && ['robo_cat', 'robo_dog'].includes(built[pid]?.item.type)) { live.current.onPetTap!(pid, built[pid].item.type, e.clientX, e.clientY); return }
         const bh = ray.intersectObject(rig.root, true)
         if (bh.length) { bot.wave = performance.now() + 1600; live.current.onBotTap(); return }
         if (live.current.decorating) live.current.onSelect(itemAt())

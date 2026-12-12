@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AppWindow, Armchair, ArrowLeft, BedDouble, Brain, Check, ChevronDown, ChevronUp, Circle, Clock, Coffee, Computer, DoorClosed, DoorOpen, Disc3, Fish, Footprints, Gamepad2, Guitar, Home, Image, Joystick, KeyRound, Lamp, LampFloor, Laptop, LibraryBig, Lightbulb, Lock, MapPin, MessageCircle, MessagesSquare, Monitor, Paintbrush, PcCase, Plus, Power, Refrigerator, RotateCw, Send, Sofa, Speaker, Sprout, Square, Table, Trash2, Tv, Undo2, Volume2, VolumeX, X, Zap,
-  Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, type LucideIcon } from 'lucide-react'
+  Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, Bone, HandHeart, type LucideIcon } from 'lucide-react'
 import { app, toast } from '../lib/app'
 import { sb, privateChannel } from '../lib/supabase'
 import { useBack } from '../lib/back'
@@ -69,19 +69,21 @@ const ACT_LINES: Record<string, string[]> = {
   'item:ghost': ['Boo! Hah, got you.', 'This ghost is my roommate now.', 'Friendly ghost, no scary stuff.'],
   admire: ['Ooh, nice.', 'That’s fire.', 'Love this.'],
   pet_dog: ['Who’s a good pup? YOU are.', 'Zoomies incoming. Brace.', 'Sit. Stay. Okay you can wag.', 'Best boy energy, no cap.', 'Belly rub? Belly rub.'],
-  feed_snake: ['Dinner time, noodle.', 'Sssnack time. Get it?', 'Danger noodle is eating good tonight.', 'He said thank you. Probably. Snakes don’t talk.'],
+  feed_snake: ['One mouse, coming right up.', 'Dinner time, noodle.', 'Sssnack time. Get it?', 'Danger noodle is eating good tonight.', 'He said thank you. Probably. Snakes don’t talk.'],
   feed_chameleon: ['Bug buffet is open.', 'Watch the tongue. Zap!', 'He changed colors. That means he’s happy. I think.', 'Lowkey jealous of that color change.'],
-  feed_bird: ['Seed time, birdie!', 'Tweet tweet. That means thanks.', 'Somebody’s singing for their supper.', 'This bird has more bars than me.'],
+  feed_cat: ['Din-din, kitty!', 'Fancy cat food for my fancy cat.', 'She ate it in four seconds. Respect.', 'Purr means thank you. I checked.'],
+  feed_dog: ['Kibble drop!', 'Who wants dinner? Okay calm down.', 'He inhaled it. Speedrun.', 'Good boy gets the good bowl.'],
+  feed_bird: ['A fresh scoop of seed, birdie!', 'Seed time, birdie!', 'Tweet tweet. That means thanks.', 'Somebody’s singing for their supper.', 'This bird has more bars than me.'],
   oil: ['Ahh, fresh oil. I feel brand new.', 'Squeak-free era unlocked.', 'Oiled up and ready to vibe.', 'My joints thank you fr.'],
   creaky: ['*creak* I really need some oil…', 'My elbows sound like a haunted door.', 'Oil me pls. Running on fumes.', 'Squeak… squeak… that’s me. Oil?'],
 }
 const LOOK_LINES = ['New fit, who dis?', 'I look so fresh right now.', 'Glow-up complete.', 'Okay I’m actually serving.', 'Do I look cool? Be honest. Actually don’t.']
 /** your bot scrolling one of your socials on its computer */
 const SOCIAL_LINES = ['Scrolling your {s} rn.', 'Checking out your {s}. Lowkey fire.', 'Your {s} is giving main character.', 'Hyping up your {s}. Everyone should follow.', 'Peep this, your {s}!', 'Catching up on your {s}.']
-const ALWAYS = new Set(['sleep', 'yawn', 'nocoffee', 'go', 'coffee', 'console_on', 'oil', 'creaky'])
+const ALWAYS = new Set(['sleep', 'yawn', 'nocoffee', 'go', 'coffee', 'console_on', 'oil', 'creaky', 'feed_cat', 'feed_dog', 'feed_snake', 'feed_bird'])
 /** what you hear when your bot does stuff (if room sound is on) */
 const SFX: Record<string, RoomSfx> = {
-  tv_on: 'click', lights_on: 'click', lights_off: 'click', feed: 'bubbles', music_on: 'tune', console_on: 'boot', pet: 'purr', pet_dog: 'bark', feed_snake: 'hiss', feed_chameleon: 'zap', feed_bird: 'tweet', oil: 'squeak', creaky: 'squeak', box: 'punch',
+  tv_on: 'click', lights_on: 'click', lights_off: 'click', feed: 'bubbles', music_on: 'tune', console_on: 'boot', pet: 'purr', pet_dog: 'bark', feed_cat: 'purr', feed_dog: 'bark', feed_snake: 'hiss', feed_chameleon: 'zap', feed_bird: 'tweet', oil: 'squeak', creaky: 'squeak', box: 'punch',
   paint: 'swish', stargaze: 'twinkle', admire: 'twinkle', coffee: 'pour', guitar: 'strum', sleep: 'snore', computer: 'beep', game: 'beep', go: 'hop', snack: 'pop', dance: 'tune',
 }
 
@@ -252,6 +254,10 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   const [panel, setPanel] = useState<null | 'tv' | 'gang' | 'door' | 'look' | 'care'>(null)
   const memory = useRef<BrainRow[]>([])
   const bubble = useRef<HTMLDivElement>(null)
+  // tap the cat or dog: pet it or feed it
+  const doRef = useRef<((id: string, act: 'pet' | 'feed') => void) | null>(null)
+  const [petMenu, setPetMenu] = useState<{ id: string; type: string; x: number; y: number } | null>(null)
+  useEffect(() => { if (!petMenu) return; const t = setTimeout(() => setPetMenu(null), 6000); return () => clearTimeout(t) }, [petMenu])
   useEffect(() => { if (mine) loadBrain('mine').then((r) => (memory.current = r), () => {}) }, [])
   // plants grow a little every day, fully grown after about 10 days
   const grow = owner.bought_at ? Math.min(1, (Date.now() - Date.parse(owner.bought_at)) / (10 * 864e5)) : 1
@@ -426,13 +432,20 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
         <Suspense fallback={<div className="botroom-gate"><div className="sub">Building the room…</div></div>}>
           <View key={botColor + owner.style} layout={layout} botColor={botColor} botStyle={owner.style} socials={owner.socials} decorating={decor} selected={sel} onSelect={setSel}
             onMove={(id, x, z) => patch(id, { x, z })} onBotTap={() => { if (!decor) { care(); muse() } }} botMood={mine ? moodNow.mood : undefined} creaky={rusty} onAct={onAct} bubble={bubble} talking={!!say}
-            grow={grow} tv={tv} tvEl={tvEl} onTv={setTvMode} guests={guests} guestEls={guestEls} onDoor={() => { roomSfx('door'); setPanel('door') }} />
+            grow={grow} tv={tv} tvEl={tvEl} onTv={setTvMode} guests={guests} guestEls={guestEls} onDoor={() => { roomSfx('door'); setPanel('door') }}
+            doRef={doRef} onPetTap={(id, type, x, y) => setPetMenu({ id, type, x, y })} />
         </Suspense>
         <div ref={bubble} className={'botroom-bubble' + (say ? ' on' : '')} aria-live="polite">{say}</div>
         {guests.map((g) => {
           const talking = g.talking && said[g.id]
           return <div key={g.id} ref={(el) => { guestEls.current[g.id] = el }} className={'botroom-bubble guest on' + (talking ? '' : ' tag')} style={{ borderColor: g.color }}>{talking ? said[g.id].text : nameOf(g.id) + (g.id === me?.id ? ' (your bot)' : '’s bot')}</div>
         })}
+        {petMenu && !decor && (
+          <div className="petmenu" style={{ left: Math.min(Math.max(petMenu.x, 90), window.innerWidth - 90), top: Math.max(petMenu.y - 64, 70) }} role="menu" aria-label={petMenu.type === 'robo_dog' ? 'Robo dog' : 'Robo cat'}>
+            <button className="chip" role="menuitem" onClick={() => { doRef.current?.(petMenu.id, 'pet'); setPetMenu(null) }}><Ico i={HandHeart} /> Pet</button>
+            <button className="chip" role="menuitem" onClick={() => { doRef.current?.(petMenu.id, 'feed'); setPetMenu(null) }}><Ico i={Bone} /> {petMenu.type === 'robo_dog' ? 'Dog food' : 'Cat food'}</button>
+          </div>
+        )}
         {tvMode !== 'off' && !panel && !decor && <button className="botroom-onair" onClick={() => setPanel('tv')}><Ico i={Tv} /> {tvMode === 'console' ? 'ZeeT Station' : chName}</button>}
       </div>
 

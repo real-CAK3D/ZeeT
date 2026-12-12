@@ -15,7 +15,7 @@ export const TUCK: J = { ...STAND, hLx: -1.0, hRx: -1.0, kL: 1.4, kR: 1.4, sLx: 
 export const CROUCH: J = { ...STAND, hLx: -0.55, hRx: -0.55, kL: 1.0, kR: 1.0, bob: -0.1, sLx: 0.4, sRx: 0.4, spx: 0.2 }
 export const mix = (a: J, b: J, u: number): J => { const o = { ...a }; for (const k of JKEYS) o[k] = a[k] + (b[k] - a[k]) * u; return o }
 
-export type Prop = 'mug' | 'remote' | 'guitar' | 'book' | 'can' | 'food' | 'snack' | 'pad'
+export type Prop = 'mug' | 'remote' | 'guitar' | 'book' | 'can' | 'food' | 'snack' | 'pad' | 'mouse' | 'seeds' | 'catfood' | 'dogfood'
 export type Mood = 'look' | 'blink' | 'happy' | 'sleep' | 'love' | 'tired' | 'talk' | 'wow' | 'sad' | 'grumpy'
 export type Rig = {
   root: THREE.Group; hips: THREE.Group; torso: THREE.Group; head: THREE.Group
@@ -233,6 +233,26 @@ export function buildBot(color: string, accent: string, style: string = 'classic
   food.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 12), std('#ffd36e', 0.5)))
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 12), std('#ff4fa3', 0.5)); cap.position.y = 0.07; food.add(cap)
   props.food = food
+  // pet food: a feeder mouse for the snake (held by the tail), a bag of bird seed, a can of cat food, a bag of dog kibble
+  const mouse = grp(AR.hand, 0, -0.07, 0.04)
+  const fur = std('#b9b4c4', 0.8)
+  const mb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), fur); mb.scale.set(0.8, 1.4, 0.8); mb.position.y = -0.05; mouse.add(mb)
+  const mh = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 8), fur); mh.rotation.x = Math.PI; mh.position.y = -0.11; mouse.add(mh)
+  for (const sx of [-1, 1]) { const ea = new THREE.Mesh(new THREE.CircleGeometry(0.013, 10), std('#ffb3c8', 0.6, { side: THREE.DoubleSide })); ea.position.set(sx * 0.018, -0.085, 0.012); mouse.add(ea) }
+  const mt = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.06, 4), std('#ffb3c8', 0.6)); mt.position.y = 0.0; mouse.add(mt)
+  props.mouse = mouse
+  const seeds = grp(AR.hand, 0, -0.03, 0.05)
+  rb(seeds, 0.1, 0.15, 0.06, std('#d9b45a', 0.9), 0, 0, 0, 0.015)
+  const sl = new THREE.Mesh(new THREE.CircleGeometry(0.025, 12), std('#3fae4a', 0.6)); sl.position.set(0, 0.01, 0.031); seeds.add(sl)
+  props.seeds = seeds
+  const catfood = grp(AR.hand, 0, -0.02, 0.05)
+  catfood.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 16), std('#c9c6d6', 0.3, { metalness: 0.6 })))
+  const lab = new THREE.Mesh(new THREE.CylinderGeometry(0.051, 0.051, 0.03, 16, 1, true), std('#ff7a1a', 0.6)); catfood.add(lab)
+  props.catfood = catfood
+  const dogfood = grp(AR.hand, 0, -0.04, 0.05)
+  rb(dogfood, 0.13, 0.18, 0.07, std('#3a6ee8', 0.8), 0, 0, 0, 0.02)
+  const bone = rb(dogfood, 0.07, 0.025, 0.01, std('#f3f0ff', 0.6), 0, 0.01, 0.036, 0.01); bone.castShadow = false
+  props.dogfood = dogfood
   const snack = grp(AR.hand, 0, -0.05, 0.04)
   rb(snack, 0.12, 0.16, 0.04, std('#ff7a1a', 0.6), 0, 0, 0, 0.02)
   props.snack = snack

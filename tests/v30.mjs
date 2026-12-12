@@ -114,11 +114,11 @@ try {
   await P.getByRole('button', { name: 'Close bot care' }).click()
 
   // ---------- the new pets ----------
-  for (const [type, act, shot] of [['robo_dog', 'pet', '3-robo-dog'], ['snake_tank', 'fish', '4-snake'], ['chameleon_tank', 'fish', '5-chameleon'], ['bird_cage', 'fish', '6-bird']]) {
+  for (const [type, act, shot] of [['robo_dog', 'pet', '3-robo-dog'], ['snake_tank', 'feed', '4-snake'], ['chameleon_tank', 'fish', '5-chameleon'], ['bird_cage', 'feed', '6-bird']]) {
     await B_('send', type)
     const s = await until((x) => x.mode === 'act' && x.act === act && x.item === type, 40000)
     ok(`the bot goes to the ${type.replace('_', ' ')} (${act})`, s.act === act && s.item === type, J({ mode: s.mode, act: s.act, item: s.item }))
-    await P.waitForTimeout(act === 'fish' ? 3500 : 2000)
+    await P.waitForTimeout(act !== 'pet' ? 3500 : 2000)
     await B_('focus', true); await P.waitForTimeout(1500)
     await P.screenshot({ path: `${SHOTS}/${shot}.png` })
     await B_('focus', false)
