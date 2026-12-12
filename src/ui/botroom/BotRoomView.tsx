@@ -49,7 +49,19 @@ export type ViewProps = {
   onPetTap?: (id: string, type: string, x: number, y: number) => void
   /** BotRoom calls this to send the bot to an item to do something there (feed a pet) */
   doRef?: React.MutableRefObject<((id: string, act: 'pet' | 'feed') => void) | null>
+  /** who's watching (you) and whose room it is: in your own room the main bot is yours, in a friend's it's your guest bot */
+  meId?: string
+  hostId?: string
+  /** first person: the camera sits in your bot's head and your phone (or a drag) turns it */
+  fpv?: boolean
+  /** the phone's raw orientation (deviceorientation alpha/beta/gamma + screen angle), null = no sensor */
+  fpvOri?: React.MutableRefObject<{ a: number; b: number; g: number; o: number } | null>
+  /** where everybody else's bot is and where it's looking (from the room channel) */
+  poses?: React.MutableRefObject<Record<string, Pose>>
+  /** where your bot is and looks, ~6 times a second, for the gang */
+  onPose?: (p: Pose) => void
 }
+export type Pose = { id: string; x: number; z: number; yaw: number; pitch: number; at?: number }
 
 type Spot = { x: number; z: number; yaw: number; face: number; act: Act; item: string; seat: number; lift?: number; lie?: boolean }
 type Step = {
@@ -262,6 +274,7 @@ export default function BotRoomView(props: ViewProps) {
 
     // ---------- what it does at each thing, step by step
     function core(S: Step[], sp: Spot, b: B | undefined) {
+      if (sp.act === 'look') { S.push({ d: 900 }); return }
       const T = b?.item.type || ''
       const long = rnd(16, 30)
       if (!sp.item) {
@@ -450,7 +463,7 @@ export default function BotRoomView(props: ViewProps) {
       if (!sp) { finish(now); return }
       bot.mode = 'act'; bot.yawTo = sp.yaw; bot.v = 0
       bot.steps = script(sp); bot.si = 0; startStep(now)
-      if (!['tv', 'lamp', 'fish', 'feed', 'music', 'sleep', 'console', 'admire', 'pet', 'box', 'stargaze', 'paint'].includes(sp.act)) say(sp.item || sp.act === 'dance' ? sp.act : 'idle')
+      if (!['look', 'tv', 'lamp', 'fish', 'feed', 'music', 'sleep', 'console', 'admire', 'pet', 'box', 'stargaze', 'paint'].includes(sp.act)) say(sp.item || sp.act === 'dance' ? sp.act : 'idle')
     }
 
     // ---------- deciding what to do next
@@ -608,7 +621,8 @@ export default function BotRoomView(props: ViewProps) {
     const ALL_PROPS = Object.keys(rig.props) as Prop[]
     // ---------- visiting bots: they come in the door, find a seat, hang out, and turn to whoever's talking
     type Agent = { id: string; rig: ReturnType<typeof buildBot>; cur: J; x: number; z: number; yaw: number; y: number; v: number; gait: number; path: Pt[]
-      mode: 'walk' | 'sit' | 'stand'; seat: Seat | null; until: number; color: string; hb: THREE.Color; talking: boolean; hop: number }
+      mode: 'walk' | 'sit' | 'stand'; seat: Seat | null; until: number; color: string; hb: THREE.Color; talking: boolean; hop: number
+      ctl?: { yaw: number; pitch: number } | null; holdUntil?: number }
     const agents = new Map<string, Agent>()
     const doorIn = (): Pt => {
       const d = Object.values(built).find((b) => b.item.type === 'door')?.item
@@ -666,13 +680,17 @@ export default function BotRoomView(props: ViewProps) {
           Object.assign(tgt, { hLx: sn * 0.55 * k, hRx: -sn * 0.55 * k, kL: 0.08 + Math.max(0, -sn) * 0.75 * k, kR: 0.08 + Math.max(0, sn) * 0.75 * k, sLx: -sn * 0.45 * k, sRx: sn * 0.45 * k, eL: -0.45, eR: -0.45 })
         }
       } else {
-        if (now > a.until) {
+        if (now > a.until && !a.ctl && now > (a.holdUntil || 0)) {
           // get up and go somewhere else
           if (a.seat) { const ap = seatAp(a.seat); a.x = ap.x; a.z = ap.z }
           guestGo(a)
         }
-        const L = lookTarget(a)
-        if (L) {
+        const L = a.ctl ? null : lookTarget(a)
+        if (a.ctl) {
+          const rel = wrap(a.ctl.yaw - a.yaw)
+          if (a.mode === 'stand' && Math.abs(rel) > 0.75) a.yaw += (rel - Math.sign(rel) * 0.75) * Math.min(1, dt * 6)
+          tgt.ny = Math.max(-0.9, Math.min(0.9, rel)); tgt.nx = Math.max(-0.55, Math.min(0.6, -a.ctl.pitch))
+        } else if (L) {
           const want = Math.atan2(L.x - a.x, L.z - a.z)
           if (a.mode === 'stand') a.yaw += wrap(want - a.yaw) * Math.min(1, dt * 2)
           tgt.ny = Math.max(-0.9, Math.min(0.9, wrap(want - a.yaw)))
@@ -684,7 +702,7 @@ export default function BotRoomView(props: ViewProps) {
       if (a.mode === 'sit') { const u = Math.min(1, (now - a.hop) / 900); a.y = lerp(0, top, ease(u)) + bell(u) * 0.3 } else a.y += (0 - a.y) * Math.min(1, dt * 8)
       // talking: the mouth moves and the hands help
       if (a.talking) Object.assign(tgt, { sRx: -0.6 + Math.sin(t / 260) * 0.25, eR: -1.1, sLx: -0.4 - Math.sin(t / 330) * 0.2, eL: -1.0, nx: Math.sin(t / 200) * 0.06 })
-      const k = 1 - Math.exp(-dt * (a.mode === 'walk' ? 12 : 6))
+      const k = 1 - Math.exp(-dt * (a.mode === 'walk' || a.ctl ? 12 : 6))
       for (const key of JKEYS) a.cur[key] += (tgt[key] - a.cur[key]) * k
       setJ(a.rig, a.cur)
       a.rig.root.position.set(a.x, a.y, a.z); a.rig.root.rotation.y = a.yaw
@@ -726,6 +744,8 @@ export default function BotRoomView(props: ViewProps) {
       }),
       send: (type: string) => { const s = spotOf(type); if (!s) return false; reset(); const ap = approach(s); bot.x = ap.x; bot.z = ap.z + 0.01; go(s); return true },
       pos: () => ({ x: +bot.x.toFixed(2), z: +bot.z.toFixed(2), yaw: +bot.yaw.toFixed(2), v: +bot.v.toFixed(2), path: bot.path.map((p) => [+p.x.toFixed(2), +p.z.toFixed(2)]) }),
+      walkTo: (p: { x: number; z: number }) => walkTo(p.x, p.z),
+      fpv: () => ({ on: fp.on, yaw: +fp.yaw.toFixed(2), pitch: +fp.pitch.toFixed(2), cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], headNy: +cur.ny.toFixed(2), bot: [+bot.x.toFixed(2), +bot.z.toFixed(2)], guests: [...agents.values()].map((a) => ({ id: a.id, x: +a.x.toFixed(2), z: +a.z.toFixed(2), ny: +a.cur.ny.toFixed(2), ctl: !!a.ctl })) }),
       /** where an item shows on screen (tests tap it) */
       screen: (type: string) => { const b = Object.values(built).find((x) => x.item.type === type); if (!b) return null; const v = new THREE.Box3().setFromObject(b.group).getCenter(new THREE.Vector3()).project(camera); const r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } },
       feed: (type: string) => { const s = spotOf(type); if (s) interrupt({ ...s, act: 'feed' }, performance.now()); return !!s },
@@ -736,6 +756,100 @@ export default function BotRoomView(props: ViewProps) {
     }
     if (live.current.doRef) live.current.doRef.current = (id, act) => { const s = spots.find((p) => p.item === id); if (s) { interrupt({ ...s, act }, performance.now()); say('go') } }
     const phaseTimer = setInterval(() => checkPhase(), 30000)
+
+    // ---------- first person + tap to walk
+    const D = Math.PI / 180
+    const fp = { yaw: 0, pitch: 0, cal: null as number | null, holdUntil: 0, sentAt: 0, on: false }
+    const oq = new THREE.Quaternion(), oe = new THREE.Euler(), oq1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), oq0 = new THREE.Quaternion(), oz = new THREE.Vector3(0, 0, 1), ofw = new THREE.Vector3()
+    /** where the phone's back camera points, as a yaw (same way the bot's yaw works) and a pitch (up is +) */
+    const phoneDir = (o: { a: number; b: number; g: number; o: number }) => {
+      oe.set(o.b * D, o.a * D, -o.g * D, 'YXZ'); oq.setFromEuler(oe); oq.multiply(oq1); oq.multiply(oq0.setFromAxisAngle(oz, -o.o * D))
+      ofw.set(0, 0, -1).applyQuaternion(oq)
+      return { yaw: Math.atan2(ofw.x, ofw.z), pitch: Math.asin(Math.max(-1, Math.min(1, ofw.y))) }
+    }
+    const isHost = () => !live.current.hostId || live.current.meId === live.current.hostId
+    const myAgent = () => (live.current.meId ? agents.get(live.current.meId) : undefined)
+    const fresh = (id?: string) => { const p = id ? live.current.poses?.current[id] : undefined; return p && Date.now() - (p.at || 0) < 3000 ? p : null }
+    /** who's steering the main bot right now: you (first person in your own room), or the host from their phone */
+    const mainCtl = (now: number): { yaw: number; pitch: number } | null => {
+      if (isHost()) return live.current.fpv ? fp : null
+      const p = fresh(live.current.hostId)
+      if (!p) return null
+      // walk over to where the host has it
+      const far = Math.hypot(bot.x - p.x, bot.z - p.z) > 0.45
+      const goingThere = bot.mode === 'walk' && bot.spot && Math.hypot(bot.spot.x - p.x, bot.spot.z - p.z) < 0.45
+      if (far && !goingThere) { fp.holdUntil = now + 4000; interrupt({ x: p.x, z: p.z, yaw: p.yaw, face: 0, act: 'look', item: '', seat: -1 }, now) }
+      else if (!far && bot.mode === 'idle') { bot.spot = { x: bot.x, z: bot.z, yaw: bot.yaw, face: 0, act: 'look', item: '', seat: -1 }; arrive(now) }
+      fp.holdUntil = Math.max(fp.holdUntil, now + 1500)
+      return p
+    }
+    /** the guests: yours follows you, everybody else's follows what their phone says */
+    const steerGuests = (now: number) => {
+      for (const a of agents.values()) {
+        if (a.id === live.current.meId && !isHost()) { a.ctl = live.current.fpv ? fp : null; continue }
+        const p = fresh(a.id)
+        a.ctl = p
+        if (!p) continue
+        const far = Math.hypot(a.x - p.x, a.z - p.z) > 0.45
+        const end = a.path[a.path.length - 1]
+        if (far && !(a.mode === 'walk' && end && Math.hypot(end.x - p.x, end.z - p.z) < 0.45)) walkGuest(a, p.x, p.z)
+      }
+    }
+    const walkGuest = (a: Agent, x: number, z: number) => {
+      if (a.seat) { const ap = seatAp(a.seat); a.x = ap.x; a.z = ap.z; a.seat.by = null; a.seat = null }
+      a.path = findPath(grid, { x: a.x, z: a.z }, { x: inRoom(x), z: inRoom(z) }); a.mode = 'walk'; a.y = 0; a.hop = 0
+    }
+    // a little ring where you tapped
+    const tapRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }))
+    tapRing.rotation.x = -Math.PI / 2; tapRing.position.y = 0.02; scene.add(tapRing)
+    let tapAt = 0
+    /** tap the floor: your bot walks there and hangs out a bit */
+    const walkTo = (x: number, z: number) => {
+      const now = performance.now()
+      tapRing.position.x = inRoom(x); tapRing.position.z = inRoom(z); tapAt = now
+      if (isHost()) {
+        fp.holdUntil = now + 25000
+        interrupt({ x: inRoom(x), z: inRoom(z), yaw: Math.atan2(x - bot.x, z - bot.z), face: 0, act: 'look', item: '', seat: -1 }, now); say('go')
+        return true
+      }
+      const a = myAgent(); if (!a) return false
+      a.holdUntil = now + 60000; walkGuest(a, x, z)
+      return true
+    }
+    const fpvCam = new THREE.Vector3(), fpvDir = new THREE.Vector3()
+    /** after everything moved: put the camera in your bot's head, and tell the gang where you look */
+    const fpvFrame = (now: number) => {
+      const on = !!live.current.fpv
+      const mine = isHost() ? { rig, x: bot.x, z: bot.z, yaw: bot.yaw } : (() => { const a = myAgent(); return a ? { rig: a.rig, x: a.x, z: a.z, yaw: a.yaw } : null })()
+      if (on !== fp.on) {
+        fp.on = on; fp.cal = null
+        if (mine) mine.rig.head.visible = !on
+        camera.fov = on ? 72 : 42; camera.updateProjectionMatrix()
+        if (on && mine) {
+          fp.yaw = mine.yaw; fp.pitch = 0
+          if (isHost()) { reset(); bot.spot = { x: bot.x, z: bot.z, yaw: bot.yaw, face: 0, act: 'look', item: '', seat: -1 }; arrive(now) }
+        } else if (!on) fp.holdUntil = now + 3000
+      }
+      // the tap ring fades out
+      const ru = (now - tapAt) / 900
+      ;(tapRing.material as THREE.MeshBasicMaterial).opacity = ru < 1 ? 0.8 * (1 - ru) : 0
+      tapRing.scale.setScalar(1 + Math.min(1, ru) * 0.6)
+      if (on && mine) {
+        const o = live.current.fpvOri?.current
+        if (o) { const d = phoneDir(o); if (fp.cal === null) fp.cal = mine.yaw - d.yaw; fp.yaw = d.yaw + fp.cal; fp.pitch = Math.max(-1.1, Math.min(1.1, d.pitch)) }
+        mine.rig.head.visible = false
+        mine.rig.head.getWorldPosition(fpvCam); fpvCam.y += 0.3
+        fpvDir.set(Math.sin(fp.yaw) * Math.cos(fp.pitch), Math.sin(fp.pitch), Math.cos(fp.yaw) * Math.cos(fp.pitch))
+        fpvCam.addScaledVector(fpvDir, 0.22)
+        camera.position.copy(fpvCam); camera.lookAt(fpvCam.x + fpvDir.x, fpvCam.y + fpvDir.y, fpvCam.z + fpvDir.z)
+      }
+      // tell the gang (in first person, or while your guest bot walks where you tapped)
+      const guestWalk = !isHost() && now < (myAgent()?.holdUntil || 0)
+      if (mine && live.current.meId && (on || guestWalk) && now - fp.sentAt > 160) {
+        fp.sentAt = now
+        live.current.onPose?.({ id: live.current.meId, x: +mine.x.toFixed(2), z: +mine.z.toFixed(2), yaw: +(on ? fp.yaw : mine.yaw).toFixed(3), pitch: +(on ? fp.pitch : 0).toFixed(3) })
+      }
+    }
 
     // ---------- input: orbit, zoom, tap the bot, tap a thing to send the bot there, drag furniture
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3()
@@ -773,6 +887,8 @@ export default function BotRoomView(props: ViewProps) {
           b.group.position.set(it.x, 0, it.z); b.group.rotation.y = -it.rot * (Math.PI / 2); b.item = it
           selBox.setFromObject(b.group)
         }
+      } else if (live.current.fpv) {
+        if (!live.current.fpvOri?.current) { fp.yaw -= (e.clientX - prev.x) * 0.006; fp.pitch = Math.max(-1.1, Math.min(1.1, fp.pitch - (e.clientY - prev.y) * 0.005)) }
       } else {
         orbit.azTo = null
         orbit.az -= (e.clientX - prev.x) * 0.008
@@ -798,7 +914,8 @@ export default function BotRoomView(props: ViewProps) {
           const id = itemAt()
           if (id && built[id]?.item.type === 'door' && live.current.onDoor) { live.current.onDoor(); return }
           const sp = id && (spots.find((p) => p.item === id) || (built[id]?.item.type === 'tv' ? spots.find((p) => p.act === 'tv') : undefined))
-          if (sp) { interrupt(night() && (sp.act === 'nap' || sp.lie) ? { ...sp, act: 'sleep' } : sp, performance.now()); say('go') }
+          if (sp && isHost()) { interrupt(night() && (sp.act === 'nap' || sp.lie) ? { ...sp, act: 'sleep' } : sp, performance.now()); say('go') }
+          else if (!id && ray.ray.intersectPlane(floorPlane, hit)) walkTo(hit.x, hit.z)
         }
       }
     }
@@ -816,11 +933,11 @@ export default function BotRoomView(props: ViewProps) {
     const headPos = new THREE.Vector3()
         const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
-      const dt = Math.min(0.25, (now - last) / 1000) // slow phones still walk at full speed; last = now
+      const dt = Math.min(0.1, (now - last) / 1000); last = now // (this used to sit inside the comment, so every frame counted as 0.25 s and the bot zoomed around)
       const t = now
       if (orbit.follow) { orbit.tx += (bot.x - orbit.tx) * 0.08; orbit.tz += (bot.z - orbit.tz) * 0.08 }
       if (orbit.azTo !== null) { const d = wrap(orbit.azTo - orbit.az); orbit.az += d * Math.min(1, dt * 3); if (Math.abs(d) < 0.01) orbit.azTo = null }
-      placeCam()
+      if (!live.current.fpv) placeCam()
       // cutaway: hide the walls between you and the room (and anything hanging on them)
       if (shell) {
         const hidden = new Set<string>()
@@ -899,6 +1016,13 @@ export default function BotRoomView(props: ViewProps) {
       }
       // tapped: wave back
       if (now < bot.wave) { tgt.sRz = 2.7; tgt.sRx = -0.2; tgt.eR = -0.4 + Math.sin(t / 90) * 0.5; mood = 'love' }
+      // steered: you in first person (your room), or the host steering it from their phone (their room)
+      const hostCtl = mainCtl(now)
+      if (hostCtl) {
+        const rel = wrap(hostCtl.yaw - bot.yaw)
+        if (bot.mode === 'act' && bot.spot?.act === 'look' && Math.abs(rel) > 0.75) bot.yawTo = bot.yaw + rel - Math.sign(rel) * 0.75
+        tgt.ny = Math.max(-0.9, Math.min(0.9, rel)); tgt.nx = Math.max(-0.55, Math.min(0.6, -hostCtl.pitch)); fast = true
+      } else if (bot.mode === 'act' && bot.spot?.act === 'look' && now > fp.holdUntil) finish(now)
       // ease every joint toward where it wants to be
       const k = 1 - Math.exp(-dt * (fast ? 14 : 5))
       for (const key of JKEYS) cur[key] += (tgt[key] - cur[key]) * k
@@ -919,6 +1043,7 @@ export default function BotRoomView(props: ViewProps) {
 
       // ----- the gang's bots
       syncGuests()
+      steerGuests(now)
       for (const a of agents.values()) guestTick(a, now, dt, t)
       // the main bot looks at whoever's talking
       if (bot.mode === 'idle' && now > bot.lookAt - 1500) { const talker = [...agents.values()].find((o) => o.talking); if (talker) { bot.look = { x: -0.05, y: Math.max(-0.9, Math.min(0.9, wrap(Math.atan2(talker.x - bot.x, talker.z - bot.z) - bot.yaw))) }; bot.lookAt = now + 1500 } }
@@ -936,6 +1061,7 @@ export default function BotRoomView(props: ViewProps) {
       if (bub) {
         rig.head.getWorldPosition(headPos); headPos.y += 0.85; headPos.project(camera)
         const r = cv.getBoundingClientRect()
+        bub.style.visibility = headPos.z > 1 || (live.current.fpv && isHost()) ? 'hidden' : ''
         bub.style.transform = `translate(${((headPos.x + 1) / 2) * r.width}px, ${((1 - headPos.y) / 2) * r.height}px) translate(-50%, -100%)`
       }
       const els = live.current.guestEls?.current
@@ -944,9 +1070,11 @@ export default function BotRoomView(props: ViewProps) {
         for (const a of agents.values()) {
           const gb = els[a.id]; if (!gb) continue
           a.rig.head.getWorldPosition(headPos); headPos.y += 0.85; headPos.project(camera)
+          gb.style.visibility = headPos.z > 1 || (live.current.fpv && a.id === live.current.meId) ? 'hidden' : ''
           gb.style.transform = `translate(${((headPos.x + 1) / 2) * r.width}px, ${((1 - headPos.y) / 2) * r.height}px) translate(-50%, -100%)`
         }
       }
+      fpvFrame(now)
       placeVideo()
       renderer.render(scene, camera)
     }

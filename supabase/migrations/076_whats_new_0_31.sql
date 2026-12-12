@@ -1,0 +1,3 @@
+insert into public.zt_updates (version, title, items) values
+('0.31.0', 'See through your bot''s eyes', '[{"k":"new","t":"First person: tap the eye in your Bot Room and you''re looking out of your bot''s face. Move your phone and its head turns with you (no motion sensor? just drag)"},{"k":"new","t":"Your gang sees it live: when you look at them in first person, your bot actually turns to look at them. Works in your room and when you visit theirs"},{"k":"new","t":"Talk to the gang right from first person with the chat bar at the bottom"},{"k":"new","t":"Tap anywhere on the floor and your bot walks there"},{"k":"fix","t":"Your bot was zooming around way too fast. It walks at a chill pace now"}]')
+on conflict (version) do nothing;

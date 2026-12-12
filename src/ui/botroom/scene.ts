@@ -9,7 +9,7 @@ export const HALF = 6
 const H = 4.2 // wall height
 
 export type Group = 'Basics' | 'Walls' | 'Decor' | 'Seats' | 'Tables' | 'Tech' | 'Fun' | 'Holiday'
-export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep' | 'lamp' | 'console' | 'admire' | 'pet' | 'box' | 'stargaze' | 'paint' | 'feed'
+export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep' | 'lamp' | 'console' | 'admire' | 'pet' | 'box' | 'stargaze' | 'paint' | 'feed' | 'look'
 // seat = how high the seat is (the bot hops up and sits there); lift = stand on it (bed, treadmill)
 // spot = where the bot goes to use it, relative to the item (before turning), what it does there, and how it sits / lies
 export type Spot0 = { dx: number; dz: number; act: Act; face: number; seat?: number; lift?: number; lie?: boolean }
