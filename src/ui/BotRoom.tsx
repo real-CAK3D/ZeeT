@@ -3,13 +3,16 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AppWindow, Armchair, ArrowLeft, BedDouble, Brain, Check, ChevronDown, ChevronUp, Circle, Clock, Coffee, Computer, DoorClosed, DoorOpen, Disc3, Fish, Footprints, Gamepad2, Guitar, Home, Image, Joystick, KeyRound, Lamp, LampFloor, Laptop, LibraryBig, Lightbulb, Lock, MapPin, MessageCircle, MessagesSquare, Monitor, Paintbrush, PcCase, Plus, Power, Refrigerator, RotateCw, Send, Sofa, Speaker, Sprout, Square, Table, Trash2, Tv, Undo2, Volume2, VolumeX, X, Zap,
-  Bug, Candy, Cat, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, type LucideIcon } from 'lucide-react'
+  Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, type LucideIcon } from 'lucide-react'
 import { app, toast } from '../lib/app'
 import { sb, privateChannel } from '../lib/supabase'
 import { useBack } from '../lib/back'
 import { askLocation, forgetLocation, getWeather, hasLocation, type Weather } from '../lib/weather'
 import { CHANNELS, GAMES, onAir } from './botroom/screens'
-import { myBot, saveLook, type Bot } from '../lib/commands'
+import { myBot, saveLook, oilBot, buyOil, type Bot } from '../lib/commands'
+import { botMood, careBump, daysAway, oilLevel, MOOD_INFO, OIL_PRICE } from '../lib/botcare'
+import { phrase } from '../lib/brain/phrases'
+import { dailyNow, loadDaily } from '../lib/brain/daily'
 import { SOCIALS } from '../lib/levels'
 import { musing, type BrainRow } from '../lib/brain/brain'
 import { roomStatus, saveLayout, loadBrain, myFacts, roomShop, buyRoomItem, visitRoom, gangRooms, inviteToRoom, roomMsgs, roomSay, openBotRoom, type GangRoom, type RoomItem, type RoomLayout, type RoomMsg, type ShopItem } from '../lib/brain/client'
@@ -65,14 +68,20 @@ const ACT_LINES: Record<string, string[]> = {
   'item:pumpkin': ['Spooky season!', 'That face is so goofy.', 'Glowing pumpkin, glowing vibes.'],
   'item:ghost': ['Boo! Hah, got you.', 'This ghost is my roommate now.', 'Friendly ghost, no scary stuff.'],
   admire: ['Ooh, nice.', 'That’s fire.', 'Love this.'],
+  pet_dog: ['Who’s a good pup? YOU are.', 'Zoomies incoming. Brace.', 'Sit. Stay. Okay you can wag.', 'Best boy energy, no cap.', 'Belly rub? Belly rub.'],
+  feed_snake: ['Dinner time, noodle.', 'Sssnack time. Get it?', 'Danger noodle is eating good tonight.', 'He said thank you. Probably. Snakes don’t talk.'],
+  feed_chameleon: ['Bug buffet is open.', 'Watch the tongue. Zap!', 'He changed colors. That means he’s happy. I think.', 'Lowkey jealous of that color change.'],
+  feed_bird: ['Seed time, birdie!', 'Tweet tweet. That means thanks.', 'Somebody’s singing for their supper.', 'This bird has more bars than me.'],
+  oil: ['Ahh, fresh oil. I feel brand new.', 'Squeak-free era unlocked.', 'Oiled up and ready to vibe.', 'My joints thank you fr.'],
+  creaky: ['*creak* I really need some oil…', 'My elbows sound like a haunted door.', 'Oil me pls. Running on fumes.', 'Squeak… squeak… that’s me. Oil?'],
 }
 const LOOK_LINES = ['New fit, who dis?', 'I look so fresh right now.', 'Glow-up complete.', 'Okay I’m actually serving.', 'Do I look cool? Be honest. Actually don’t.']
 /** your bot scrolling one of your socials on its computer */
 const SOCIAL_LINES = ['Scrolling your {s} rn.', 'Checking out your {s}. Lowkey fire.', 'Your {s} is giving main character.', 'Hyping up your {s}. Everyone should follow.', 'Peep this, your {s}!', 'Catching up on your {s}.']
-const ALWAYS = new Set(['sleep', 'yawn', 'nocoffee', 'go', 'coffee', 'console_on'])
+const ALWAYS = new Set(['sleep', 'yawn', 'nocoffee', 'go', 'coffee', 'console_on', 'oil', 'creaky'])
 /** what you hear when your bot does stuff (if room sound is on) */
 const SFX: Record<string, RoomSfx> = {
-  tv_on: 'click', lights_on: 'click', lights_off: 'click', feed: 'bubbles', music_on: 'tune', console_on: 'boot', pet: 'purr', box: 'punch',
+  tv_on: 'click', lights_on: 'click', lights_off: 'click', feed: 'bubbles', music_on: 'tune', console_on: 'boot', pet: 'purr', pet_dog: 'bark', feed_snake: 'hiss', feed_chameleon: 'zap', feed_bird: 'tweet', oil: 'squeak', creaky: 'squeak', box: 'punch',
   paint: 'swish', stargaze: 'twinkle', admire: 'twinkle', coffee: 'pour', guitar: 'strum', sleep: 'snore', computer: 'beep', game: 'beep', go: 'hop', snack: 'pop', dance: 'tune',
 }
 
@@ -144,7 +153,7 @@ const ICON: Record<string, LucideIcon> = {
   cactus: Sprout, rug_round: Circle, lava_lamp: Lamp, arc_lamp: LampFloor, stool: Circle, armchair: Armchair, beanbag: Sofa, bed: BedDouble,
   side_table: Table, round_table: Table, bookshelf: LibraryBig, laptop_desk: Laptop, retro_pc: Computer, gaming_rig: PcCase, speaker: Speaker,
   record_player: Disc3, game_console: Gamepad2, coffee_maker: Coffee, mini_fridge: Refrigerator, guitar: Guitar, fish_tank: Fish, arcade: Joystick, treadmill: Footprints,
-  fish_bowl: Fish, reef_tank: Shell, jelly_tank: Sparkles, disco_ball: Sparkles, robo_cat: Cat, punching_bag: Dumbbell, telescope: Telescope, easel: Palette, bonsai: Sprout, sunflower: Flower,
+  fish_bowl: Fish, reef_tank: Shell, jelly_tank: Sparkles, disco_ball: Sparkles, robo_cat: Cat, robo_dog: Dog, snake_tank: Worm, chameleon_tank: Turtle, bird_cage: Bird, punching_bag: Dumbbell, telescope: Telescope, easel: Palette, bonsai: Sprout, sunflower: Flower,
   christmas_tree: TreePine, presents: Gift, stocking: Gift, xmas_lights: Lightbulb, snowman: Snowflake, ny_balloons: PartyPopper, ny_banner: PartyPopper, red_lanterns: Lamp,
   heart_balloons: Heart, rose_vase: Flower2, clover_pot: Clover, egg_basket: Egg, beach_chair: Sun, palm_tree: TreePalm, pumpkin: Ghost, ghost: Ghost, spider_web: Bug, candy_bowl: Candy, fall_wreath: Leaf,
 }
@@ -169,7 +178,7 @@ function withConsole(l: Required<RoomLayout>): Required<RoomLayout> {
   return items.some((i, k) => i !== l.items[k]) ? { ...l, items } : l
 }
 /** whose room this is */
-type Owner = { id: string; name: string; color: string; bot: string; vibe: string; bought_at: string | null; layout: RoomLayout; mine: boolean; botColor: string; style: string; socials: { id: string; handle: string }[] }
+type Owner = { id: string; name: string; color: string; bot: string; vibe: string; bought_at: string | null; layout: RoomLayout; mine: boolean; botColor: string; style: string; socials: { id: string; handle: string }[]; oilLeft?: number; oiledAt?: string | null }
 
 export default function BotRoom({ visit, onClose }: { visit: string; onClose: () => void }) {
   const me = app.use((s) => s.me)
@@ -184,7 +193,7 @@ export default function BotRoom({ visit, onClose }: { visit: string; onClose: ()
       if (!r.owned) return setGate(r)
       const b = await myBot().catch(() => null)
       setOwner({ id: me.id, name: me.display_name, color: me.color || '#b026ff', bot: b && !b.locked && b.name && b.name !== 'ZeeT Bot' ? b.name : 'Your bot', vibe: b?.vibe || 'hype', bought_at: r.bought_at, layout: r.layout, mine: true,
-        botColor: b?.color || me.color || '#b026ff', style: b?.style || 'classic', socials: (me.socials || []).filter((x) => x.handle?.trim()) })
+        botColor: b?.color || me.color || '#b026ff', style: b?.style || 'classic', socials: (me.socials || []).filter((x) => x.handle?.trim()), oilLeft: b?.oil_left ?? 30, oiledAt: b?.oiled_at ?? null })
     }, (e) => setErr((e as Error).message))
   }, [visit, me?.id])
   useEffect(() => {
@@ -240,7 +249,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   const [sel, setSel] = useState<string | null>(null)
   const [say, setSay] = useState('')
   const [chat, setChat] = useState<null | 'chat' | 'memory'>(null)
-  const [panel, setPanel] = useState<null | 'tv' | 'gang' | 'door' | 'look'>(null)
+  const [panel, setPanel] = useState<null | 'tv' | 'gang' | 'door' | 'look' | 'care'>(null)
   const memory = useRef<BrainRow[]>([])
   const bubble = useRef<HTMLDivElement>(null)
   useEffect(() => { if (mine) loadBrain('mine').then((r) => (memory.current = r), () => {}) }, [])
@@ -248,9 +257,19 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   const grow = owner.bought_at ? Math.min(1, (Date.now() - Date.parse(owner.bought_at)) / (10 * 864e5)) : 1
 
   const talk = useCallback((t: string) => setSay(t), [])
+  // ---------- care: oil once a day, and a mood that follows how its life is going
+  const [oil, setOil] = useState({ left: owner.oilLeft ?? 30, at: owner.oiledAt ?? null })
+  const [away] = useState(() => (mine ? daysAway() : 0))
+  const [careTick, setCareTick] = useState(0)
+  const care = useCallback((k = 1) => { if (mine) { careBump(k); setCareTick((n) => n + 1) } }, [mine])
+  const moodNow = useMemo(() => botMood({ oiledAt: oil.at, oilLeft: oil.left, layout: saved, away }), [oil, saved, away, careTick])
+  const rusty = mine ? oilLevel(oil.at) : 0
+  const moodRef = useRef(moodNow); moodRef.current = moodNow
+  useEffect(() => { loadDaily().catch(() => {}) }, [])
   useEffect(() => { if (!say) return; const t = setTimeout(() => setSay(''), 5500); return () => clearTimeout(t) }, [say])
   const layoutRef = useRef(saved); layoutRef.current = layout
   const mused = useRef(0)
+  const oilRef = useRef(oil.at); oilRef.current = oil.at
   const muse = useCallback(() => {
     if (!me) return
     const l = layoutRef.current
@@ -258,16 +277,18 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
     // the first thing it says in a brand-new room, then about half the time it talks about the room
     const first = mused.current++ === 0
     if (first && stuff(l).length <= 3) return talk(pick(ROOM_LINES.first))
-    const rt = Math.random() < 0.45 ? roomTalk(l) : null
-    talk(rt || musing({ who: 'mine', bot: { name: owner.bot, vibe: owner.vibe as Bot['vibe'] }, me: { name: me.display_name, nick: memory.current.find((r) => r.k === 'nickname')?.v }, facts: myFacts(), memory: memory.current }))
+    if (oilLevel(oilRef.current) >= 1 && Math.random() < (first ? 1 : 0.3)) { roomSfx('squeak'); return talk(phrase('creaky')) }
+    const rt = Math.random() < 0.35 ? roomTalk(l) : null
+    talk(rt || musing({ who: 'mine', bot: { name: owner.bot, vibe: owner.vibe as Bot['vibe'] }, me: { name: me.display_name, nick: memory.current.find((r) => r.k === 'nickname')?.v }, facts: myFacts(), memory: memory.current, mood: moodRef.current.mood, daily: dailyNow() }))
   }, [me, talk])
   // every so often it says something it knows about you
   useEffect(() => { const first = setTimeout(muse, 2500); const t = setInterval(muse, 26000); return () => { clearTimeout(first); clearInterval(t) } }, [muse])
   const onAct = useCallback((a: Say) => {
     const fx = SFX[a] || (a.startsWith('item:') ? 'twinkle' : undefined); if (fx) roomSfx(fx)
+    if (a === 'pet' || a === 'pet_dog' || a.startsWith('feed')) care()
     if (a.startsWith('social:')) { const so = SOCIALS.find((x) => x.id === a.slice(7)); if (so) talk(pick(SOCIAL_LINES).replace('{s}', so.name)); return }
     if (ACT_LINES[a] && (ALWAYS.has(a) || Math.random() < 0.6)) talk(pick(ACT_LINES[a]))
-  }, [talk])
+  }, [talk, care])
   // room sound: your own switch (also mutes the TV)
   const [sound, setSound] = useState(roomSound.get())
   useEffect(() => { if (say) roomSfx('chirp') }, [say])
@@ -381,7 +402,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   const botColor = owner.botColor
   const name = owner.bot
   const nameOf = (id: string) => (id === me?.id ? 'You' : here.find((h) => h.id === id)?.name || msgs.find((m) => m.user_id === id)?.name || 'Someone')
-  const togglePanel = (p: 'tv' | 'gang' | 'door' | 'look') => { setPanel((x) => (x === p ? null : p)); if (p === 'gang') setUnread(0) }
+  const togglePanel = (p: 'tv' | 'gang' | 'door' | 'look' | 'care') => { setPanel((x) => (x === p ? null : p)); if (p === 'gang') setUnread(0) }
   useBack(!!panel, () => setPanel(null))
   useBack(!!chat, () => setChat(null))
 
@@ -392,8 +413,9 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
         <div className="grow botroom-title"><b>{mine ? (/'s Bot$/.test(name) ? name.replace(/'s Bot$/, '’s Bot Room') : name + '’s room') : owner.name + '’s Bot Room'}</b><div className="sub small">{decor ? 'Tap a thing, then drag it. Drag the floor to look around.' : mine ? 'Drag to look around. Tap your bot to say hi. Tap the door to visit your gang.' : `You’re visiting with your bot. ${here.length > 1 ? here.length + ' here now.' : ''}`}</div></div>
         {!decor && <button className={'btn small' + (panel === 'gang' ? '' : ' ghost')} aria-label="Gang chat" onClick={() => togglePanel('gang')}><Ico i={MessagesSquare} /><span className="lbl"> Gang</span>{unread > 0 && <span className="botroom-dot">{unread}</span>}</button>}
         {!decor && <button className={'btn small' + (panel === 'tv' ? '' : ' ghost')} aria-label="TV remote" onClick={() => togglePanel('tv')}><Ico i={Tv} /></button>}
-        {!decor && mine && <button className="btn ghost small" aria-label={'Talk to ' + name} onClick={() => setChat('chat')}><Ico i={MessageCircle} /></button>}
+        {!decor && mine && <button className="btn ghost small" aria-label={'Talk to ' + name} onClick={() => { care(); setChat('chat') }}><Ico i={MessageCircle} /></button>}
         {!decor && mine && <button className="btn ghost small" onClick={() => setChat('memory')} aria-label="Bot memory"><Ico i={Brain} /></button>}
+        {!decor && mine && <button className={'btn small botcare-btn' + (panel === 'care' ? '' : ' ghost')} aria-label={'Bot care: ' + MOOD_INFO[moodNow.mood].name + (rusty ? ', needs oil' : '')} title={'Mood: ' + MOOD_INFO[moodNow.mood].name} onClick={() => togglePanel('care')}><Ico i={Droplet} /><span className="botcare-dot" style={{ background: MOOD_INFO[moodNow.mood].color }} />{rusty > 0 && <span className="botroom-dot">!</span>}</button>}
         {!decor && mine && <button className={'btn small' + (panel === 'look' ? '' : ' ghost')} aria-label="Bot look" onClick={() => togglePanel('look')}><Ico i={Palette} /></button>}
         <button className="btn ghost small" aria-label={sound ? 'Room sound off' : 'Room sound on'} aria-pressed={sound} title={sound ? 'Room sound is on' : 'Room sound is off'} onClick={() => { roomSound.set(!sound); setSound(!sound); if (!sound) roomSfx('pop') }}><Ico i={sound ? Volume2 : VolumeX} /></button>
         {mine && <button className={'btn small' + (decor ? '' : ' ghost')} aria-label={decor ? 'Cancel decorating' : 'Decorate'} onClick={() => { if (decor && dirty) setLayout(saved); setDecor(!decor); setSel(null); setPanel(null) }}><Ico i={decor ? X : Paintbrush} /><span className="lbl"> {decor ? 'Cancel' : 'Decorate'}</span></button>}
@@ -403,7 +425,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
         <div ref={tvEl} className="botroom-tv" style={{ display: 'none' }}><video ref={video} playsInline muted preload="none" onEnded={tune} onError={() => setTimeout(tune, 3000)} /></div>
         <Suspense fallback={<div className="botroom-gate"><div className="sub">Building the room…</div></div>}>
           <View key={botColor + owner.style} layout={layout} botColor={botColor} botStyle={owner.style} socials={owner.socials} decorating={decor} selected={sel} onSelect={setSel}
-            onMove={(id, x, z) => patch(id, { x, z })} onBotTap={() => { if (!decor) { muse() } }} onAct={onAct} bubble={bubble} talking={!!say}
+            onMove={(id, x, z) => patch(id, { x, z })} onBotTap={() => { if (!decor) { care(); muse() } }} botMood={mine ? moodNow.mood : undefined} creaky={rusty} onAct={onAct} bubble={bubble} talking={!!say}
             grow={grow} tv={tv} tvEl={tvEl} onTv={setTvMode} guests={guests} guestEls={guestEls} onDoor={() => { roomSfx('door'); setPanel('door') }} />
         </Suspense>
         <div ref={bubble} className={'botroom-bubble' + (say ? ' on' : '')} aria-live="polite">{say}</div>
@@ -414,6 +436,9 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
         {tvMode !== 'off' && !panel && !decor && <button className="botroom-onair" onClick={() => setPanel('tv')}><Ico i={Tv} /> {tvMode === 'console' ? 'ZeeT Station' : chName}</button>}
       </div>
 
+      {panel === 'care' && mine && <CarePanel name={name} mood={moodNow} oil={oil} onClose={() => setPanel(null)}
+        onOil={async () => { const r = await oilBot(); if (!r.ok) { toast(r.reason === 'Out of oil' ? 'Out of oil. Grab a can' : r.reason || 'Couldn’t oil', '⚠️'); return } setOil({ left: r.oil_left, at: r.oiled_at || new Date().toISOString() }); care(3); roomSfx('squeak'); talk(pick(ACT_LINES.oil)) }}
+        onBuy={async () => { const r = await buyOil(); if (!r.ok) { toast(r.reason || 'Couldn’t buy that', '⚠️'); return } setOil((o) => ({ ...o, left: r.oil_left ?? o.left })); roomSfx('coin'); toast('Oil can bought. 30 more days', '🛢️') }} />}
       {panel === 'look' && mine && <LookPanel name={name} color={botColor} style={owner.style} onClose={() => setPanel(null)} onLook={(c, st) => { onLook(c, st); talk(pick(LOOK_LINES)) }} />}
 
       {panel === 'tv' && (
@@ -588,7 +613,39 @@ function GangDoors({ mine, here, friends = [] }: { mine: boolean; here?: string;
   )
 }
 
-/** pick your bot's look: 5 styles and a color (saves right away, everyone sees it) */
+/** keep your bot happy: oil it once a day, and see what's making it feel how it feels */
+function CarePanel({ name, mood, oil, onClose, onOil, onBuy }: { name: string; mood: ReturnType<typeof botMood>; oil: { left: number; at: string | null }; onClose: () => void; onOil: () => Promise<void>; onBuy: () => Promise<void> }) {
+  const info = MOOD_INFO[mood.mood]
+  const lvl = oilLevel(oil.at)
+  const points = app.use((s) => s.me?.points ?? 0)
+  return (
+    <div className="botroom-panel botroom-care" role="dialog" aria-label="Bot care">
+      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+        <b className="grow"><Ico i={Droplet} /> {name}’s care</b>
+        <button className="iconbtn" aria-label="Close bot care" onClick={onClose}><Ico i={X} /></button>
+      </div>
+      <div className="botcare-mood">
+        <span className="botcare-face" style={{ color: info.color, borderColor: info.color }}>{info.name}</span>
+        <div className="botcare-bar" role="meter" aria-label="Mood" aria-valuemin={0} aria-valuemax={100} aria-valuenow={mood.score}><span style={{ width: mood.score + '%', background: info.color }} /></div>
+      </div>
+      <ul className="botcare-why">{mood.why.map((w) => <li key={w.label}><span>{w.label}</span><b className={w.pts >= 0 ? 'up' : 'down'}>{w.pts >= 0 ? '+' : ''}{w.pts}</b></li>)}</ul>
+      <div className="botcare-oil">
+        <div className="grow">
+          <b>Oil</b>
+          <div className="sub small">{lvl === 0 ? 'Oiled today. Smooth moves.' : lvl === 1 ? 'Needs a drop today.' : 'Rusty! It’s slow and grumpy until you oil it.'} Can: {oil.left} day{oil.left === 1 ? '' : 's'} left.</div>
+        </div>
+        <button className="btn small primary" disabled={lvl === 0 || oil.left <= 0} onClick={busyClick(onOil)}>{lvl === 0 ? 'Oiled' : 'Oil it'}</button>
+      </div>
+      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+        <div className="sub small grow">{oil.left <= 0 ? 'Out of oil!' : oil.left <= 5 ? 'Running low.' : 'One can lasts 30 days.'} You can hold 3 cans.</div>
+        <button className="btn small" disabled={oil.left > 60 || points < OIL_PRICE} onClick={busyClick(onBuy)}>Buy a can · <Ico e="🪙" /> {OIL_PRICE}</button>
+      </div>
+      <div className="sub small" style={{ marginTop: 6 }}>Hang out, pet and feed its pets, fill the room and come back every day to keep it vibing.</div>
+    </div>
+  )
+}
+
+/** pick your bot's look: 11 styles and a color (saves right away, everyone sees it) */
 function LookPanel({ name, color, style, onClose, onLook }: { name: string; color: string; style: string; onClose: () => void; onLook: (c: string, s: string) => void }) {
   const [busy, setBusy] = useState(false)
   const pickT = useRef(0)

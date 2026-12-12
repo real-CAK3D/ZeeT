@@ -12,6 +12,8 @@ import { type Bot } from '../lib/commands'
 import { tour, startTour } from './Tour'
 import { help, setHelp } from './Help'
 import { BotFace } from './BotFace'
+import { chatter, dayLine, phrase, timeOfDay } from '../lib/brain/phrases'
+import { dailyNow, loadDaily } from '../lib/brain/daily'
 
 export type HelperAction = { label: string; run?: () => void; primary?: boolean }
 export type HelperLine = { title?: string; text: string; actions?: HelperAction[]; ms?: number }
@@ -118,9 +120,26 @@ export function Helper({ hidden }: { hidden?: boolean }) {
           text: "I'll show you around, run your /commands and drop tips. Tap me any time.",
           actions: [{ label: 'Show me around', primary: true, run: startTour }, { label: 'Later' }],
         })
-      } else helperSay({ text: pick(HI.hype), ms: 4500 })
+      } else {
+        // a different hello every day: time of day, the day itself, today's joke or quote, or a classic
+        const d = dailyNow(), roll = Math.random()
+        const text = roll < 0.3 ? phrase(timeOfDay()) : roll < 0.45 ? dayLine() : roll < 0.62 && d.joke ? 'Joke of the day: ' + d.joke : roll < 0.78 && d.quote ? `Today’s quote: “${d.quote}”${d.author ? ` (${d.author})` : ''}` : pick(HI.hype)
+        helperSay({ text, ms: Math.min(9000, 3000 + text.length * 45) })
+      }
     }, 900)
     return () => clearTimeout(t)
+  }, [show])
+
+  // now and then he says something on his own (sass, jokes, facts, today's quote), a few times a session at most
+  useEffect(() => {
+    if (!show) return
+    loadDaily().catch(() => {})
+    let n = 0
+    const t = setInterval(() => {
+      if (helper.get().line || n >= 4 || document.hidden || Math.random() < 0.4) return
+      n++; helperSay({ text: chatter(dailyNow()), ms: 7000 })
+    }, 4 * 60e3)
+    return () => clearInterval(t)
   }, [show])
 
   // a tip the first time you open each page (waits until he's done talking)
@@ -153,6 +172,7 @@ export function Helper({ hidden }: { hidden?: boolean }) {
       text: 'Pick one and I got you.',
       actions: [
         { label: 'Chat with me', primary: true, run: () => openBrain('zeet') },
+        { label: 'Say something', run: () => setTimeout(() => helperSay({ text: chatter(dailyNow()), ms: 8000 }), 50) },
         { label: 'Show me around', run: startTour },
         ...(pos ? [{ label: 'Put me back in my corner', run: () => { localStorage.removeItem(POS); setPos(null) } }] : []),
         { label: "What's this page?", run: () => setTimeout(() => helperSay({ text: TIPS[app.get().tab] || 'Tap the ? and then anything on screen to see what it does.', ms: 7000 }), 50) },

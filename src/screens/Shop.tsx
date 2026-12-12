@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BotKeyCard } from '../ui/BotKey'
+import { BotKeyCard, OilCard } from '../ui/BotKey'
 import { AnimatePresence, motion } from 'motion/react'
 import { sb } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
@@ -115,6 +115,7 @@ function FlairShop() {
       </div>
 
       <BotKeyCard />
+      <OilCard />
 
       <motion.div className="card" style={{ position: 'relative', overflow: 'hidden' }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <CardFx flair={preview} />

@@ -122,7 +122,7 @@ try {
 
   // ---------- the look: 5 styles and colors ----------
   await P.getByRole('button', { name: 'Bot look' }).click()
-  ok('look picker shows 5 styles', await P.locator('.botroom-styles [role=radio]').count() === 5)
+  ok('look picker shows at least 5 styles', await P.locator('.botroom-styles [role=radio]').count() >= 5)
   for (const st of ['Bubble', 'Blocky', 'Kitty', 'Astro', 'Classic']) {
     await P.getByRole('radio', { name: st }).click()
     await P.waitForFunction((n) => document.querySelector(`.botroom-styles [aria-checked=true]`)?.textContent === n, st, { timeout: 10000 }).catch(() => {})

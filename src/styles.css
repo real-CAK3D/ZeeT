@@ -1678,3 +1678,15 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .botlook-swatch.on { border-color: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
 .botlook-swatch.custom { background: conic-gradient(#ff3b3b, #ffd36e, #22c55e, #2fd1c5, #3a6ee8, #b026ff, #ff3b3b); }
 .botlook-swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+
+/* v0.30 bot care: oil + mood */
+.botcare-btn { position: relative; }
+.botcare-dot { position: absolute; left: 6px; bottom: 5px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg, #120c1f); }
+.botcare-mood { display: flex; align-items: center; gap: 10px; margin: 8px 0 6px; }
+.botcare-face { font-weight: 800; font-size: .85em; padding: 3px 10px; border: 1.5px solid; border-radius: 999px; white-space: nowrap; }
+.botcare-bar { flex: 1; height: 8px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+.botcare-bar > span { display: block; height: 100%; border-radius: inherit; transition: width .4s; }
+.botcare-why { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 3px; font-size: .85em; }
+.botcare-why li { display: flex; justify-content: space-between; gap: 8px; }
+.botcare-why .up { color: #22c55e; } .botcare-why .down { color: #ff7a7a; }
+.botcare-oil { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.05); margin-bottom: 8px; }

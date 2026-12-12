@@ -90,7 +90,7 @@ export async function customCommands(force = false, roomId?: string): Promise<Cu
 }
 export const dropCustomCache = () => (customCache.at = 0)
 
-export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number; in_rooms?: boolean; verify_state?: 'none' | 'asked' | 'verified' | 'declined'; verify_note?: string | null; unlocked?: boolean; locked?: boolean; color?: string | null; style?: string | null }
+export type Bot = { name: string; face: string; vibe: 'chill' | 'hype' | 'savage' | 'wholesome'; xp: number; in_rooms?: boolean; verify_state?: 'none' | 'asked' | 'verified' | 'declined'; verify_note?: string | null; unlocked?: boolean; locked?: boolean; color?: string | null; style?: string | null; oil_left?: number; oiled_at?: string | null }
 /** before you buy its key, your own bot is asleep and ZeeT Bot (the app's bot) does everything */
 export const ZEET_BOT: Bot = { name: 'ZeeT Bot', face: 'bot', vibe: 'hype', xp: 0, locked: true }
 let botCache: Bot | null = null
@@ -107,7 +107,21 @@ export async function saveBot(b: Partial<Bot>) {
   botCache = data as Bot
   return botCache
 }
-/** your bot's look: a color and one of 5 styles (only once it's unlocked) */
+/** oil your bot (once a day, uses a day from the can) */
+export async function oilBot(): Promise<{ ok: boolean; reason?: string; oil_left: number; oiled_at?: string | null }> {
+  const { data, error } = await sb.rpc('zt_bot_oil')
+  if (error) throw error
+  if (data?.ok && botCache) botCache = { ...botCache, oil_left: data.oil_left, oiled_at: data.oiled_at }
+  return data
+}
+/** a new can of oil: 30 more days for 150 aura */
+export async function buyOil(): Promise<{ ok: boolean; reason?: string; oil_left?: number; balance?: number }> {
+  const { data, error } = await sb.rpc('zt_bot_buy_oil')
+  if (error) throw error
+  if (data?.ok && botCache) botCache = { ...botCache, oil_left: data.oil_left }
+  return data
+}
+/** your bot's look: a color and one of 11 styles (only once it's unlocked) */
 export async function saveLook(color: string | null, style: string | null) {
   const { data, error } = await sb.rpc('zt_bot_look', { p_color: color, p_style: style })
   if (error) throw error

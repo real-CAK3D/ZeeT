@@ -16,7 +16,7 @@ export const CROUCH: J = { ...STAND, hLx: -0.55, hRx: -0.55, kL: 1.0, kR: 1.0, b
 export const mix = (a: J, b: J, u: number): J => { const o = { ...a }; for (const k of JKEYS) o[k] = a[k] + (b[k] - a[k]) * u; return o }
 
 export type Prop = 'mug' | 'remote' | 'guitar' | 'book' | 'can' | 'food' | 'snack' | 'pad'
-export type Mood = 'look' | 'blink' | 'happy' | 'sleep' | 'love' | 'tired' | 'talk' | 'wow'
+export type Mood = 'look' | 'blink' | 'happy' | 'sleep' | 'love' | 'tired' | 'talk' | 'wow' | 'sad' | 'grumpy'
 export type Rig = {
   root: THREE.Group; hips: THREE.Group; torso: THREE.Group; head: THREE.Group
   sL: THREE.Group; sR: THREE.Group; eL: THREE.Group; eR: THREE.Group; handR: THREE.Group
@@ -34,13 +34,19 @@ function rb(p: THREE.Object3D, w: number, h: number, d: number, m: THREE.Materia
 function ball(p: THREE.Object3D, r: number, m: THREE.Material, x: number, y: number, z: number) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); s.position.set(x, y, z); s.castShadow = true; p.add(s); return s }
 const grp = (p: THREE.Object3D, x: number, y: number, z: number) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g }
 
-/** the 5 looks your bot can have (v0.29) */
+/** the looks your bot can have (5 in v0.29, 11 in v0.30) */
 export const BOT_STYLES = [
   { id: 'classic', name: 'Classic', about: 'The OG: screen face, round ears, antenna' },
   { id: 'bubble', name: 'Bubble', about: 'Round and squishy with a glass dome' },
   { id: 'blocky', name: 'Blocky', about: 'Sharp corners, bolts and two antennas' },
   { id: 'kitty', name: 'Kitty', about: 'Cat ears and a swishy tail' },
   { id: 'astro', name: 'Astro', about: 'Space helmet, jetpack and a fin' },
+  { id: 'pup', name: 'Pup', about: 'Floppy ears, a snoot and a waggy tail' },
+  { id: 'retro', name: 'Retro', about: 'Old-school TV head with knobs and bunny ears' },
+  { id: 'drone', name: 'Drone', about: 'A spinning rotor on top and side lights' },
+  { id: 'bear', name: 'Bear', about: 'Round ears and a big comfy belly' },
+  { id: 'knight', name: 'Knight', about: 'Armored helmet with a plume' },
+  { id: 'alien', name: 'Alien', about: 'Big egg head and wobbly eye stalks' },
 ] as const
 export type BotStyle = (typeof BOT_STYLES)[number]['id']
 /** colors to pick from (or pick your own) */
@@ -117,6 +123,51 @@ export function buildBot(color: string, accent: string, style: string = 'classic
     rb(head, 0.05, 0.16, 0.3, acc, 0, 0.6, -0.04, 0.02)
     ball(head, 0.035, tip, 0, 0.69, 0.09)
     ears(0.08)
+  } else if (st === 'pup') {
+    rb(head, 0.66, 0.5, 0.5, body, 0, 0.3, 0, 0.2)
+    rb(head, 0.54, 0.36, 0.04, screenM, 0, 0.3, 0.24, 0.12)
+    // floppy ears hang down the sides, a little snoot under the screen
+    for (const sx of [-1, 1]) { const ear = rb(head, 0.1, 0.3, 0.2, acc, sx * 0.37, 0.28, -0.02, 0.05); ear.rotation.z = sx * 0.25 }
+    ball(head, 0.06, dark, 0, 0.1, 0.27)
+    ball(head, 0.045, tip, 0, 0.58, 0.02)
+  } else if (st === 'retro') {
+    rb(head, 0.78, 0.52, 0.48, body, 0, 0.3, 0, 0.06)
+    rb(head, 0.52, 0.38, 0.04, screenM, -0.06, 0.29, 0.23, 0.06)
+    fm.position.x = -0.06; fm.scale.set(0.95, 1, 1)
+    // knobs on the side panel, bunny-ear antennas
+    for (const dy of [0.08, -0.06]) { const kb = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.04, 12), acc); kb.rotation.x = Math.PI / 2; kb.position.set(0.3, 0.3 + dy, 0.25); head.add(kb) }
+    for (const sx of [-1, 1]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.36, 6), std('#d9d6e3', 0.3, { metalness: 0.6 })); a.position.set(sx * 0.1, 0.7, -0.02); a.rotation.z = sx * -0.5; head.add(a); ball(head, 0.03, tip, sx * 0.19, 0.86, -0.02) }
+    rb(head, 0.3, 0.04, 0.2, dark, 0, 0.57, -0.02, 0.02)
+  } else if (st === 'drone') {
+    rb(head, 0.64, 0.46, 0.5, body, 0, 0.3, 0, 0.22)
+    rb(head, 0.54, 0.34, 0.04, screenM, 0, 0.3, 0.24, 0.12)
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 8), dark); mast.position.y = 0.6; head.add(mast)
+    const rotor = new THREE.Group(); rotor.position.y = 0.68; head.add(rotor)
+    for (const a of [0, Math.PI / 2]) { const bl = rb(rotor, 0.7, 0.02, 0.07, acc, 0, 0, 0, 0.01); bl.rotation.y = a }
+    ball(rotor, 0.04, tip, 0, 0.02, 0)
+    rotor.children[0].onBeforeRender = () => { rotor.rotation.y += 0.35 }
+    for (const sx of [-1, 1]) ball(head, 0.05, glow(sx < 0 ? '#ff3b3b' : '#22c55e'), sx * 0.34, 0.3, 0)
+  } else if (st === 'bear') {
+    rb(head, 0.68, 0.52, 0.5, body, 0, 0.3, 0, 0.22)
+    rb(head, 0.52, 0.34, 0.04, screenM, 0, 0.32, 0.24, 0.12)
+    for (const sx of [-1, 1]) { ball(head, 0.12, body, sx * 0.26, 0.58, -0.02); const inr = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16), acc); inr.position.set(sx * 0.26, 0.6, 0.09); head.add(inr) }
+    rb(head, 0.2, 0.08, 0.06, light, 0, 0.1, 0.25, 0.03)
+    ball(head, 0.03, dark, 0, 0.12, 0.29)
+  } else if (st === 'knight') {
+    const metal = std('#c9c6d6', 0.25, { metalness: 0.75 })
+    rb(head, 0.68, 0.56, 0.52, metal, 0, 0.31, 0, 0.14)
+    rb(head, 0.54, 0.34, 0.04, screenM, 0, 0.29, 0.25, 0.08)
+    // a ridge down the middle and a plume in your color
+    rb(head, 0.06, 0.1, 0.56, metal, 0, 0.6, 0, 0.03)
+    for (let i = 0; i < 5; i++) ball(head, 0.07 - i * 0.006, body, 0, 0.68 + Math.sin(i * 0.5) * 0.04, 0.12 - i * 0.09)
+    for (const sx of [-1, 1]) rb(head, 0.06, 0.4, 0.3, metal, sx * 0.36, 0.25, 0.06, 0.03)
+    for (const sx of [-1, 1]) { const pd = rb(torso, 0.22, 0.08, 0.3, metal, sx * 0.34, 0.5, 0, 0.04); pd.rotation.z = sx * -0.35 }
+  } else if (st === 'alien') {
+    const eg = ball(head, 0.38, body, 0, 0.36, 0); eg.scale.set(0.95, 1.15, 0.78)
+    const scr = new THREE.Mesh(new THREE.CircleGeometry(0.22, 28), screenM); scr.scale.set(1.25, 0.85, 1); scr.position.set(0, 0.29, 0.285); head.add(scr)
+    fm.position.z = 0.29; fm.scale.set(0.9, 0.9, 1)
+    for (const sx of [-1, 1]) { const st2 = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.3, 8), body); st2.position.set(sx * 0.15, 0.82, 0); st2.rotation.z = sx * -0.35; head.add(st2)
+      const eb = ball(head, 0.06, tip, sx * 0.21, 0.97, 0); eb.onBeforeRender = () => { eb.position.y = 0.97 + Math.sin(performance.now() / 300 + sx) * 0.02 } }
   } else {
     rb(head, 0.68, 0.5, 0.5, body, 0, 0.3, 0, 0.17)
     rb(head, 0.56, 0.37, 0.04, screenM, 0, 0.29, 0.24, 0.1)
@@ -133,6 +184,13 @@ export function buildBot(color: string, accent: string, style: string = 'classic
       antenna(0.14, -0.25)
     }
   }
+  if (st === 'pup') {
+    // a stubby tail that wags
+    const tail = grp(hips, 0, 0.08, -0.16)
+    const tm = rb(tail, 0.07, 0.2, 0.07, acc, 0, 0.08, -0.04, 0.03); tm.rotation.x = -0.7
+    tm.onBeforeRender = () => { tail.rotation.z = Math.sin(performance.now() / 90) * 0.5 }
+  }
+  if (st === 'bear') { const bl = ball(torso, 0.2, light, 0, 0.2, 0.12); bl.scale.set(1, 0.9, 0.5) }
   if (st === 'kitty') {
     // a curvy tail off the hips
     const tail = grp(hips, 0, 0.02, -0.16)
@@ -189,16 +247,38 @@ export function buildBot(color: string, accent: string, style: string = 'classic
   props.book = book
   // a game controller, held in both hands in front of it
   const pad = grp(torso, 0, 0.05, 0.36); pad.rotation.x = -0.5
-  const padM = std('#f3f0ff', 0.4)
-  rb(pad, 0.26, 0.05, 0.12, padM, 0, 0, 0, 0.025)
-  for (const sx of [-1, 1]) { const grip = rb(pad, 0.07, 0.05, 0.12, padM, sx * 0.1, -0.005, 0.06, 0.025); grip.rotation.y = sx * 0.3 }
-  for (const sx of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 10), dark); st.position.set(sx * 0.05, 0.03, 0.02); pad.add(st) }
-  const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.008), glow(accent)); pl.rotation.x = -Math.PI / 2; pl.position.set(0, 0.026, -0.03); pad.add(pl)
+  const pm = padModel(accent); pm.scale.setScalar(1.05); pad.add(pm)
   props.pad = pad
   for (const p of Object.values(props)) p.visible = false
 
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o as THREE.Mesh).castShadow) (o as THREE.Mesh).castShadow = !((o as THREE.Mesh).material instanceof THREE.MeshBasicMaterial) })
   return { root, hips, torso, head, sL: AL.s, sR: AR.s, eL: AL.e, eR: AR.e, handR: AR.hand, hL: L.h, hR: R.h, kL: L.k, kR: R.k, face, heart, tip, props, upright: ['mug', 'can', 'food'] }
+}
+
+/** the ZeeT Station controller: two-tone, curved grips, a touch pad with a light bar, two sticks, a d-pad and 4 buttons.
+ *  Lies flat, about 0.27 wide; the bot holds the same model. */
+export function padModel(accent: string) {
+  const g = new THREE.Group()
+  const white = std('#f3f0ff', 0.35), black = std('#15121b', 0.45), grey = std('#2c2834', 0.3)
+  const mk = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o }
+  // black middle, white wings that sweep back into round grips
+  mk(new RoundedBoxGeometry(0.13, 0.035, 0.085, 2, 0.015), black, 0, 0.0, 0.005)
+  for (const sx of [-1, 1]) {
+    const w = mk(new RoundedBoxGeometry(0.1, 0.04, 0.1, 2, 0.018), white, sx * 0.075, 0.002, -0.005); w.rotation.y = sx * -0.18
+    const grip = mk(new THREE.CapsuleGeometry(0.026, 0.035, 4, 10), white, sx * 0.098, -0.008, 0.05); grip.rotation.set(Math.PI / 2 + 0.45, 0, sx * 0.4)
+    mk(new RoundedBoxGeometry(0.05, 0.012, 0.02, 2, 0.005), black, sx * 0.085, 0.012, -0.055) // shoulder buttons
+  }
+  // touch pad with the light bar around it
+  mk(new RoundedBoxGeometry(0.075, 0.008, 0.04, 2, 0.003), grey, 0, 0.02, -0.018)
+  const bar = new THREE.MeshBasicMaterial({ color: accent })
+  for (const sx of [-1, 1]) { const lb = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.04), bar); lb.position.set(sx * 0.04, 0.022, -0.018); g.add(lb) }
+  // sticks
+  for (const sx of [-1, 1]) { mk(new THREE.CylinderGeometry(0.008, 0.008, 0.02, 8), black, sx * 0.03, 0.025, 0.025); mk(new THREE.CylinderGeometry(0.016, 0.014, 0.008, 14), black, sx * 0.03, 0.037, 0.025) }
+  // d-pad and the 4 face buttons (plain shapes in light grey)
+  const lt = std('#c9c6d6', 0.3)
+  mk(new THREE.BoxGeometry(0.03, 0.006, 0.009), lt, -0.075, 0.025, -0.01); mk(new THREE.BoxGeometry(0.009, 0.006, 0.03), lt, -0.075, 0.025, -0.01)
+  for (const [dx, dz] of [[0, -0.013], [0.013, 0], [0, 0.013], [-0.013, 0]]) mk(new THREE.CylinderGeometry(0.0065, 0.0065, 0.008, 10), lt, 0.075 + dx, 0.025, -0.01 + dz)
+  return g
 }
 
 export function setJ(r: Rig, j: J) {
@@ -220,28 +300,44 @@ export function keepLevel(r: Rig, p: Prop, tilt = 0) {
   o.quaternion.copy(q1.invert().multiply(q2))
 }
 
-/** the face on its screen: glowing eyes and a mouth */
+/** the face on its screen: an LED dot-matrix display (24 x 15 pixels), with blocky eyes and an equalizer mouth */
+const EYES: Record<string, string[]> = {
+  look: ['.####.', '######', '##..##', '##..##', '######', '.####.'],
+  blink: ['......', '......', '......', '######', '######', '......'],
+  happy: ['......', '.####.', '##..##', '#....#', '......', '......'],
+  love: ['##.##.', '######', '######', '.####.', '..##..', '......'],
+  tired: ['......', '......', '######', '######', '.####.', '......'],
+  wow: ['.####.', '#....#', '#.##.#', '#.##.#', '#....#', '.####.'],
+  sad: ['......', '#.....', '###...', '######', '.####.', '......'],
+  grumpy: ['######', '.#####', '..####', '..####', '.####.', '......'],
+}
+const MOUTHS: Record<string, string[]> = {
+  look: ['........', '#......#', '.######.'],
+  happy: ['#......#', '##....##', '.######.'],
+  talk: ['..####..', '.######.', '..####..'],
+  wow: ['..####..', '.#....#.', '..####..'],
+  flat: ['........', '########', '........'],
+  sad: ['.######.', '##....##', '#......#'],
+  grumpy: ['........', '.######.', '#......#'],
+}
 export function faceTex(mood: Mood, color: string) {
   const cv = document.createElement('canvas'); cv.width = 192; cv.height = 120
   const x = cv.getContext('2d')!
-  x.fillStyle = color; x.strokeStyle = color; x.lineWidth = 9; x.lineCap = 'round'; x.shadowColor = color; x.shadowBlur = 12
-  const eye = (cx: number) => {
-    if (mood === 'blink' || mood === 'sleep') { x.beginPath(); x.moveTo(cx - 16, 52); x.lineTo(cx + 16, 52); x.stroke() }
-    else if (mood === 'happy') { x.beginPath(); x.arc(cx, 58, 16, Math.PI * 1.1, Math.PI * 1.9); x.stroke() }
-    else if (mood === 'love') { x.beginPath(); x.arc(cx - 7, 44, 9, 0, Math.PI * 2); x.arc(cx + 7, 44, 9, 0, Math.PI * 2); x.fill(); x.beginPath(); x.moveTo(cx - 16, 48); x.lineTo(cx, 66); x.lineTo(cx + 16, 48); x.fill() }
-    else if (mood === 'tired') { x.beginPath(); x.ellipse(cx, 52, 13, 9, 0, 0, Math.PI); x.fill(); x.fillRect(cx - 17, 47, 34, 5) }
-    else if (mood === 'wow') { x.beginPath(); x.arc(cx, 48, 15, 0, Math.PI * 2); x.fill(); x.fillStyle = '#07050c'; x.beginPath(); x.arc(cx + 4, 44, 5, 0, Math.PI * 2); x.fill(); x.fillStyle = color }
-    else { x.beginPath(); x.ellipse(cx, 48, 12, 17, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = '#07050c'; x.beginPath(); x.arc(cx + 4, 42, 4, 0, Math.PI * 2); x.fill(); x.fillStyle = color }
+  const C = 8, on = new Set<string>()
+  const put = (rows: string[], c0: number, r0: number, flip = false) => rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === '#') on.add((flip ? c0 + row.length - 1 - c : c0 + c) + ',' + (r0 + r)) }))
+  const eye = EYES[mood === 'sleep' ? 'blink' : mood === 'talk' ? 'look' : mood] || EYES.look
+  put(eye, 3, 2); put(eye, 15, 2, true)
+  const mouth = MOUTHS[mood === 'love' ? 'happy' : mood === 'tired' || mood === 'sleep' || mood === 'blink' ? 'flat' : mood] || MOUTHS.look
+  put(mouth, 8, 10)
+  if (mood === 'sleep') { put(['###', '..#', '.#.', '###'], 20, 0) }
+  for (let c = 0; c < 24; c++) for (let r = 0; r < 15; r++) {
+    const lit = on.has(c + ',' + r)
+    x.shadowBlur = lit ? 10 : 0; x.shadowColor = color
+    x.fillStyle = lit ? color : 'rgba(150,170,255,.07)'
+    x.fillRect(c * C + 1, r * C + 1, C - 2, C - 2)
   }
-  eye(60); eye(132)
-  // mouth
-  x.lineWidth = 7
-  if (mood === 'happy' || mood === 'love') { x.beginPath(); x.arc(96, 80, 15, 0.1 * Math.PI, 0.9 * Math.PI); x.stroke() }
-  else if (mood === 'talk' || mood === 'wow') { x.beginPath(); x.ellipse(96, 92, 10, mood === 'wow' ? 11 : 7, 0, 0, Math.PI * 2); x.fill() }
-  else if (mood === 'tired' || mood === 'sleep') { x.beginPath(); x.moveTo(88, 92); x.lineTo(104, 92); x.stroke() }
-  else { x.beginPath(); x.arc(96, 82, 10, 0.2 * Math.PI, 0.8 * Math.PI); x.stroke() }
-  if (mood === 'sleep') { x.shadowBlur = 0; x.font = 'bold 26px sans-serif'; x.fillText('z', 160, 26); x.font = 'bold 18px sans-serif'; x.fillText('z', 176, 12) }
-  // cheeks
-  if (mood === 'happy' || mood === 'love' || mood === 'talk') { x.shadowBlur = 0; x.fillStyle = 'rgba(255,120,190,.55)'; for (const cx of [32, 160]) { x.beginPath(); x.ellipse(cx, 78, 13, 7, 0, 0, Math.PI * 2); x.fill() } }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t
+  // scanlines so it reads as a screen
+  x.shadowBlur = 0; x.fillStyle = 'rgba(0,0,0,.18)'
+  for (let y = 0; y < 120; y += 3) x.fillRect(0, y, 192, 1)
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t
 }

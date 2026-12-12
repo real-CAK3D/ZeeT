@@ -9,6 +9,7 @@ import { Sheet, busyClick } from './kit'
 import { Ico } from './icons'
 import { goShop } from './BotKey'
 import { BotFace } from './BotFace'
+import { dailyNow, loadDaily } from '../lib/brain/daily'
 
 export function BrainSheet() {
   const [open, setOpen] = useState(false)
@@ -85,7 +86,7 @@ function BrainChat({ who, botName, bot, rows, kb, meName, onRows }: { who: Who; 
     const know = who === 'zeet' && !kb.length ? await zeetKnowledge().catch(() => []) : kb
     const out = reply(t, {
       who, bot: { name: botName, vibe: bot?.vibe || 'hype' }, me: { name: meName, nick }, facts: myFacts(), memory: rows,
-      knowledge: know, history: loadLog(who).slice(-6).map(({ from, text }) => ({ from, text })),
+      knowledge: know, history: loadLog(who).slice(-6).map(({ from, text }) => ({ from, text })), daily: await loadDaily().catch(() => dailyNow()),
     })
     push([{ from: 'me', text: t, at: Date.now() }])
     let said = out.text

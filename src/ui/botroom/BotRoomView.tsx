@@ -12,7 +12,7 @@ import { SOCIALS } from '../../lib/levels'
 import { buildBot, faceTex, setJ, keepLevel, mix, STAND, SIT, LIE, TUCK, CROUCH, JKEYS, HIP, type J, type Prop, type Mood } from './bot'
 import { makeGrid, findPath, type Box, type Pt } from './path'
 
-export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on' | `item:${string}` | `social:${string}`
+export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on' | 'pet_dog' | 'feed_snake' | 'feed_chameleon' | 'feed_bird' | 'oil' | 'creaky' | `item:${string}` | `social:${string}`
 /** a gang member's bot hanging out in the room */
 export type Guest = { id: string; color: string; style?: string; talking: boolean }
 export type TvMode = 'off' | 'video' | 'weather' | 'console'
@@ -21,6 +21,10 @@ export type ViewProps = {
   botColor: string
   /** one of BOT_STYLES */
   botStyle?: string
+  /** how your bot feels (changes its face): from BotCare */
+  botMood?: 'happy' | 'meh' | 'sad' | 'grumpy' | 'creaky'
+  /** 0 oiled, 1 needs oil today, 2 overdue: slower, stiffer, stops now and then */
+  creaky?: number
   /** the owner's socials (from their profile): the bot sometimes pulls one up on its computer */
   socials?: { id: string; handle: string }[]
   decorating: boolean
@@ -203,7 +207,7 @@ export default function BotRoomView(props: ViewProps) {
     const accent = full(live.current.layout).accent
     const rig = buildBot(live.current.botColor, accent, live.current.botStyle)
     scene.add(rig.root)
-    const MOODS: Mood[] = ['look', 'blink', 'happy', 'sleep', 'love', 'tired', 'talk', 'wow']
+    const MOODS: Mood[] = ['look', 'blink', 'happy', 'sleep', 'love', 'tired', 'talk', 'wow', 'sad', 'grumpy']
     const faces = Object.fromEntries(MOODS.map((m) => [m, faceTex(m, m === "love" ? "#ff9fd9" : "#9ff7ff")])) as unknown as Record<Mood, THREE.Texture>
     rig.face.map = faces.look
     const heartBase = new THREE.Color(accent)
@@ -321,7 +325,7 @@ export default function BotRoomView(props: ViewProps) {
         }
         case 'fish': {
           S.push({ d: 2.5, mood: 'wow', pose: (_u, t) => ({ spx: 0.22, nx: 0.1, ny: Math.sin(t / 900) * 0.4, sLx: 0.25, sRx: 0.25, sLz: 0.2, sRz: -0.2 }) })
-          S.push({ d: 2.4, props: ['food'], start: () => { if (b) b.state.feedUntil = performance.now() + 9000; say('feed') }, pose: (_u, t) => ({ sRx: -2.0, eR: -0.55, wR: Math.sin(t / 70) * 0.5, spx: 0.1, nx: 0.2 }), tilt: (_u, t) => Math.PI * 0.75 + Math.sin(t / 70) * 0.3 })
+          S.push({ d: 2.4, props: ['food'], start: () => { if (b) b.state.feedUntil = performance.now() + 9000; say(T === 'snake_tank' ? 'feed_snake' : T === 'chameleon_tank' ? 'feed_chameleon' : T === 'bird_cage' ? 'feed_bird' : 'feed') }, pose: (_u, t) => ({ sRx: -2.0, eR: -0.55, wR: Math.sin(t / 70) * 0.5, spx: 0.1, nx: 0.2 }), tilt: (_u, t) => Math.PI * 0.75 + Math.sin(t / 70) * 0.3 })
           S.push({ d: 4.5, mood: 'happy', pose: (_u, t) => ({ spx: 0.25, nx: 0.15, ny: Math.sin(t / 700) * 0.3, sLx: 0.3, sRx: 0.3, sLz: 0.2, sRz: -0.2 }) })
           break
         }
@@ -371,7 +375,7 @@ export default function BotRoomView(props: ViewProps) {
         }
         case 'pet': {
           const kneel = { spx: 0.45, kL: 0.65, kR: 0.65, hLx: -0.55, hRx: -0.55, bob: -0.1, nx: 0.3 }
-          S.push({ d: 1.0, pose: midway(kneel), at: once(() => { if (b) b.state.on = true; say('pet') }, 0.6) })
+          S.push({ d: 1.0, pose: midway(kneel), at: once(() => { if (b) b.state.on = true; say(T === 'robo_dog' ? 'pet_dog' : 'pet') }, 0.6) })
           S.push({ d: rnd(8, 14), mood: 'love', pose: (_u, t) => ({ ...kneel, sRx: -1.0 + Math.sin(t / 260) * 0.25, eR: -0.25, sRz: Math.sin(t / 260) * 0.15, sLx: -0.3 }) })
           S.push({ d: 0.9, exit: true, pose: midway(kneel), at: once(() => { if (b) b.state.on = false }, 0.5) })
           break
@@ -819,8 +823,10 @@ export default function BotRoomView(props: ViewProps) {
             const diff = wrap(Math.atan2(dx, dz) - bot.yaw)
             const turning = Math.abs(diff) > 1.3 && bot.v < 0.25 // turn on the spot before setting off
             bot.yaw += diff * Math.min(1, dt * (turning ? 3 : 4))
-            const vmax = night() ? 0.45 : 0.7
-            const vt = turning ? 0 : Math.min(vmax, rest * 1.2 + 0.15) * (Math.abs(diff) > 0.7 ? 0.45 : 1)
+            const ck = live.current.creaky || 0
+            const vmax = (night() ? 0.45 : 0.7) * (ck >= 2 ? 0.45 : ck === 1 ? 0.75 : 1)
+            const stuck = ck >= 2 && t % 5200 < 600 // rusty joints: it seizes up for a moment
+            const vt = turning || stuck ? 0 : Math.min(vmax, rest * 1.2 + 0.15) * (Math.abs(diff) > 0.7 ? 0.45 : 1)
             bot.v += (vt - bot.v) * Math.min(1, dt * 3)
             const step = Math.min(d, bot.v * dt); bot.x += (dx / d) * step; bot.z += (dz / d) * step
             bot.gait += step * 8 + (turning ? dt * 5 : 0)
@@ -867,8 +873,10 @@ export default function BotRoomView(props: ViewProps) {
       rig.root.updateMatrixWorld(true)
       for (const p of rig.upright) if (rig.props[p].visible) keepLevel(rig, p, tilt)
       // face: mood, blinks, tired at night, talking when its bubble is up
-      let m: Mood = mood || (night() ? 'tired' : 'look')
-      if ((m === 'look' || m === 'tired') && t % 3900 < 140) m = 'blink'
+      const bm = live.current.botMood
+      const rest: Mood = bm === 'sad' ? 'sad' : bm === 'grumpy' || bm === 'creaky' ? 'grumpy' : bm === 'happy' && t % 9000 < 1800 ? 'happy' : 'look'
+      let m: Mood = mood || (night() && rest === 'look' ? 'tired' : rest)
+      if ((m === 'look' || m === 'tired' || m === 'sad' || m === 'grumpy') && t % 3900 < 140) m = 'blink'
       if (m !== 'sleep' && live.current.talking && Math.floor(t / 130) % 2) m = 'talk'
       if (rig.face.map !== faces[m]) { rig.face.map = faces[m]; rig.face.needsUpdate = true }
       rig.heart.color.copy(heartBase).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t / (m === 'happy' || m === 'love' ? 180 : 450))))

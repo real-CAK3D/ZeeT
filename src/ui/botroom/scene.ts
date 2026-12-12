@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { RoomItem, RoomLayout } from '../../lib/brain/client'
+import { padModel } from './bot'
 
 export const HALF = 6
 const H = 4.2 // wall height
@@ -87,6 +88,10 @@ export const CATALOG: Catalog[] = [
   { type: 'jelly_tank', name: 'Jellyfish tank', color: '#18141f', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'fish', face: P } },
   { type: 'disco_ball', name: 'Disco ball', color: '#e8e6f0', group: 'Fun', spot: { dx: 0, dz: 0, act: 'dance', face: 0 } },
   { type: 'robo_cat', name: 'Robo cat', color: '#ff7a1a', group: 'Fun', spot: { dx: 0, dz: 0.8, act: 'pet', face: P } },
+  { type: 'robo_dog', name: 'Robo dog', color: '#ffd36e', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'pet', face: P } },
+  { type: 'snake_tank', name: 'Snake terrarium', color: '#4a3220', group: 'Fun', spot: { dx: 0, dz: 0.95, act: 'fish', face: P } },
+  { type: 'chameleon_tank', name: 'Chameleon terrarium', color: '#2a2234', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'fish', face: P } },
+  { type: 'bird_cage', name: 'Bird cage', color: '#d9b45a', group: 'Fun', spot: { dx: 0, dz: 0.75, act: 'fish', face: P } },
   { type: 'punching_bag', name: 'Punching bag', color: '#d9542b', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'box', face: P } },
   { type: 'telescope', name: 'Telescope', color: '#f3f0ff', group: 'Tech', spot: { dx: 0, dz: 0.75, act: 'stargaze', face: P } },
   { type: 'easel', name: 'Paint easel', color: '#c9a06b', group: 'Decor', spot: { dx: 0, dz: 0.85, act: 'paint', face: P } },
@@ -723,8 +728,7 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       sm.renderOrder = 1
       const led = glow('#3a6ee8'); plane(g, 0.03, 0.03, led, 0, 0.66, 0.205)
       const pad = new THREE.Group(); pad.position.set(0, 0.025, 0.45); pad.rotation.y = 0.35; g.add(pad); out.pad = pad
-      rbox(pad as THREE.Group, 0.24, 0.045, 0.11, std('#f3f0ff', 0.4), 0, 0, 0, 0.02)
-      for (const sx of [-1, 1]) { const st = cyl(pad as THREE.Group, 0.016, 0.016, 0.02, dk, sx * 0.05, 0.03, 0.01, 10); st.castShadow = false }
+      pad.add(padModel(accent))
       out.anim = (t) => { pad.visible = !st.taken; led.color.set(st.on ? '#ffffff' : '#3a6ee8'); strip.color.set(accent).multiplyScalar(st.on ? 0.7 + 0.3 * Math.sin(t / 300) : 0.35) }
       break
     }
@@ -822,6 +826,132 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
         head.rotation.y = pet ? 0 : Math.sin(t / 3100) * 0.5
         eyes.forEach((e) => e.scale.set(1, pet ? 0.25 : Math.sin(t / 2700) > 0.97 ? 0.1 : 1, 1))
         body.scale.setScalar(1 + (pet ? Math.sin(t / 90) * 0.015 : Math.sin(t / 900) * 0.02))
+      }
+      break
+    }
+    case 'robo_dog': {
+      // a little robot pup: stands on 4 legs, wags, looks around, and bounces when your bot pets it
+      const m = std(c, 0.4, { metalness: 0.3 }), dk = std('#2a2234', 0.4)
+      const dog = new THREE.Group(); g.add(dog)
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.26, 6, 12), m); body.rotation.x = P / 2; body.position.y = 0.32; body.castShadow = true; dog.add(body)
+      for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { cyl(dog, 0.035, 0.03, 0.24, dk, sx * 0.08, 0.12, sz * 0.14, 8); const paw = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), m); paw.scale.y = 0.6; paw.position.set(sx * 0.08, 0.02, sz * 0.14 + 0.01); dog.add(paw) }
+      const head = new THREE.Group(); head.position.set(0, 0.48, 0.22); dog.add(head)
+      rbox(head, 0.22, 0.18, 0.2, m, 0, 0, 0, 0.06)
+      rbox(head, 0.17, 0.09, 0.02, std('#07050c', 0.2), 0, 0.02, 0.1, 0.02)
+      const eyes = [-1, 1].map((sx) => plane(head, 0.035, 0.035, glow('#9ff7ff'), sx * 0.04, 0.025, 0.112))
+      rbox(head, 0.09, 0.06, 0.08, m, 0, -0.06, 0.11, 0.025)
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), dk); nose.position.set(0, -0.04, 0.155); head.add(nose)
+      const ears = [-1, 1].map((sx) => { const e = rbox(head, 0.05, 0.14, 0.08, dk, sx * 0.12, -0.02, 0, 0.02); return e })
+      const tail = new THREE.Group(); tail.position.set(0, 0.38, -0.25); dog.add(tail)
+      cyl(tail, 0.02, 0.015, 0.16, dk, 0, 0.07, -0.02, 6).rotation.x = -0.6
+      out.anim = (t) => {
+        const pet = !!st.on
+        tail.rotation.z = Math.sin(t / (pet ? 70 : 260)) * (pet ? 0.8 : 0.4)
+        head.rotation.z = pet ? Math.sin(t / 300) * 0.25 : 0
+        head.rotation.y = pet ? 0 : Math.sin(t / 2600) * 0.6
+        head.rotation.x = pet ? -0.25 : Math.sin(t / 1900) * 0.08
+        dog.position.y = pet ? Math.abs(Math.sin(t / 160)) * 0.04 : 0
+        ears.forEach((e, k) => (e.rotation.z = (k ? -1 : 1) * (pet ? 0.5 + Math.sin(t / 120) * 0.2 : 0.15)))
+        eyes.forEach((e) => e.scale.set(1, Math.sin(t / 3100) > 0.97 ? 0.1 : pet ? 0.4 : 1, 1))
+      }
+      break
+    }
+    case 'snake_tank': {
+      // a long terrarium with sand, a branch and a heat lamp; the snake slithers around and flicks its tongue
+      const W = 1.3, Hh = 0.55, D = 0.55, y0 = 0.75
+      rbox(g, W + 0.1, y0, D + 0.1, std(c, 0.6), 0, y0 / 2, 0, 0.03)
+      const glassBox = new THREE.Mesh(new THREE.BoxGeometry(W, Hh, D), new THREE.MeshStandardMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false })); glassBox.position.y = y0 + Hh / 2; g.add(glassBox)
+      rbox(g, W + 0.04, 0.04, D + 0.04, std('#1d1726', 0.4), 0, y0 + Hh, 0, 0.01)
+      rbox(g, W - 0.04, 0.06, D - 0.04, std('#d9b77a', 1), 0, y0 + 0.03, 0, 0.01)
+      const br = cyl(g, 0.03, 0.04, 0.9, std('#6b4a2f', 0.9), 0.1, y0 + 0.16, -0.08, 8); br.rotation.z = P / 2 - 0.25
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), std('#8b8a9b', 0.9)); rock.position.set(-0.45, y0 + 0.1, -0.1); rock.scale.y = 0.6; g.add(rock)
+      cyl(g, 0.09, 0.08, 0.04, std('#3a6ee8', 0.3), 0.45, y0 + 0.08, 0.12, 14)
+      const lampM = glow('#ff9a3c'); plane(g, 0.18, 0.18, lampM, -0.3, y0 + Hh - 0.005, 0).rotation.x = P / 2
+      const l = new THREE.PointLight('#ffb070', 1.4, 2.4, 1.6); l.position.set(-0.3, y0 + Hh - 0.1, 0); g.add(l)
+      const scale = std(c === '#4a3220' ? '#3fae4a' : accent, 0.5), belly = std('#d9e86a', 0.6)
+      const segs = Array.from({ length: 20 }, (_, i) => { const r = 0.035 * (1 - i / 26); const sg = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), i % 3 === 1 ? belly : scale); sg.castShadow = true; g.add(sg); return sg })
+      const head = segs[0]; head.scale.set(1.3, 0.8, 1.1)
+      const tongue = plane(head, 0.05, 0.01, glow('#ff3b6b', { side: THREE.DoubleSide }), 0.05, 0, 0); tongue.rotation.x = P / 2
+      const at = (u: number, fed: boolean, out3: THREE.Vector3) => out3.set(Math.sin(u) * (W / 2 - 0.15), y0 + 0.095, fed ? 0.12 + Math.sin(u * 3) * 0.03 : Math.sin(u * 2) * (D / 2 - 0.12) + Math.sin(u * 11) * 0.015)
+      const v = new THREE.Vector3(), v2 = new THREE.Vector3()
+      out.anim = (t) => {
+        const fed = (st.feedUntil || 0) > t, sp = fed ? 1400 : 3600
+        segs.forEach((sg, i) => { at(t / sp - i * 0.06, fed, v); sg.position.copy(v) })
+        at(t / sp + 0.03, fed, v2); head.lookAt(v2); head.rotateY(-P / 2)
+        if (fed) head.position.y += 0.05
+        tongue.visible = (t % 1600) < 260; tongue.scale.x = 0.6 + Math.sin(t / 30) * 0.4
+      }
+      break
+    }
+    case 'chameleon_tank': {
+      // a tall terrarium with a branch and leaves; the chameleon slowly changes color, rolls its eyes and zaps flies
+      const W = 0.75, D = 0.6, Hh = 1.15, y0 = 0.5
+      rbox(g, W + 0.08, y0, D + 0.08, std(c, 0.5), 0, y0 / 2, 0, 0.03)
+      const glassBox = new THREE.Mesh(new THREE.BoxGeometry(W, Hh, D), new THREE.MeshStandardMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false })); glassBox.position.y = y0 + Hh / 2; g.add(glassBox)
+      rbox(g, W + 0.04, 0.05, D + 0.04, std('#1d1726', 0.4), 0, y0 + Hh, 0, 0.01)
+      rbox(g, W - 0.04, 0.05, D - 0.04, std('#4a3220', 1), 0, y0 + 0.03, 0, 0.01)
+      const br = cyl(g, 0.025, 0.035, 0.95, std('#6b4a2f', 0.9), 0, y0 + 0.55, -0.05, 8); br.rotation.z = 0.9
+      for (let i = 0; i < 9; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), std(i % 2 ? '#2bb85a' : '#1f8f45', 0.8)); lf.scale.set(1, 0.25, 0.5); lf.position.set(-0.25 + (i % 3) * 0.06, y0 + 0.12 + i * 0.09, -0.18 + (i % 2) * 0.05); lf.rotation.z = (i % 2 ? 1 : -1) * 0.6; g.add(lf) }
+      const skin = std('#3fae4a', 0.55)
+      const cham = new THREE.Group(); cham.position.set(0.05, y0 + 0.62, -0.02); cham.rotation.z = 0.9 - P / 2 + 0.2; g.add(cham)
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), skin); body.scale.set(1.5, 0.95, 0.65); body.position.y = 0.06; body.castShadow = true; cham.add(body)
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.15, 10), skin); head.rotation.z = -P / 2; head.position.set(0.19, 0.08, 0); cham.add(head)
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.08, 6), skin); crest.position.set(0.15, 0.14, 0); crest.rotation.z = 0.6; cham.add(crest)
+      const tail = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 8, 18, P * 1.6), skin); tail.position.set(-0.2, 0.0, 0); tail.rotation.z = 0.4; cham.add(tail)
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(cham, 0.012, 0.012, 0.09, skin, sx * 0.07, -0.01, sz * 0.05, 6)
+      const eyes = [-1, 1].map((sz) => { const e = new THREE.Group(); e.position.set(0.16, 0.1, sz * 0.05); cham.add(e); const eb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), skin); e.add(eb); const pu = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), std('#111', 0.3)); pu.position.set(0.02, 0, sz * 0.018); e.add(pu); return e })
+      const tongue = cyl(cham, 0.008, 0.008, 1, glow('#ff6fa8'), 0, 0, 0, 6); tongue.rotation.z = -P / 2; tongue.visible = false
+      const fly = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 4), glow('#ffd36e')); g.add(fly)
+      const hsl = new THREE.Color(), base = new THREE.Color(accent)
+      out.anim = (t) => {
+        const fed = (st.feedUntil || 0) > t
+        // color drifts between green and your accent, faster when it's excited
+        const u = (Math.sin(t / (fed ? 900 : 6000)) + 1) / 2
+        hsl.set('#3fae4a').lerp(base, u); skin.color.copy(hsl)
+        eyes.forEach((e, k) => { e.rotation.y = Math.sin(t / (700 + k * 400) + k * 2) * 0.9; e.rotation.z = Math.cos(t / (900 + k * 300)) * 0.5 })
+        cham.position.y = y0 + 0.62 + Math.sin(t / 1400) * 0.01
+        const zap = (t % (fed ? 1800 : 7000)) / 300
+        fly.visible = zap > 1.4
+        fly.position.set(0.15 + Math.sin(t / 500) * 0.15, y0 + 0.85 + Math.sin(t / 380) * 0.1, Math.cos(t / 450) * 0.15)
+        tongue.visible = zap < 1; const len = Math.sin(Math.min(1, zap) * P) * 0.3
+        tongue.scale.y = Math.max(0.001, len); tongue.position.set(0.26 + len / 2, 0.08, 0)
+      }
+      break
+    }
+    case 'bird_cage': {
+      // a domed cage on a stand; the little bird hops between perches, bobs its head and flaps
+      const metal = std(c, 0.3, { metalness: 0.7 })
+      cyl(g, 0.22, 0.25, 0.04, metal, 0, 0.02, 0, 18)
+      cyl(g, 0.02, 0.02, 1.05, metal, 0, 0.55, 0, 8)
+      const yb = 1.08, R = 0.28, Hc = 0.5
+      cyl(g, R + 0.02, R + 0.02, 0.05, std('#2a2234', 0.5), 0, yb, 0, 24)
+      for (let i = 0; i < 18; i++) { const a = (i / 18) * P * 2; const bar = cyl(g, 0.005, 0.005, Hc, metal, Math.cos(a) * R, yb + Hc / 2, Math.sin(a) * R, 4); bar.castShadow = false }
+      for (const y of [yb + 0.02, yb + Hc]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.008, 6, 32), metal); ring.rotation.x = P / 2; ring.position.y = y; g.add(ring) }
+      for (let i = 0; i < 4; i++) { const arc = new THREE.Mesh(new THREE.TorusGeometry(R, 0.006, 6, 24, P), metal); arc.position.y = yb + Hc; arc.rotation.y = (i / 4) * P; g.add(arc) }
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 14), metal); hook.position.y = yb + Hc + R + 0.03; g.add(hook)
+      const perches = [[-0.12, yb + 0.18], [0.1, yb + 0.3]] as const
+      for (const [x, y] of perches) { const pr = cyl(g, 0.01, 0.01, R * 1.6, std('#8b5a2b', 0.8), x, y, 0, 6); pr.rotation.x = P / 2 }
+      const feather = std(accent, 0.6), bellyM = std('#ffd36e', 0.6)
+      const bird = new THREE.Group(); g.add(bird)
+      const bd = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), feather); bd.scale.set(0.85, 1, 1.25); bd.position.y = 0.05; bird.add(bd)
+      const bl = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), bellyM); bl.position.set(0, 0.04, 0.025); bird.add(bl)
+      const hd = new THREE.Group(); hd.position.set(0, 0.11, 0.035); bird.add(hd)
+      hd.add(new THREE.Mesh(new THREE.SphereGeometry(0.033, 12, 10), feather))
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.03, 6), std('#ff9a3c', 0.5)); beak.rotation.x = P / 2; beak.position.set(0, -0.004, 0.038); hd.add(beak)
+      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.007, 6, 4), std('#111', 0.3)); e.position.set(sx * 0.022, 0.008, 0.024); hd.add(e) }
+      const wings = [-1, 1].map((sx) => { const w = new THREE.Group(); w.position.set(sx * 0.04, 0.07, 0); bird.add(w); const wm = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), feather); wm.scale.set(0.25, 0.7, 1.1); wm.position.set(0, -0.015, -0.01); w.add(wm); return w })
+      const tl = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 4), feather); tl.rotation.x = -P / 2 - 0.4; tl.position.set(0, 0.04, -0.08); bird.add(tl)
+      out.anim = (t) => {
+        const fed = (st.feedUntil || 0) > t
+        const cyc = t / (fed ? 1200 : 4000), k = Math.floor(cyc) % 2, u = cyc % 1
+        const [x0, y0] = perches[k], [x1, y1] = perches[1 - k]
+        const hop = u > 0.85 ? (u - 0.85) / 0.15 : 0
+        bird.position.set(x0 + (x1 - x0) * hop, y0 + 0.01 + (y1 - y0) * hop + Math.sin(hop * P) * 0.08, 0)
+        bird.rotation.y = (k ? -1 : 1) * 0.5 + Math.sin(t / 1700) * 0.4
+        hd.rotation.x = Math.max(0, Math.sin(t / (fed ? 120 : 600))) * 0.4
+        hd.rotation.y = Math.sin(t / 900) * 0.5
+        const flap = hop > 0 || fed ? Math.sin(t / 40) * 0.9 : 0
+        wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * Math.abs(flap)))
       }
       break
     }

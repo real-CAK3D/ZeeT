@@ -103,7 +103,7 @@ export function ringLoop(kind: 'in' | 'out'): () => void {
 // ---------- Bot Room sounds (v0.29): your own on/off switch, remembered on this device
 let roomOn = localStorage.getItem('zeet:room-sound') !== '0'
 export const roomSound = { get: () => roomOn, set: (on: boolean) => { roomOn = on; localStorage.setItem('zeet:room-sound', on ? '1' : '0'); if (on) audioCtx() } }
-export type RoomSfx = 'chirp' | 'click' | 'purr' | 'punch' | 'bubbles' | 'boot' | 'tune' | 'door' | 'swish' | 'twinkle' | 'pop' | 'coin' | 'snore' | 'pour' | 'strum' | 'beep' | 'hop'
+export type RoomSfx = 'chirp' | 'click' | 'purr' | 'punch' | 'bubbles' | 'boot' | 'tune' | 'door' | 'swish' | 'twinkle' | 'pop' | 'coin' | 'snore' | 'pour' | 'strum' | 'beep' | 'hop' | 'bark' | 'hiss' | 'tweet' | 'zap' | 'squeak' | 'sad'
 export function roomSfx(kind: RoomSfx) {
   if (!roomOn) return
   try {
@@ -112,6 +112,12 @@ export function roomSfx(kind: RoomSfx) {
       case 'chirp': { const n = 3 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone(500 + Math.random() * 700, 0.06, 'square', 0.035, i * 0.075) ; break }
       case 'click': tone(1600, 0.025, 'square', 0.06); tone(900, 0.03, 'square', 0.04, 0.03); break
       case 'purr': for (let i = 0; i < 14; i++) tone(46 + (i % 2) * 6, 0.11, 'sawtooth', 0.05, i * 0.1); break
+      case 'bark': [0, 0.28].forEach((d) => { tone(420, 0.09, 'square', 0.06, d, 220); noise(0.06, 0.08, d, 1400) }); break
+      case 'hiss': noise(0.9, 0.08, 0, 5000); break
+      case 'tweet': for (let i = 0; i < 4; i++) tone(2600 + Math.random() * 900, 0.07, 'sine', 0.05, i * 0.11, 3600); break
+      case 'zap': tone(1800, 0.12, 'sawtooth', 0.04, 0, 300); break
+      case 'squeak': [0, 0.16].forEach((d) => tone(900, 0.08, 'sine', 0.06, d, 1500)); break
+      case 'sad': tone(440, 0.35, 'triangle', 0.06, 0, 300); tone(330, 0.5, 'triangle', 0.05, 0.3, 220); break
       case 'punch': noise(0.12, 0.35, 0, 400); tone(90, 0.12, 'sine', 0.3, 0, 50); break
       case 'bubbles': for (let i = 0; i < 7; i++) tone(500 + Math.random() * 500, 0.07, 'sine', 0.06, i * 0.09 + Math.random() * 0.04, 1200); break
       case 'boot': [262, 392, 523, 784].forEach((f, i) => tone(f, 0.18, 'triangle', 0.08, i * 0.11)); tone(1047, 0.5, 'sine', 0.06, 0.45); break

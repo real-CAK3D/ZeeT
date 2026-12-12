@@ -6,6 +6,8 @@
 // reply() never saves anything itself. It says what to learn or forget; the caller saves it (and the
 // database checks the size budget and refuses private stuff).
 
+import { PHRASES, chatter, phrase, timeOfDay, type PhraseKind } from './phrases.ts'
+
 export type BrainRow = { id: number; kind: 'note' | 'fact'; k: string | null; v: string; source: 'you' | 'chat'; updated_at?: string }
 export type ProfileFact = { group: string; label: string; value: string; key: string }
 export type Knowledge = { title: string; text: string; words?: string[] }
@@ -20,6 +22,10 @@ export type BrainCtx = {
   history?: { from: 'me' | 'bot'; text: string }[]
   now?: Date
   rng?: () => number
+  /** today's quote/joke (from zt-daily or the local bank) */
+  daily?: { quote?: string | null; author?: string | null; joke?: string | null }
+  /** how your bot feels right now (Bot Room) */
+  mood?: 'happy' | 'meh' | 'sad' | 'grumpy' | 'creaky'
 }
 export type BrainOut = {
   text: string
@@ -227,7 +233,13 @@ export function reply(input: string, ctx: BrainCtx): BrainOut {
     if (ctx.who === 'zeet') return out('I’m ZeeT Bot! Ask me how anything in ZeeT works (“how do I make a room?”, “what is aura?”), tell me stuff to remember, or just chat.', 'me')
     return out(pick(LINES.me, r), 'me')
   }
-  if (/\b(joke|make me laugh|something funny)\b/.test(s)) return out(pick(LINES.jokes, r), 'joke')
+  if (/\b(joke of the day|daily joke|today'?s joke)\b/.test(s) && ctx.daily?.joke) return out('Joke of the day: ' + ctx.daily.joke, 'joke')
+  if (/\b(joke|make me laugh|something funny)\b/.test(s)) return out(pick(PHRASES.joke, r), 'joke')
+  if (/\b(quote|inspire me|saying|words of wisdom)\b/.test(s)) return out(ctx.daily?.quote && r() < 0.5 ? `Today’s quote: “${ctx.daily.quote}”${ctx.daily.author ? ` (${ctx.daily.author})` : ''}` : pick(PHRASES.saying, r), 'quote')
+  if (/\b(fun fact|tell me a fact|random fact|did you know)\b/.test(s)) return out('Fun fact: ' + pick(PHRASES.fact, r), 'fact')
+  if (/\b(roast me|be sarcastic|sass me)\b/.test(s)) return out(pick(PHRASES.sass, r), 'sass')
+  if (/\b(motivate me|hype me|cheer me up|i need motivation)\b/.test(s)) return out(pick(PHRASES.hype, r), 'hype')
+  if (/\b(shower thought|random thought|say something random|i'?m bored)\b/.test(s)) return out(pick(PHRASES.thought, r), 'thought')
   if (/\b(what time is it|the time)\b/.test(s)) return out('It’s ' + (ctx.now || new Date()).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.', 'time')
   if (/\b(what day is it|today's date|what's the date|the date)\b/.test(s)) return out('It’s ' + (ctx.now || new Date()).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '.', 'date')
   if (/\b(flip a coin|coin flip|heads or tails)\b/.test(s)) return out(r() < 0.5 ? 'Heads!' : 'Tails!', 'coin')
@@ -303,7 +315,12 @@ export function musing(ctx: BrainCtx): string {
     if (f.k === 'nickname') continue
     options.push(f.k === 'things you like' ? `Thinking about ${pick(f.v.split(', '), r)} rn. You like that, right?` : `Fun fact: your ${f.k} is ${f.v}. I remember stuff 😎`)
   }
-  options.push(`Hey ${me}, wanna chat? Tap me.`, 'Just vibing in my room.', 'Teach me something! Say “my favorite food is…”')
+  options.push(`Hey ${me}, wanna chat? Tap me.`, 'Teach me something! Say “my favorite food is…”')
+  // how it feels comes first sometimes, then the big phrase bank most of the time, so every day sounds different
+  if (ctx.mood && ctx.mood !== 'meh' && r() < 0.3) return phrase(ctx.mood as PhraseKind)
+  if (ctx.mood === 'meh' && r() < 0.15) return phrase('meh')
+  if (r() < 0.6) return chatter(ctx.daily)
+  if (r() < 0.15) return phrase(timeOfDay((ctx.now || new Date()).getHours()))
   return pick(options, r)
 }
 
