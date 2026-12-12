@@ -65,9 +65,9 @@ try {
   ok('shows your aura', await vis(P.locator('.botroom-aura', { hasText: '3,000' })))
   ok('starter stuff is free to add', await vis(P.getByRole('button', { name: 'Add Couch' })))
   const tabs = await P.locator('.botroom-tabs [role=tab]').allInnerTexts()
-  ok('7 shop tabs', tabs.length === 7, tabs.join(','))
+  ok('8 shop tabs (with Holiday)', tabs.length === 8, tabs.join(','))
   const shop = (await rpc(P, 'zt_bot_room_shop', {})).data
-  ok('40 things in the catalog (the console is free), 29 to buy', shop.length === 40 && shop.filter((s) => !s.owned).length === 29, `${shop.length} / ${shop.filter((s) => !s.owned).length}`)
+  ok('69 things in the catalog, 58 to buy', shop.length === 69 && shop.filter((s) => !s.owned).length === 58, `${shop.length} / ${shop.filter((s) => !s.owned).length}`)
   await P.getByRole('tab', { name: 'Fun' }).click()
   ok('Fun tab has the coffee maker for 800', await vis(P.getByRole('button', { name: 'Buy Coffee maker' }).filter({ hasText: '800' })))
   await P.waitForTimeout(600)
@@ -147,7 +147,8 @@ try {
     const { sb } = await import('/src/lib/supabase.ts')
     const { data } = await sb.rpc('zt_bot_room_shop')
     const bad = []
-    for (const s of data) if (!s.owned) { const r = await sb.rpc('zt_bot_room_buy_item', { p_type: s.type }); if (!r.data?.ok) bad.push(s.type + ':' + (r.data?.reason || r.error?.message)) }
+    // the v0.25 catalog (sort under 78); v0.28's stuff is tested in v28
+    for (const s of data.slice(0, 40)) if (!s.owned) { const r = await sb.rpc('zt_bot_room_buy_item', { p_type: s.type }); if (!r.data?.ok) bad.push(s.type + ':' + (r.data?.reason || r.error?.message)) }
     return bad
   })
   ok('bought everything', left.length === 0, left.join(' '))

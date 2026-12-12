@@ -2,7 +2,8 @@
 // where the bot chills, does stuff, says things it remembers about you, and you can redecorate.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, Armchair, ArrowLeft, BedDouble, Brain, Check, ChevronDown, ChevronUp, Circle, Clock, Coffee, Computer, DoorClosed, DoorOpen, Disc3, Fish, Footprints, Gamepad2, Guitar, Home, Image, Joystick, KeyRound, Lamp, LampFloor, Laptop, LibraryBig, Lightbulb, Lock, MapPin, MessageCircle, MessagesSquare, Monitor, Paintbrush, PcCase, Plus, Power, Refrigerator, RotateCw, Send, Sofa, Speaker, Sprout, Square, Table, Trash2, Tv, Undo2, Volume2, VolumeX, X, Zap, type LucideIcon } from 'lucide-react'
+import { AppWindow, Armchair, ArrowLeft, BedDouble, Brain, Check, ChevronDown, ChevronUp, Circle, Clock, Coffee, Computer, DoorClosed, DoorOpen, Disc3, Fish, Footprints, Gamepad2, Guitar, Home, Image, Joystick, KeyRound, Lamp, LampFloor, Laptop, LibraryBig, Lightbulb, Lock, MapPin, MessageCircle, MessagesSquare, Monitor, Paintbrush, PcCase, Plus, Power, Refrigerator, RotateCw, Send, Sofa, Speaker, Sprout, Square, Table, Trash2, Tv, Undo2, Volume2, VolumeX, X, Zap,
+  Bug, Candy, Cat, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, type LucideIcon } from 'lucide-react'
 import { app, toast } from '../lib/app'
 import { sb, privateChannel } from '../lib/supabase'
 import { useBack } from '../lib/back'
@@ -16,7 +17,7 @@ import { Ico } from './icons'
 import { busyClick } from './kit'
 import { helperSay } from './Helper'
 import { BrainPanel } from './BrainChat'
-import { CATALOG, DEFAULT_LAYOUT, snapWall, type Group } from './botroom/scene'
+import { CATALOG, DEFAULT_LAYOUT, SEASONS, cat, inSeason, phaseOf, roomHour, seasonBack, seasonsNow, snapWall, starterLayout, type Group, type SeasonKey } from './botroom/scene'
 import type { Guest, Say, TvMode } from './botroom/BotRoomView'
 
 const View = lazy(() => import('./botroom/BotRoomView'))
@@ -48,8 +49,83 @@ const ACT_LINES: Record<string, string[]> = {
   stretch: ['*stretches* Ahh.', 'Stretch break.'],
   console: ['Game time.', 'Controller in hand. Locked in.'],
   console_on: ['One more round, then bed. Maybe.', 'Booting up the ZeeT Station.', 'Watch me cook in this game.'],
+  pet: ['Who’s a good kitty? You are.', 'Pspspsps. Purr mode activated.', 'This cat is the main character.', 'Scritches for my little guy.'],
+  box: ['Hiyah! Cardio but make it boxing.', 'Float like a drone, sting like a bee.', 'The bag never wins. Never.', 'Jab, jab, uppercut. Locked in.'],
+  stargaze: ['Spotted a star. Making a wish.', 'Space is lowkey so big.', 'Is that a planet or a plane?', 'One day I’m going up there.'],
+  paint: ['Painting a masterpiece. Don’t look yet.', 'It’s abstract. That’s the vibe.', 'Bob Ross would be proud.', 'Art era unlocked.'],
+  'item:christmas_tree': ['The tree is giving cozy.', 'Look at all the lights!', 'Best tree on the block, no cap.', 'I counted the ornaments. Twice.'],
+  'item:presents': ['No peeking… okay one peek.', '*shakes box* It rattles. Hmm.', 'Which one’s mine?', 'Presents! The best kind of boxes.'],
+  'item:snowman': ['Snowman bestie.', 'He’s chill. Literally.', 'Nice scarf, my guy.'],
+  'item:ny_balloons': ['New year, new bot.', 'Countdown loading…', 'This year is gonna be a W.'],
+  'item:heart_balloons': ['Love is in the air. Literally, it’s balloons.', 'Sending hearts to the whole gang.'],
+  'item:egg_basket': ['Egg hunt champion right here.', 'So many colors.', 'I found them all. Again.'],
+  'item:pumpkin': ['Spooky season!', 'That face is so goofy.', 'Glowing pumpkin, glowing vibes.'],
+  'item:ghost': ['Boo! Hah, got you.', 'This ghost is my roommate now.', 'Friendly ghost, no scary stuff.'],
+  admire: ['Ooh, nice.', 'That’s fire.', 'Love this.'],
 }
 const ALWAYS = new Set(['sleep', 'yawn', 'nocoffee', 'go', 'coffee', 'console_on'])
+
+// ---------- your bot notices its room: how full it is, what's missing, what you just added
+const ROOM_LINES = {
+  empty: [
+    'It’s kinda empty in here, not gonna lie.', 'Echo… echo… yeah this room needs stuff.', 'Minimalist era? Or we just broke?', 'Bare walls. Bare floor. Big potential.',
+    'This room is a blank canvas. Let’s cook.', 'I could use a few more things in here, just saying.', 'Hit Decorate and let’s glow up this place.',
+    'It’s giving empty apartment on move-in day.', 'I have so much room to zoom around. Too much room.', 'Lowkey lonely in here. Add something?',
+    'Every cool room starts empty. This is the start.', 'The Swag shop has room stuff. Just saying. 👀',
+  ],
+  some: [
+    'It’s coming together!', 'Getting cozy in here.', 'This room is starting to feel like home.', 'Okay we’re getting somewhere.',
+    'A few more things and this place is fire.', 'Not bad, not bad at all.', 'Room glow-up in progress.', 'I’m starting to like it here.',
+  ],
+  cozy: [
+    'I love my room so much.', 'This place is a whole vibe.', 'Okay this room is actually fire.', 'Best room on ZeeT? Probably.',
+    'Cozy level: maximum.', 'Show this room to the gang fr.', 'Ten out of ten, no notes.', 'I never wanna leave.',
+  ],
+  packed: [
+    'So much stuff, I love it.', 'Okay this room is STACKED.', 'I can barely walk in here. Worth it.', 'Museum of cool stuff, curated by you.',
+    'This room has everything.', 'We might need a bigger room.', 'Your gang is gonna be so jealous.',
+  ],
+  couch: ['Where am I supposed to sit? A couch would hit.', 'My legs are tired. Couch maybe?', 'No seats… I’ll just stand here. Forever.'],
+  bed: ['Where do I sleep? The floor? Okay…', 'A bed would be nice. Just saying.', 'No bed, no sleep. That’s the rule.'],
+  lamp: ['It’s getting dark. A lamp would help.', 'Can’t see a thing in here at night.', 'Lights? Anyone? Lamp?'],
+  tv: ['No TV? What do I even watch?', 'I’d watch the weather channel if I had a TV.', 'A TV would be a W.'],
+  plant: ['A plant would make it feel alive in here.', 'I wanna take care of a plant.', 'Plants grow a little every day. Just saying.'],
+  window: ['No window? I wanna see the sky.', 'I miss the sun. A window would be nice.', 'What’s the weather even like? I need a window.'],
+  added: ['Ooh, a new {item}!', 'A {item}? For me? W.', 'The {item} looks so good there.', 'I love the {item}!', 'New {item} just dropped.', 'Okay the {item} is fire.', 'Yesss, a {item}.'],
+  removed: ['Wait, where’d the {item} go?', 'RIP {item}.', 'Bye {item}, you were real.', 'Okay, no more {item}. I’ll adjust.'],
+  first: ['So… this is my room? It’s kinda empty. Let’s fix that.', 'New room, who dis? It needs some stuff though.', 'I’m home! It’s a little bare. Decorate with me?'],
+}
+const fill = (t: string, item: string) => t.replace('{item}', item.toLowerCase())
+const stuff = (l: RoomLayout) => (l.items || []).filter((i) => i.type !== 'door')
+/** something your bot says about its room, or null if it has nothing to say */
+function roomTalk(l: RoomLayout): string | null {
+  const its = stuff(l), n = its.length, has = (...t: string[]) => its.some((i) => t.includes(i.type))
+  const ph = phaseOf(roomHour()), r = Math.random()
+  // a holiday is on: wish for the stuff, or love it
+  for (const k of seasonsNow()) {
+    const set = CATALOG.filter((c) => c.season === k)
+    if (r < 0.25) return its.some((i) => cat(i.type)?.season === k) ? pick([`Happy ${SEASONS[k].name} season!`, `${SEASONS[k].name} vibes in here.`, 'Festive and fire.']) : pick([`It’s ${SEASONS[k].name} season! The shop has ${set[0].name.toLowerCase()}s and stuff.`, `We need some ${SEASONS[k].name} decorations fr.`])
+  }
+  const missing: string[] = []
+  if (!has('couch', 'armchair', 'beanbag', 'stool', 'chair', 'beach_chair')) missing.push('couch')
+  if ((ph === 'evening' || ph === 'night') && !has('bed')) missing.push('bed')
+  if ((ph === 'evening' || ph === 'night') && !has('lamp', 'arc_lamp', 'lava_lamp')) missing.push('lamp')
+  if (!has('tv')) missing.push('tv')
+  if (!has('plant', 'cactus', 'bonsai', 'sunflower', 'palm_tree', 'clover_pot', 'rose_vase')) missing.push('plant')
+  if (!has('window')) missing.push('window')
+  if (missing.length && r < 0.5) return pick(ROOM_LINES[pick(missing) as 'couch'])
+  return pick(n <= 3 ? ROOM_LINES.empty : n <= 7 ? ROOM_LINES.some : n <= 14 ? ROOM_LINES.cozy : ROOM_LINES.packed)
+}
+/** what a visitor's bot hears about the room */
+function visitTalk(l: RoomLayout, owner: string, me: string): string {
+  const n = stuff(l).length
+  return pick([
+    `Hey ${me}! Welcome to ${owner}’s room.`, 'Make yourself at home.',
+    ...(n <= 3 ? [`${owner} just moved in. It’s a little empty still.`, 'Pardon the empty room, we’re still decorating.']
+      : n <= 10 ? ['You like the setup? Lowkey fire, right?', `${owner} decorated all of this.`]
+      : [`${owner} went all out in here.`, 'Welcome to the coolest room on ZeeT.', 'Take the tour, there’s a lot to see.']),
+  ])
+}
 /** a little icon for each thing in the shop */
 const ICON: Record<string, LucideIcon> = {
   door: DoorClosed, window: AppWindow, desk: Monitor, chair: Armchair, couch: Sofa, coffee_table: Table, tv: Tv, rug: Square, plant: Sprout, lamp: LampFloor,
@@ -57,12 +133,19 @@ const ICON: Record<string, LucideIcon> = {
   cactus: Sprout, rug_round: Circle, lava_lamp: Lamp, arc_lamp: LampFloor, stool: Circle, armchair: Armchair, beanbag: Sofa, bed: BedDouble,
   side_table: Table, round_table: Table, bookshelf: LibraryBig, laptop_desk: Laptop, retro_pc: Computer, gaming_rig: PcCase, speaker: Speaker,
   record_player: Disc3, game_console: Gamepad2, coffee_maker: Coffee, mini_fridge: Refrigerator, guitar: Guitar, fish_tank: Fish, arcade: Joystick, treadmill: Footprints,
+  fish_bowl: Fish, reef_tank: Shell, jelly_tank: Sparkles, disco_ball: Sparkles, robo_cat: Cat, punching_bag: Dumbbell, telescope: Telescope, easel: Palette, bonsai: Sprout, sunflower: Flower,
+  christmas_tree: TreePine, presents: Gift, stocking: Gift, xmas_lights: Lightbulb, snowman: Snowflake, ny_balloons: PartyPopper, ny_banner: PartyPopper, red_lanterns: Lamp,
+  heart_balloons: Heart, rose_vase: Flower2, clover_pot: Clover, egg_basket: Egg, beach_chair: Sun, palm_tree: TreePalm, pumpkin: Ghost, ghost: Ghost, spider_web: Bug, candy_bowl: Candy, fall_wreath: Leaf,
 }
 /** dark item colors would vanish on the dark tiles */
 const tint = (hex: string) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) < 90 ? '#c9b8ff' : hex }
-const GROUPS: Group[] = ['Basics', 'Walls', 'Decor', 'Seats', 'Tables', 'Tech', 'Fun']
+const GROUPS: Group[] = ['Basics', 'Walls', 'Decor', 'Seats', 'Tables', 'Tech', 'Fun', 'Holiday']
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
 const full = (l: RoomLayout): Required<RoomLayout> => ({ ...DEFAULT_LAYOUT, ...l, items: l.items?.length ? l.items : DEFAULT_LAYOUT.items })
+/** v0.28: a brand-new room starts empty: the door, your bot and 3 random basics (no surprise console on top) */
+function fresh(owner: string): Required<RoomLayout> { localStorage.setItem('zeet:console-added:' + owner, '1'); return starterLayout() }
+/** someone else's room they haven't set up yet: just the door */
+const bare = (l: RoomLayout): Required<RoomLayout> => (l.items?.length ? full(l) : { ...DEFAULT_LAYOUT, ...l, items: DEFAULT_LAYOUT.items.filter((i) => i.type === 'door') })
 /** v0.27: the free game console lands on your coffee table once (remove it and it stays gone) */
 function withConsole(l: Required<RoomLayout>, owner: string): Required<RoomLayout> {
   const k = 'zeet:console-added:' + owner
@@ -136,7 +219,8 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
   const mine = owner.mine
   const me = app.use((s) => s.me)
   const friends = app.use((s) => s.friends)
-  const [saved, setSaved] = useState<Required<RoomLayout>>(() => (mine ? withConsole(full(owner.layout), owner.id) : full(owner.layout)))
+  const isNew = mine && !owner.layout.items?.length
+  const [saved, setSaved] = useState<Required<RoomLayout>>(() => (isNew ? fresh(owner.id) : mine ? withConsole(full(owner.layout), owner.id) : bare(owner.layout)))
   const [layout, setLayout] = useState<Required<RoomLayout>>(saved)
   const [decor, setDecor] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
@@ -151,10 +235,17 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
 
   const talk = useCallback((t: string) => setSay(t), [])
   useEffect(() => { if (!say) return; const t = setTimeout(() => setSay(''), 5500); return () => clearTimeout(t) }, [say])
+  const layoutRef = useRef(saved); layoutRef.current = layout
+  const mused = useRef(0)
   const muse = useCallback(() => {
     if (!me) return
-    if (!mine) return talk(pick([`Hey ${me.display_name}! Welcome to ${owner.name}’s room.`, 'Make yourself at home.', 'You like the setup? Lowkey fire, right?', `${owner.name} decorated all of this.`]))
-    talk(musing({ who: 'mine', bot: { name: owner.bot, vibe: owner.vibe as Bot['vibe'] }, me: { name: me.display_name, nick: memory.current.find((r) => r.k === 'nickname')?.v }, facts: myFacts(), memory: memory.current }))
+    const l = layoutRef.current
+    if (!mine) return talk(visitTalk(l, owner.name, me.display_name))
+    // the first thing it says in a brand-new room, then about half the time it talks about the room
+    const first = mused.current++ === 0
+    if (first && stuff(l).length <= 3) return talk(pick(ROOM_LINES.first))
+    const rt = Math.random() < 0.45 ? roomTalk(l) : null
+    talk(rt || musing({ who: 'mine', bot: { name: owner.bot, vibe: owner.vibe as Bot['vibe'] }, me: { name: me.display_name, nick: memory.current.find((r) => r.k === 'nickname')?.v }, facts: myFacts(), memory: memory.current }))
   }, [me, talk])
   // every so often it says something it knows about you
   useEffect(() => { const first = setTimeout(muse, 2500); const t = setInterval(muse, 26000); return () => { clearTimeout(first); clearInterval(t) } }, [muse])
@@ -253,6 +344,7 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
     const c = CATALOG.find((x) => x.type === type)!
     const it = snapWall({ id: type + '-' + Math.random().toString(36).slice(2, 7), type, x: 0, z: c.wall ? -6 : 0, rot: 0, color: c.color })
     setLayout((l) => ({ ...l, items: [...l.items, it] })); setSel(it.id)
+    talk(fill(pick(ROOM_LINES.added), c.name))
   }
   const save = async () => {
     try { await saveLayout(layout); setSaved(layout); setDecor(false); setSel(null); toast('Bet, saved.', '🎨') } catch (e) { toast((e as Error).message, '⚠️') }
@@ -359,7 +451,7 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
                 <b className="grow">{CATALOG.find((c) => c.type === item.type)?.name}</b>
                 <button className="btn small ghost" aria-label="Turn it" disabled={!!CATALOG.find((c) => c.type === item.type)?.wall} onClick={() => patch(item.id, { rot: (item.rot + 1) % 4 })}><Ico i={RotateCw} /> Turn</button>
                 <label className="btn small ghost botroom-color">Color<input type="color" value={item.color} aria-label="Color" onChange={(e) => patch(item.id, { color: e.target.value })} /></label>
-                <button className="btn small ghost danger" aria-label="Remove it" onClick={() => { setLayout((l) => ({ ...l, items: l.items.filter((i) => i.id !== item.id) })); setSel(null) }}><Ico i={Trash2} /></button>
+                <button className="btn small ghost danger" aria-label="Remove it" onClick={() => { setLayout((l) => ({ ...l, items: l.items.filter((i) => i.id !== item.id) })); setSel(null); talk(fill(pick(ROOM_LINES.removed), cat(item.type)?.name || 'thing')) }}><Ico i={Trash2} /></button>
                 <button className="iconbtn" aria-label="Done with this" onClick={() => setSel(null)}><Ico i={Check} /></button>
               </div>
               <div className="row" style={{ gap: 6, marginTop: 8 }}>
@@ -383,17 +475,24 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
                 {GROUPS.map((g) => <button key={g} role="tab" aria-selected={tab === g} className={'chip small' + (tab === g ? ' on' : '')} onClick={() => setTab(g)}>{g}</button>)}
               </div>
               <div className="botroom-shop">
-                {CATALOG.filter((c) => c.group === tab).map((c) => {
+                {CATALOG.filter((c) => c.group === tab)
+                  // holiday stuff: what's in season first
+                  .sort((a, b) => (a.season && b.season ? Number(inSeason(b.season)) - Number(inSeason(a.season)) : 0))
+                  .map((c) => {
                   const s = shop?.find((x) => x.type === c.type)
                   const own = !shop || owns(c.type)
+                  const away = !own && !!c.season && !inSeason(c.season)
                   return (
-                    <button key={c.type} className={'botroom-tile' + (own ? ' owned' : '')} onClick={() => add(c.type)} aria-label={(own ? 'Add ' : 'Buy ') + c.name}>
+                    <button key={c.type} className={'botroom-tile' + (own ? ' owned' : '') + (away ? ' away' : '')} disabled={away} onClick={() => add(c.type)}
+                      aria-label={(own ? 'Add ' : away ? '' : 'Buy ') + c.name + (away ? ', back ' + seasonBack(c.season as SeasonKey) : '')}>
                       <span className="botroom-tile-ico" style={{ color: tint(c.color) }}><Ico i={ICON[c.type] || Square} size={22} /></span>
                       <span className="botroom-tile-name">{c.name}</span>
-                      <span className="botroom-tile-price">{own ? <><Ico i={Plus} /> Add</> : <><Ico e="🪙" /> {(s?.price ?? 0).toLocaleString()}</>}</span>
+                      {c.season && <span className="botroom-tile-season">{SEASONS[c.season].name}</span>}
+                      <span className="botroom-tile-price">{own ? <><Ico i={Plus} /> Add</> : away ? <><Ico i={Lock} /> Back {seasonBack(c.season as SeasonKey)}</> : <><Ico e="🪙" /> {(s?.price ?? 0).toLocaleString()}</>}</span>
                     </button>
                   )
                 })}
+                {tab === 'Holiday' && <div className="sub small botroom-shopnote">Holiday stuff is only in the shop around its holiday. Once you buy it, it’s yours all year.</div>}
               </div>
               {buying && (
                 <div className="card botroom-buy" role="dialog" aria-label={'Buy ' + buying.name}>
@@ -406,7 +505,7 @@ function RoomInside({ owner, onClose }: { owner: Owner; onClose: () => void }) {
             </>
           )}
           <div className="row" style={{ gap: 8, marginTop: 10 }}>
-            <button className="btn ghost small" onClick={() => { setLayout(full({})); setSel(null) }}><Ico i={Undo2} /> Start over</button>
+            <button className="btn ghost small" onClick={() => { if (!confirm('Start over with an empty room? (Your stuff stays bought.)')) return; setLayout(starterLayout()); setSel(null); talk(pick(ROOM_LINES.first)) }}><Ico i={Undo2} /> Start over</button>
             <div className="grow" />
             <button className="btn" disabled={!dirty} onClick={busyClick(save)}>Save room</button>
           </div>

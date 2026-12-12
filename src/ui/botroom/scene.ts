@@ -7,12 +7,31 @@ import type { RoomItem, RoomLayout } from '../../lib/brain/client'
 export const HALF = 6
 const H = 4.2 // wall height
 
-export type Group = 'Basics' | 'Walls' | 'Decor' | 'Seats' | 'Tables' | 'Tech' | 'Fun'
-export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep' | 'lamp' | 'console'
+export type Group = 'Basics' | 'Walls' | 'Decor' | 'Seats' | 'Tables' | 'Tech' | 'Fun' | 'Holiday'
+export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep' | 'lamp' | 'console' | 'admire' | 'pet' | 'box' | 'stargaze' | 'paint'
 // seat = how high the seat is (the bot hops up and sits there); lift = stand on it (bed, treadmill)
 // spot = where the bot goes to use it, relative to the item (before turning), what it does there, and how it sits / lies
 export type Spot0 = { dx: number; dz: number; act: Act; face: number; seat?: number; lift?: number; lie?: boolean }
-export type Catalog = { type: string; name: string; color: string; group: Group; wall?: boolean; spot?: Spot0 }
+export type Catalog = { type: string; name: string; color: string; group: Group; wall?: boolean; spot?: Spot0; season?: SeasonKey }
+/** holiday stuff is only in the shop around its holiday (once you own it, it's yours all year). Dates are MM-DD, and can wrap the new year. */
+export type SeasonKey = 'xmas' | 'newyear' | 'lunar' | 'valentine' | 'stpat' | 'spring' | 'summer' | 'halloween' | 'fall'
+export const SEASONS: Record<SeasonKey, { name: string; from: string; to: string }> = {
+  xmas: { name: 'Christmas', from: '11-20', to: '01-06' },
+  newyear: { name: 'New Year', from: '12-26', to: '01-07' },
+  lunar: { name: 'Lunar New Year', from: '01-15', to: '02-25' },
+  valentine: { name: 'Valentine’s Day', from: '02-01', to: '02-16' },
+  stpat: { name: 'St. Patrick’s Day', from: '03-08', to: '03-18' },
+  spring: { name: 'Spring', from: '03-15', to: '04-30' },
+  summer: { name: 'Summer', from: '06-01', to: '08-31' },
+  halloween: { name: 'Halloween', from: '10-01', to: '11-02' },
+  fall: { name: 'Fall', from: '11-01', to: '11-30' },
+}
+const md = (d: Date) => String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+export function inSeason(k: SeasonKey, d = new Date()) { const { from, to } = SEASONS[k], t = md(d); return from <= to ? t >= from && t <= to : t >= from || t <= to }
+/** "Back Oct 1" */
+export function seasonBack(k: SeasonKey) { const [m, d] = SEASONS[k].from.split('-').map(Number); return new Date(2000, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }
+/** which holidays are on right now (for the bot to talk about) */
+export const seasonsNow = (d = new Date()) => (Object.keys(SEASONS) as SeasonKey[]).filter((k) => inSeason(k, d))
 const P = Math.PI
 export const CATALOG: Catalog[] = [
   // the starter room (free)
@@ -62,6 +81,37 @@ export const CATALOG: Catalog[] = [
   { type: 'fish_tank', name: 'Fish tank', color: '#2a2234', group: 'Fun', spot: { dx: 0, dz: 0.95, act: 'fish', face: P } },
   { type: 'arcade', name: 'Arcade machine', color: '#b026ff', group: 'Fun', spot: { dx: 0, dz: 0.9, act: 'game', face: P } },
   { type: 'treadmill', name: 'Treadmill', color: '#2a2234', group: 'Fun', spot: { dx: 0, dz: 0.15, act: 'run', face: P, lift: 0.15 } },
+  // v0.28: more stuff
+  { type: 'fish_bowl', name: 'Fish bowl', color: '#6b4a2f', group: 'Fun', spot: { dx: 0, dz: 0.75, act: 'fish', face: P } },
+  { type: 'reef_tank', name: 'Reef tank', color: '#1d2a3a', group: 'Fun', spot: { dx: 0, dz: 1.05, act: 'fish', face: P } },
+  { type: 'jelly_tank', name: 'Jellyfish tank', color: '#18141f', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'fish', face: P } },
+  { type: 'disco_ball', name: 'Disco ball', color: '#e8e6f0', group: 'Fun', spot: { dx: 0, dz: 0, act: 'dance', face: 0 } },
+  { type: 'robo_cat', name: 'Robo cat', color: '#ff7a1a', group: 'Fun', spot: { dx: 0, dz: 0.8, act: 'pet', face: P } },
+  { type: 'punching_bag', name: 'Punching bag', color: '#d9542b', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'box', face: P } },
+  { type: 'telescope', name: 'Telescope', color: '#f3f0ff', group: 'Tech', spot: { dx: 0, dz: 0.75, act: 'stargaze', face: P } },
+  { type: 'easel', name: 'Paint easel', color: '#c9a06b', group: 'Decor', spot: { dx: 0, dz: 0.85, act: 'paint', face: P } },
+  { type: 'bonsai', name: 'Bonsai', color: '#3fa45b', group: 'Decor', spot: { dx: 0, dz: 0.7, act: 'plant', face: P } },
+  { type: 'sunflower', name: 'Sunflowers', color: '#ffd36e', group: 'Decor', spot: { dx: 0, dz: 0.7, act: 'plant', face: P } },
+  // holidays (only in the shop around the holiday)
+  { type: 'christmas_tree', name: 'Christmas tree', color: '#1f8a4c', group: 'Holiday', season: 'xmas', spot: { dx: 0, dz: 1.2, act: 'admire', face: P } },
+  { type: 'presents', name: 'Presents', color: '#e8324a', group: 'Holiday', season: 'xmas', spot: { dx: 0, dz: 0.8, act: 'admire', face: P } },
+  { type: 'stocking', name: 'Stockings', color: '#e8324a', group: 'Holiday', season: 'xmas', wall: true },
+  { type: 'xmas_lights', name: 'Holiday lights', color: '#ff3b3b', group: 'Holiday', season: 'xmas', wall: true },
+  { type: 'snowman', name: 'Snowman', color: '#3a6ee8', group: 'Holiday', season: 'xmas', spot: { dx: 0, dz: 0.85, act: 'admire', face: P } },
+  { type: 'ny_balloons', name: 'New Year balloons', color: '#ffd36e', group: 'Holiday', season: 'newyear', spot: { dx: 0, dz: 0.8, act: 'admire', face: P } },
+  { type: 'ny_banner', name: 'New Year banner', color: '#ffd36e', group: 'Holiday', season: 'newyear', wall: true },
+  { type: 'red_lanterns', name: 'Red lanterns', color: '#e8324a', group: 'Holiday', season: 'lunar', wall: true },
+  { type: 'heart_balloons', name: 'Heart balloons', color: '#ff4fa3', group: 'Holiday', season: 'valentine', spot: { dx: 0, dz: 0.8, act: 'admire', face: P } },
+  { type: 'rose_vase', name: 'Roses', color: '#e8324a', group: 'Holiday', season: 'valentine', spot: { dx: 0, dz: 0.7, act: 'plant', face: P } },
+  { type: 'clover_pot', name: 'Lucky clover', color: '#2bb85a', group: 'Holiday', season: 'stpat', spot: { dx: 0, dz: 0.7, act: 'plant', face: P } },
+  { type: 'egg_basket', name: 'Egg basket', color: '#c9a06b', group: 'Holiday', season: 'spring', spot: { dx: 0, dz: 0.75, act: 'admire', face: P } },
+  { type: 'beach_chair', name: 'Beach chair', color: '#2fd1c5', group: 'Holiday', season: 'summer', spot: { dx: 0, dz: 0.1, act: 'sit', face: 0, seat: 0.45 } },
+  { type: 'palm_tree', name: 'Palm tree', color: '#2bb85a', group: 'Holiday', season: 'summer', spot: { dx: 0, dz: 0.9, act: 'plant', face: P } },
+  { type: 'pumpkin', name: 'Jack-o’-lantern', color: '#ff7a1a', group: 'Holiday', season: 'halloween', spot: { dx: 0, dz: 0.8, act: 'admire', face: P } },
+  { type: 'ghost', name: 'Friendly ghost', color: '#f3f0ff', group: 'Holiday', season: 'halloween', spot: { dx: 0, dz: 0.9, act: 'admire', face: P } },
+  { type: 'spider_web', name: 'Spider web', color: '#e8e6f0', group: 'Holiday', season: 'halloween', wall: true },
+  { type: 'candy_bowl', name: 'Candy bowl', color: '#b026ff', group: 'Holiday', season: 'halloween', spot: { dx: 0, dz: 0.75, act: 'snack', face: P } },
+  { type: 'fall_wreath', name: 'Fall wreath', color: '#d9542b', group: 'Holiday', season: 'fall', wall: true },
 ]
 /** what time of day it is in the room (follows your clock; tests can set window.__zeetRoomHour) */
 export type Phase = 'morning' | 'day' | 'evening' | 'night'
@@ -85,6 +135,35 @@ export const DEFAULT_LAYOUT: Required<RoomLayout> = {
     { id: 'plant', type: 'plant', x: -5.3, z: -5.3, rot: 0, color: '#2bb85a' },
     { id: 'lamp', type: 'lamp', x: -0.2, z: 3.6, rot: 0, color: '#ffd36e' },
   ],
+}
+
+/** A new room: the door, and 3 random basics in random spots and colors, so no two rooms start the same.
+ *  Your bot notices it's empty and asks for more stuff. */
+const STARTER: Record<string, { at: [number, number, number][]; colors: string[] }> = {
+  window: { at: [[-HALF, -1, 3], [-HALF, 2.5, 3], [-1.5, -HALF, 0], [HALF, -2, 1]], colors: ['#e9e4f5', '#c9b8ff', '#f3f0ff'] },
+  desk: { at: [[-2.4, -5.35, 0], [-5.35, 2.4, 3], [5.35, -3, 1]], colors: ['#3b2a4f', '#6b4a2f', '#22192e'] },
+  chair: { at: [[-1.2, -3.8, 0], [-3.8, 1.2, 3], [1.5, 3.5, 2]], colors: ['#b026ff', '#2fd1c5', '#ff4fa3', '#ffd36e'] },
+  couch: { at: [[0, 1.5, 3], [0, 4.6, 2], [-4.6, 0, 3]], colors: ['#5b3f9e', '#2fd1c5', '#ff7a1a', '#3a6ee8', '#2a2234'] },
+  coffee_table: { at: [[2.4, 1.5, 1], [0, 2.8, 0], [-2.8, -1.5, 1]], colors: ['#6b4a2f', '#3b2a20', '#f3f0ff'] },
+  tv: { at: [[5.5, 1.5, 1], [0, -5.5, 0], [-5.5, -2, 3]], colors: ['#22192e', '#6b4a2f', '#f3f0ff'] },
+  rug: { at: [[1.5, 1.5, 1], [0, 0, 0], [-2, -2, 1]], colors: ['#2fd1c5', '#ff4fa3', '#b026ff', '#ffd36e'] },
+  plant: { at: [[-5.3, -5.3, 0], [5.3, 5.3, 0], [-5.3, 5.3, 0], [5.3, -5.3, 0]], colors: ['#2bb85a', '#3fa45b', '#7ad16b'] },
+  lamp: { at: [[-0.2, 3.6, 0], [4.8, -4.8, 0], [-4.8, 4.8, 0]], colors: ['#ffd36e', '#ff9f6e', '#9ff7ff', '#ff4fa3'] },
+}
+export function starterLayout(rand = Math.random): Required<RoomLayout> {
+  const pick = <T,>(a: T[]) => a[Math.floor(rand() * a.length)]
+  const door = { id: 'door', type: 'door', x: pick([3.5, -3.5, 0.5]), z: -HALF, rot: 0, color: '#7a4b2a' }
+  const items: RoomItem[] = [door]
+  const types = Object.keys(STARTER).sort(() => rand() - 0.5).slice(0, 3)
+  for (const type of types) {
+    const S = STARTER[type]
+    const tries = [...S.at].sort(() => rand() - 0.5)
+    // don't pile things on top of each other (rugs can go under stuff)
+    const at = tries.find(([x, z]) => type === 'rug' || items.every((o) => o.type === 'rug' || Math.hypot(o.x - x, o.z - z) > 2.2)) || tries[0]
+    items.push(snapWall({ id: type, type, x: at[0], z: at[1], rot: at[2], color: pick(S.colors) }))
+  }
+  const walls = ['#3a2f52', '#2a2f4a', '#3f2a3a', '#2f3a3a', '#3a3a2f']
+  return { wall: pick(walls), floor: pick(['#7a5538', '#5a4030', '#8a6a48', '#6b5a4a']), accent: pick(['#b026ff', '#2fd1c5', '#ff4fa3', '#ff7a1a', '#3a6ee8']), items }
 }
 
 /** wall things stick to the nearest wall and face into the room */
@@ -353,16 +432,18 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       out.anim = (t) => { const f = Math.sin(t / 97) > 0.985 ? 0.35 : 1; m.opacity = f; l.intensity = 3 * f }
       break
     }
-    case 'string_lights': {
+    case 'string_lights': case 'xmas_lights': {
+      const xm = it.type === 'xmas_lights'
       const pts: THREE.Vector3[] = []
       for (let i = 0; i <= 16; i++) { const u = i / 16; pts.push(new THREE.Vector3(-2.2 + u * 4.4, 3.75 - Math.sin(u * P) * 0.35 - Math.abs(Math.sin(u * P * 2)) * 0.08, 0.08)) }
       const curve = new THREE.CatmullRomCurve3(pts)
       g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.012, 5), std('#1d1726', 0.6)))
-      const mats = [glow(c), glow(accent), glow('#9ff7ff')]
-      for (let i = 0; i < 14; i++) { const p = curve.getPoint((i + 0.5) / 14); const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mats[i % 3]); b.scale.y = 1.4; b.position.set(p.x, p.y - 0.07, p.z); g.add(b) }
+      const mats = (xm ? [c, '#2bff6b', '#ffd36e', '#3a8bff'] : [c, accent, '#9ff7ff']).map((k) => glow(k))
+      const nb = xm ? 20 : 14
+      for (let i = 0; i < nb; i++) { const p = curve.getPoint((i + 0.5) / nb); const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mats[i % mats.length]); b.scale.y = 1.4; b.position.set(p.x, p.y - 0.07, p.z); g.add(b) }
       const l = new THREE.PointLight(c, 2.5, 5, 1.6); l.position.set(0, 3.4, 0.6); g.add(l)
       const base = mats.map((m) => m.color.clone())
-      out.anim = (t) => mats.forEach((m, k) => m.color.copy(base[k]).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t / 380 + k * 2.1))))
+      out.anim = (t) => mats.forEach((m, k) => m.color.copy(base[k]).multiplyScalar(xm ? (Math.sin(t / 260 + k * 1.7) > 0 ? 1 : 0.25) : 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t / 380 + k * 2.1))))
       break
     }
     case 'cactus': {
@@ -581,17 +662,26 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       out.anim = () => { gt.visible = !st.taken }
       break
     }
-    case 'fish_tank': {
-      rbox(g, 1.35, 0.8, 0.6, std(c, 0.5), 0, 0.4, 0, 0.03)
-      const W = 1.25, Hh = 0.7, D = 0.5, y0 = 0.8
+    case 'fish_tank': case 'reef_tank': {
+      const reef = it.type === 'reef_tank'
+      const W = reef ? 2.1 : 1.25, Hh = reef ? 0.85 : 0.7, D = reef ? 0.6 : 0.5, y0 = 0.8
+      rbox(g, W + 0.1, 0.8, D + 0.1, std(c, 0.5), 0, 0.4, 0, 0.03)
       const water = new THREE.Mesh(new THREE.BoxGeometry(W - 0.04, Hh - 0.08, D - 0.04), new THREE.MeshBasicMaterial({ color: '#2fb6ff', transparent: true, opacity: 0.28, depthWrite: false })); water.position.y = y0 + (Hh - 0.08) / 2; g.add(water)
       const glassM = new THREE.MeshStandardMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.15, roughness: 0.05, depthWrite: false })
       const glassBox = new THREE.Mesh(new THREE.BoxGeometry(W, Hh, D), glassM); glassBox.position.y = y0 + Hh / 2; g.add(glassBox)
       rbox(g, W + 0.04, 0.05, D + 0.04, std('#1d1726', 0.4), 0, y0 + Hh, 0, 0.01)
       rbox(g, W - 0.04, 0.06, D - 0.04, std('#e0c79a', 1), 0, y0 + 0.03, 0, 0.01)
-      for (const [x, h] of [[-0.4, 0.4], [-0.32, 0.3], [0.42, 0.45]] as const) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.04, h, 6), std('#2bb85a', 0.8)); w.position.set(x, y0 + 0.06 + h / 2, -0.1); g.add(w) }
+      if (reef) {
+        // coral: branchy, round brain coral, a sea fan
+        for (const [x, z, col, kind] of [[-0.75, -0.1, '#ff6fa8', 0], [-0.45, 0.05, '#ffb347', 1], [0.1, -0.15, '#b026ff', 2], [0.55, -0.05, '#2fd1c5', 0], [0.8, 0.1, '#ff4fa3', 1]] as const) {
+          if (kind === 0) for (let k = 0; k < 4; k++) { const b = cyl(g, 0.02, 0.035, 0.22 + k * 0.04, glow(col), x + (k - 1.5) * 0.04, y0 + 0.15 + k * 0.02, z, 6); b.rotation.z = (k - 1.5) * 0.3 }
+          else if (kind === 1) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), std(col, 0.9)); b.scale.y = 0.7; b.position.set(x, y0 + 0.12, z); g.add(b) }
+          else { const fan = plane(g, 0.3, 0.32, glow(col, { side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), x, y0 + 0.24, z); fan.rotation.y = 0.4 }
+        }
+      } else for (const [x, h] of [[-0.4, 0.4], [-0.32, 0.3], [0.42, 0.45]] as const) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.04, h, 6), std('#2bb85a', 0.8)); w.position.set(x, y0 + 0.06 + h / 2, -0.1); g.add(w) }
       const fish: THREE.Group[] = []
-      for (const [i, col] of [['#ff7a1a'], ['#ffd36e'], [accent], ['#ff4fa3']].map((a, k) => [k, a[0]] as const)) {
+      const fishCols = reef ? ['#ff7a1a', '#3a8bff', '#ffd36e', '#ff4fa3', '#2fd1c5', '#ffffff', accent] : ['#ff7a1a', '#ffd36e', accent, '#ff4fa3']
+      for (const [i, col] of fishCols.map((a, k) => [k, a] as const)) {
         const f = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), glow(col)); b.scale.set(1.5, 1, 0.6); f.add(b)
         const tail = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.06, 4), glow(col)); tail.rotation.z = P / 2; tail.position.x = -0.08; f.add(tail); g.add(f); fish.push(f); f.userData.k = i
       }
@@ -607,7 +697,7 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
         flakes.forEach((fl, i) => { const u = Math.min(1, Math.max(0, (age - i * 120) / 6000)); fl.visible = feeding && age > i * 120; fl.position.set(0.15 + Math.sin(i * 2.4) * 0.18, y0 + Hh - 0.06 - u * (Hh - 0.15), Math.cos(i * 1.7) * 0.12); fl.rotation.y = t / 300 + i })
         fish.forEach((f, k) => {
           const s = t / (2200 + k * 400) + k * 1.6
-          lerpV.set(Math.sin(s) * 0.45, y0 + 0.2 + k * 0.1 + Math.sin(s * 2.3) * 0.04, Math.cos(s * 0.7) * 0.12)
+          lerpV.set(Math.sin(s) * (W / 2 - 0.18), y0 + 0.2 + (k % 4) * 0.1 + Math.sin(s * 2.3) * 0.04, Math.cos(s * 0.7) * 0.12)
           if (feeding) { lerpV.set(0.15 + Math.sin(t / 300 + k * 1.5) * 0.15, y0 + Hh - 0.15 - (k % 2) * 0.06, Math.cos(t / 400 + k) * 0.1) }
           f.position.lerp(lerpV, feeding ? 0.04 : 0.1)
           f.rotation.y = feeding ? Math.sin(t / 200 + k) : Math.cos(s) > 0 ? 0 : P; f.children[1].rotation.y = Math.sin(t / (feeding ? 50 : 90)) * 0.5
@@ -657,6 +747,367 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       rbox(g, 0.85, 0.32, 0.12, std('#18141f', 0.4), 0, 1.35, -0.92, 0.03).rotation.x = -0.4
       const disp = glow(accent); plane(g, 0.4, 0.14, disp, 0, 1.37, -0.85).rotation.x = -0.4
       out.anim = (t, on) => { if (on) beltTex.offset.y = (t / 900) % 1; disp.color.set(on ? '#2bff6b' : accent) }
+      break
+    }
+    case 'fish_bowl': {
+      // a little round bowl on a stand, a goldfish and its buddy
+      const wood = std(c, 0.55)
+      rbox(g, 0.6, 0.06, 0.6, wood, 0, 0.7, 0, 0.02)
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) rbox(g, 0.05, 0.7, 0.05, wood, sx * 0.25, 0.35, sz * 0.25, 0.01)
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 16), new THREE.MeshStandardMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.2, roughness: 0.05, depthWrite: false })); bowl.position.y = 0.98; g.add(bowl)
+      const water = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 16, 0, P * 2, P * 0.35, P * 0.65), new THREE.MeshBasicMaterial({ color: '#2fb6ff', transparent: true, opacity: 0.3, depthWrite: false })); water.position.y = 0.98; g.add(water)
+      cyl(g, 0.17, 0.17, 0.03, std('#e0c79a', 1), 0, 0.76, 0, 16)
+      const fishes = ['#ff7a1a', '#ffd36e'].map((col) => { const f = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), glow(col)); b.scale.set(1.5, 1, 0.6); f.add(b); const tl = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.05, 4), glow(col)); tl.rotation.z = P / 2; tl.position.x = -0.07; f.add(tl); g.add(f); return f })
+      out.anim = (t) => {
+        const fed = (st.feedUntil || 0) > t
+        fishes.forEach((f, k) => { const a = t / (fed ? 700 : 1600) + k * P; f.position.set(Math.cos(a) * 0.14, fed ? 1.08 : 0.92 + k * 0.06 + Math.sin(t / 700 + k) * 0.03, Math.sin(a) * 0.14); f.rotation.y = -a - P / 2 })
+      }
+      break
+    }
+    case 'jelly_tank': {
+      // a tall round tank with glowing jellyfish drifting up and down
+      cyl(g, 0.42, 0.45, 0.45, std(c, 0.4), 0, 0.225, 0, 24)
+      cyl(g, 0.42, 0.42, 0.06, std(c, 0.4), 0, 2.1, 0, 24)
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.6, 28, 1, true), new THREE.MeshBasicMaterial({ color: '#2a3a8a', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); glass.position.y = 1.27; g.add(glass)
+      const jm = [glow('#ff8ad8', { transparent: true, opacity: 0.75 }), glow('#9ff7ff', { transparent: true, opacity: 0.75 }), glow(accent, { transparent: true, opacity: 0.75 })]
+      const jellies = [0, 1, 2, 3].map((k) => {
+        const j = new THREE.Group()
+        j.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 8, 0, P * 2, 0, P / 2), jm[k % 3]))
+        for (let i = 0; i < 5; i++) { const a = (i / 5) * P * 2; const tn = cyl(j, 0.006, 0.003, 0.22, jm[k % 3], Math.cos(a) * 0.05, -0.12, Math.sin(a) * 0.05, 4); tn.castShadow = false }
+        g.add(j); return j
+      })
+      const l = new THREE.PointLight('#8a7aff', 2.5, 4, 1.6); l.position.set(0, 1.3, 0.5); g.add(l)
+      out.anim = (t) => jellies.forEach((j, k) => {
+        const fed = (st.feedUntil || 0) > t, u = t / ((fed ? 1500 : 3000) + k * 700) + k * 1.9
+        j.position.set(Math.sin(u) * 0.18, 1.2 + Math.sin(u * 1.3) * 0.5, Math.cos(u * 0.8) * 0.15)
+        const pulse = 1 + 0.18 * Math.sin(t / 300 + k); j.scale.set(pulse, 2 - pulse, pulse)
+      })
+      break
+    }
+    case 'disco_ball': {
+      // hangs from the ceiling and throws colored light around
+      cyl(g, 0.01, 0.01, 0.6, std('#c9c4d6', 0.3, { metalness: 0.8 }), 0, H - 0.3, 0, 6)
+      const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 2), new THREE.MeshStandardMaterial({ color: c, metalness: 1, roughness: 0.15, flatShading: true, emissive: new THREE.Color('#554466'), emissiveIntensity: 0.4 }))
+      ball.position.y = H - 0.85; g.add(ball)
+      const lights = ['#ff4fa3', '#2fd1c5', '#ffd36e', accent].map((k) => { const l = new THREE.PointLight(k, 3, 5, 1.6); g.add(l); return l })
+      out.anim = (t) => { ball.rotation.y = t / 1500; lights.forEach((l, k) => { const a = t / 900 + (k / 4) * P * 2; l.position.set(Math.cos(a) * 2, 0.6 + (k % 2) * 0.8, Math.sin(a) * 2); l.intensity = 2.5 + 1.5 * Math.sin(t / 200 + k) }) }
+      break
+    }
+    case 'robo_cat': {
+      // a little robot cat in its bed: its tail wags, and it purrs when your bot pets it
+      const bed = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 10, 24), std('#5b3f9e', 1)); bed.rotation.x = P / 2; bed.position.y = 0.1; g.add(bed)
+      cyl(g, 0.34, 0.34, 0.06, std('#7a5fbe', 1), 0, 0.05, 0, 24)
+      const m = std(c, 0.4, { metalness: 0.3 }), dk = std('#2a2234', 0.4)
+      const cat = new THREE.Group(); cat.position.y = 0.12; g.add(cat)
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.22, 6, 12), m); body.rotation.x = P / 2; body.position.set(0, 0.13, -0.02); body.castShadow = true; cat.add(body)
+      const head = new THREE.Group(); head.position.set(0, 0.27, 0.2); cat.add(head)
+      const hm = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), m); hm.castShadow = true; head.add(hm)
+      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 4), m); e.position.set(sx * 0.07, 0.13, 0); e.rotation.z = -sx * 0.25; head.add(e) }
+      const eyes = [-1, 1].map((sx) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), glow('#9ff7ff')); e.position.set(sx * 0.05, 0.02, 0.11); head.add(e); return e })
+      plane(head, 0.035, 0.02, glow('#ff8ad8'), 0, -0.03, 0.13)
+      const tail = new THREE.Group(); tail.position.set(0, 0.16, -0.22); cat.add(tail)
+      cyl(tail, 0.025, 0.02, 0.28, dk, 0, 0.14, 0, 6).rotation.x = -0.4
+      out.anim = (t) => {
+        const pet = !!st.on
+        tail.rotation.z = Math.sin(t / (pet ? 120 : 400)) * (pet ? 0.6 : 0.3)
+        head.rotation.x = pet ? -0.3 + Math.sin(t / 150) * 0.05 : Math.sin(t / 2200) * 0.1
+        head.rotation.y = pet ? 0 : Math.sin(t / 3100) * 0.5
+        eyes.forEach((e) => e.scale.set(1, pet ? 0.25 : Math.sin(t / 2700) > 0.97 ? 0.1 : 1, 1))
+        body.scale.setScalar(1 + (pet ? Math.sin(t / 90) * 0.015 : Math.sin(t / 900) * 0.02))
+      }
+      break
+    }
+    case 'punching_bag': {
+      const metal = std('#2a2234', 0.4, { metalness: 0.5 })
+      cyl(g, 0.35, 0.38, 0.06, metal, 0, 0.03, -0.45, 20)
+      rbox(g, 0.08, 2.5, 0.08, metal, 0, 1.25, -0.45, 0.02)
+      rbox(g, 0.06, 0.06, 0.6, metal, 0, 2.45, -0.17, 0.02)
+      const swing = new THREE.Group(); swing.position.set(0, 2.42, 0.08); g.add(swing)
+      cyl(swing, 0.008, 0.008, 0.35, std('#c9c4d6', 0.3, { metalness: 0.8 }), 0, -0.18, 0, 4)
+      const bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.75, 6, 16), std(c, 0.6)); bag.position.y = -0.8; bag.castShadow = true; swing.add(bag)
+      for (const y of [-0.5, -1.1]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.012, 6, 24), std('#18141f', 0.5)); r.rotation.x = P / 2; r.position.y = y; swing.add(r) }
+      let hit = 0
+      out.anim = (t) => { hit += ((st.on ? 1 : 0) - hit) * 0.05; swing.rotation.x = -hit * (0.12 + 0.1 * Math.max(0, Math.sin(t / 160))); swing.rotation.z = hit * Math.sin(t / 240) * 0.05 }
+      break
+    }
+    case 'telescope': {
+      const dk = std('#2a2234', 0.4)
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * P * 2; const l = cyl(g, 0.02, 0.02, 1.2, dk, Math.cos(a) * 0.22, 0.58, Math.sin(a) * 0.22, 6); l.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3) }
+      const tube = new THREE.Group(); tube.position.set(0, 1.18, 0); tube.rotation.x = -0.6; g.add(tube)
+      cyl(tube, 0.09, 0.07, 1.0, std(c, 0.3, { metalness: 0.4 }), 0, 0, 0.1, 18).rotation.x = P / 2
+      cyl(tube, 0.095, 0.095, 0.05, std(accent, 0.3), 0, 0, -0.42, 18).rotation.x = P / 2
+      cyl(tube, 0.025, 0.025, 0.12, dk, 0, 0, 0.64, 8).rotation.x = P / 2
+      out.anim = (t) => { tube.rotation.y = st.on ? Math.sin(t / 3000) * 0.3 : 0 }
+      break
+    }
+    case 'easel': {
+      // the bot paints a new picture a stroke at a time
+      const wood = std(c, 0.7)
+      for (const sx of [-1, 1]) rbox(g, 0.05, 1.9, 0.05, wood, sx * 0.32, 0.95, 0.05, 0.01).rotation.z = sx * 0.12
+      rbox(g, 0.05, 1.8, 0.05, wood, 0, 0.9, -0.35, 0.01).rotation.x = -0.25
+      rbox(g, 0.85, 0.05, 0.12, wood, 0, 0.82, 0.1, 0.01)
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96
+      const x = cv.getContext('2d')!; x.fillStyle = '#fbfaff'; x.fillRect(0, 0, 128, 96)
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace
+      rbox(g, 0.86, 0.66, 0.03, std('#fbfaff', 0.9), 0, 1.2, 0.11, 0.01)
+      plane(g, 0.82, 0.62, new THREE.MeshBasicMaterial({ map: tex }), 0, 1.2, 0.13)
+      const cols = ['#ff4fa3', '#2fd1c5', '#ffd36e', '#3a6ee8', '#2bb85a', accent, '#ff7a1a']
+      let strokes = 0, last = 0
+      out.anim = (t) => {
+        if (!st.on || t - last < 380) return
+        last = t
+        if (strokes > 70) { x.fillStyle = '#fbfaff'; x.fillRect(0, 0, 128, 96); strokes = 0 }
+        x.strokeStyle = cols[Math.floor(Math.random() * cols.length)]; x.lineWidth = 3 + Math.random() * 7; x.lineCap = 'round'
+        const sx = Math.random() * 128, sy = Math.random() * 96
+        x.beginPath(); x.moveTo(sx, sy); x.quadraticCurveTo(sx + (Math.random() - 0.5) * 60, sy + (Math.random() - 0.5) * 40, sx + (Math.random() - 0.5) * 50, sy + (Math.random() - 0.5) * 30); x.stroke()
+        strokes++; tex.needsUpdate = true
+      }
+      break
+    }
+    case 'bonsai': {
+      rbox(g, 0.6, 0.18, 0.4, std('#2a3a5a', 0.5), 0, 0.09, 0, 0.03)
+      const gr = new THREE.Group(); gr.position.y = 0.18; g.add(gr); out.grow = gr
+      const trunk = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.08, 0.2, 0), new THREE.Vector3(-0.06, 0.38, 0.02), new THREE.Vector3(0.05, 0.55, 0)])
+      gr.add(new THREE.Mesh(new THREE.TubeGeometry(trunk, 20, 0.035, 6), std('#5a3b22', 0.9)))
+      for (const [px, py, pz, r] of [[0.05, 0.62, 0, 0.18], [-0.2, 0.5, 0.05, 0.13], [0.22, 0.45, -0.03, 0.12], [0, 0.72, 0.05, 0.12]] as const) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), std(c, 0.8)); b.scale.y = 0.6; b.position.set(px, py, pz); b.castShadow = true; gr.add(b) }
+      break
+    }
+    case 'sunflower': {
+      cyl(g, 0.2, 0.16, 0.38, std('#3a6ee8', 0.7), 0, 0.19, 0, 16)
+      const gr = new THREE.Group(); gr.position.y = 0.38; g.add(gr); out.grow = gr
+      const heads: THREE.Group[] = []
+      for (const [px, h, pz] of [[0, 1.0, 0], [-0.1, 0.8, 0.06], [0.11, 0.7, -0.05]] as const) {
+        cyl(gr, 0.015, 0.02, h, std('#3fa45b', 0.8), px, h / 2, pz, 6)
+        const lf = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), std('#3fa45b', 0.8)); lf.scale.set(1.3, 0.3, 0.6); lf.position.set(px + 0.06, h * 0.45, pz); gr.add(lf)
+        const hd = new THREE.Group(); hd.position.set(px, h, pz + 0.02); gr.add(hd); heads.push(hd)
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * P * 2; const p = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), std(c, 0.7)); p.scale.set(0.5, 1.1, 0.2); p.position.set(Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0); p.rotation.z = a - P / 2; hd.add(p) }
+        cyl(hd, 0.065, 0.065, 0.03, std('#5a3b22', 0.9), 0, 0, 0.01, 14).rotation.x = P / 2
+      }
+      out.anim = (t) => heads.forEach((h, k) => (h.rotation.z = Math.sin(t / 1800 + k) * 0.08))
+      break
+    }
+    // ---------- holidays
+    case 'christmas_tree': {
+      // the tree, with ornaments, twinkly lights and a glowing star
+      cyl(g, 0.3, 0.26, 0.35, std('#c0392b', 0.6), 0, 0.175, 0, 18)
+      cyl(g, 0.07, 0.08, 0.35, std('#5a3b22', 0.9), 0, 0.45, 0, 8)
+      const green = std(c, 0.85)
+      const tiers = [[0.95, 0.9, 0.95], [0.78, 0.8, 1.55], [0.58, 0.7, 2.1], [0.36, 0.55, 2.55]] as const
+      for (const [r, h, y] of tiers) { const k = new THREE.Mesh(new THREE.ConeGeometry(r, h, 20), green); k.position.y = y; k.castShadow = true; g.add(k) }
+      const orn = ['#e8324a', '#ffd36e', '#3a8bff', '#c9c4d6', accent]
+      for (let i = 0; i < 22; i++) {
+        const [r, h, y] = tiers[i % 3], a = i * 2.4, yy = y - h / 2 + 0.1 + ((i * 7) % 5) * 0.06
+        const rr = r * (1 - (yy - (y - h / 2)) / h) + 0.03
+        const o = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), std(orn[i % orn.length], 0.2, { metalness: 0.6 })); o.position.set(Math.cos(a) * rr, yy, Math.sin(a) * rr); g.add(o)
+      }
+      const bulbs = ['#ffd36e', '#ff3b3b', '#2bff6b', '#3a8bff'].map((k) => glow(k)), base = bulbs.map((m) => m.color.clone())
+      for (let i = 0; i < 36; i++) {
+        const u = i / 36, yy = 0.6 + u * 2.05, rr = 0.95 * (1 - u * 0.85) + 0.02, a = u * P * 9
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), bulbs[i % 4]); b.position.set(Math.cos(a) * rr, yy, Math.sin(a) * rr); g.add(b)
+      }
+      const shape = new THREE.Shape()
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.08 : 0.19, a = (i / 10) * P * 2 + P / 2; if (i) shape.lineTo(Math.cos(a) * r, Math.sin(a) * r); else shape.moveTo(Math.cos(a) * r, Math.sin(a) * r) }
+      const star = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false }), glow('#ffe066')); star.position.set(0, 2.98, -0.02); g.add(star)
+      const l = new THREE.PointLight('#ffd9a0', 3, 5, 1.6); l.position.set(0, 1.8, 0.8); g.add(l)
+      out.anim = (t) => { bulbs.forEach((m, k) => m.color.copy(base[k]).multiplyScalar(0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t / 330 + k * 1.6)))); star.rotation.y = Math.sin(t / 1400) * 0.4 }
+      break
+    }
+    case 'presents': {
+      const box = (w: number, h: number, d: number, col: string, rib: string, px: number, pz: number, ry: number) => {
+        const p = new THREE.Group(); p.position.set(px, 0, pz); p.rotation.y = ry; g.add(p)
+        rbox(p, w, h, d, std(col, 0.7), 0, h / 2, 0, 0.02)
+        rbox(p, w + 0.01, h + 0.01, 0.06, std(rib, 0.4), 0, h / 2, 0, 0.01); rbox(p, 0.06, h + 0.01, d + 0.01, std(rib, 0.4), 0, h / 2, 0, 0.01)
+        for (const sx of [-1, 1]) { const bow = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.018, 6, 12), std(rib, 0.4)); bow.position.set(sx * 0.05, h + 0.04, 0); bow.rotation.y = sx * 0.6; p.add(bow) }
+        return p
+      }
+      box(0.5, 0.38, 0.5, c, '#ffd36e', -0.25, 0, 0.2)
+      box(0.4, 0.3, 0.35, '#2bb85a', '#e8324a', 0.32, 0.1, -0.3)
+      box(0.32, 0.24, 0.32, '#3a6ee8', '#f3f0ff', 0.05, 0.35, 0.5)
+      const top = box(0.26, 0.2, 0.26, accent, '#ffd36e', -0.22, -0.02, 0.6); top.position.y = 0.39
+      // the bot gives the little one a shake when it checks them out
+      out.anim = (t) => { top.rotation.z = st.on ? Math.sin(t / 60) * 0.08 : 0 }
+      break
+    }
+    case 'stocking': {
+      rbox(g, 1.6, 0.06, 0.12, std('#5a3b22', 0.7), 0, 2.2, 0.06, 0.01)
+      ;[c, '#2bb85a', '#3a6ee8'].forEach((col, i) => {
+        const px = -0.5 + i * 0.5, m = std(col, 0.9)
+        rbox(g, 0.2, 0.45, 0.08, m, px, 1.92, 0.06, 0.04)
+        rbox(g, 0.3, 0.15, 0.08, m, px + 0.06, 1.69, 0.06, 0.05)
+        rbox(g, 0.24, 0.1, 0.1, std('#f3f0ff', 1), px, 2.12, 0.07, 0.03)
+      })
+      break
+    }
+    case 'snowman': {
+      const snow = std('#f8f8ff', 0.9), coal = std('#18141f', 0.6)
+      for (const [r, y] of [[0.42, 0.38], [0.31, 0.98], [0.22, 1.42]] as const) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), snow); b.position.y = y; b.castShadow = true; g.add(b) }
+      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), coal); e.position.set(sx * 0.08, 1.48, 0.19); g.add(e) }
+      for (const y of [0.85, 1.0, 1.15]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), coal); b.position.set(0, y, 0.3 - Math.abs(y - 1) * 0.3); g.add(b) }
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2, 8), std('#ff7a1a', 0.6)); nose.rotation.x = P / 2; nose.position.set(0, 1.42, 0.3); g.add(nose)
+      cyl(g, 0.24, 0.24, 0.03, coal, 0, 1.6, 0, 18); cyl(g, 0.15, 0.15, 0.28, coal, 0, 1.75, 0, 18)
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 20), std(c, 1)); scarf.rotation.x = P / 2; scarf.position.y = 1.24; g.add(scarf)
+      rbox(g, 0.1, 0.3, 0.04, std(c, 1), 0.12, 1.08, 0.22, 0.02)
+      for (const sx of [-1, 1]) cyl(g, 0.015, 0.01, 0.5, std('#5a3b22', 0.9), sx * 0.45, 1.1, 0, 5).rotation.z = sx * 1.0
+      break
+    }
+    case 'ny_balloons': case 'heart_balloons': {
+      const heart = it.type === 'heart_balloons'
+      rbox(g, 0.18, 0.1, 0.18, std('#c9c4d6', 0.3, { metalness: 0.7 }), 0, 0.05, 0, 0.03)
+      const hs = new THREE.Shape(); hs.moveTo(0, -0.12); hs.bezierCurveTo(-0.22, 0.02, -0.12, 0.18, 0, 0.08); hs.bezierCurveTo(0.12, 0.18, 0.22, 0.02, 0, -0.12)
+      const cols = heart ? [c, '#e8324a', '#ffb3d1', c] : [c, '#c9c4d6', accent, c, '#f3f0ff']
+      const balloons = cols.map((col) => {
+        const b = new THREE.Group(); g.add(b)
+        const m = std(col, 0.2, { metalness: heart ? 0.2 : 0.8 })
+        if (heart) { const h = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: 0.06, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }), m); h.scale.setScalar(1.3); b.add(h) }
+        else { const s0 = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), m); s0.scale.y = 1.2; b.add(s0) }
+        return b
+      })
+      const strings = balloons.map(() => { const s0 = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 3), std('#f3f0ff', 0.5)); g.add(s0); return s0 })
+      if (!heart) {
+        // the year that's coming (or just started)
+        const d = new Date(), yr = d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()
+        const tex = canvasTex(128, 48, (x, w) => { x.fillStyle = c; x.font = 'bold 40px sans-serif'; x.textAlign = 'center'; x.fillText(String(yr), w / 2, 40) })
+        plane(g, 0.5, 0.19, new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }), 0, 0.2, 0.1)
+      }
+      out.anim = (t) => balloons.forEach((b, k) => {
+        const a = (k / balloons.length) * P * 2
+        b.position.set(Math.cos(a) * 0.28 + Math.sin(t / 1300 + k) * 0.04, 1.7 + (k % 3) * 0.22 + Math.sin(t / 900 + k * 1.3) * 0.05, Math.sin(a) * 0.2)
+        b.rotation.z = Math.sin(t / 1100 + k) * 0.15
+        const s0 = strings[k], len = b.position.y - 0.1
+        s0.scale.y = len; s0.position.set(b.position.x / 2, 0.1 + len / 2, b.position.z / 2); s0.rotation.set(Math.atan2(b.position.z, len), 0, -Math.atan2(b.position.x, len))
+      })
+      break
+    }
+    case 'ny_banner': {
+      const tex = canvasTex(320, 64, (x, w) => { x.fillStyle = '#18141f'; x.fillRect(0, 0, w, 64); x.shadowColor = c; x.shadowBlur = 10; x.fillStyle = c; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('HAPPY NEW YEAR', w / 2, 44) })
+      plane(g, 2.6, 0.52, new THREE.MeshBasicMaterial({ map: tex }), 0, 3.3, 0.04)
+      const conf = ['#ffd36e', '#ff4fa3', '#2fd1c5', accent].map((k) => glow(k, { side: THREE.DoubleSide }))
+      const bits: THREE.Mesh[] = []
+      for (let i = 0; i < 24; i++) bits.push(plane(g, 0.05, 0.03, conf[i % 4], 0, 0, 0.12))
+      out.anim = (t) => bits.forEach((b, i) => { const u = (t / 5000 + i / 24) % 1; b.position.set(-1.3 + ((i * 37) % 26) / 10, 3.05 - u * 2.6, 0.12 + (i % 3) * 0.05); b.rotation.set(t / 300 + i, t / 400, i) })
+      break
+    }
+    case 'red_lanterns': {
+      rbox(g, 2.2, 0.04, 0.04, std('#5a3b22', 0.7), 0, 3.6, 0.25, 0.01)
+      const lit: THREE.Mesh[] = []
+      for (const [px, drop] of [[-0.8, 0.45], [0, 0.65], [0.8, 0.45]] as const) {
+        const y = 3.6 - drop
+        cyl(g, 0.006, 0.006, drop - 0.25, std('#ffd36e', 0.4), px, 3.6 - (drop - 0.25) / 2, 0.25, 4)
+        const lan = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), new THREE.MeshStandardMaterial({ color: c, emissive: new THREE.Color(c), emissiveIntensity: 0.6, roughness: 0.6 })); lan.scale.y = 0.8; lan.position.set(px, y - 0.25, 0.25); g.add(lan); lit.push(lan)
+        for (const dy of [-0.2, 0.2]) cyl(g, 0.1, 0.1, 0.05, std('#ffd36e', 0.3, { metalness: 0.6 }), px, y - 0.25 + dy, 0.25, 12)
+        cyl(g, 0.015, 0.03, 0.25, std('#ffd36e', 0.6), px, y - 0.6, 0.25, 6)
+      }
+      const l = new THREE.PointLight('#ff6a4a', 3, 5, 1.6); l.position.set(0, 3, 0.8); g.add(l)
+      out.anim = (t) => lit.forEach((m, k) => { m.rotation.y = Math.sin(t / 1500 + k) * 0.2; (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.5 + 0.15 * Math.sin(t / 500 + k * 2) })
+      break
+    }
+    case 'rose_vase': {
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.4, 16), new THREE.MeshStandardMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.35, roughness: 0.05 })); glass.position.y = 0.2; g.add(glass)
+      const gr = new THREE.Group(); gr.position.y = 0.2; g.add(gr); out.grow = gr
+      for (const [px, h, pz] of [[0, 0.5, 0], [-0.07, 0.42, 0.04], [0.07, 0.45, -0.03], [0.02, 0.38, 0.07]] as const) {
+        cyl(gr, 0.01, 0.01, h, std('#2b8a4a', 0.8), px, h / 2, pz, 5)
+        const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06, 0), std(c, 0.7)); r.position.set(px, h, pz); r.scale.y = 1.2; gr.add(r)
+      }
+      break
+    }
+    case 'clover_pot': {
+      cyl(g, 0.22, 0.17, 0.3, std('#c96f4a', 0.8), 0, 0.15, 0)
+      const gr = new THREE.Group(); gr.position.y = 0.3; g.add(gr); out.grow = gr
+      for (const [px, pz, h] of [[0, 0, 0.32], [-0.1, 0.06, 0.24], [0.1, -0.05, 0.26], [0.04, 0.1, 0.2]] as const) {
+        cyl(gr, 0.008, 0.008, h, std('#2b8a4a', 0.8), px, h / 2, pz, 4)
+        for (let i = 0; i < 4; i++) { const a = (i / 4) * P * 2 + 0.4; const l = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), std(c, 0.8)); l.scale.set(1, 0.25, 1); l.position.set(px + Math.cos(a) * 0.045, h, pz + Math.sin(a) * 0.045); gr.add(l) }
+      }
+      break
+    }
+    case 'egg_basket': {
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 10, 0, P * 2, P / 2, P / 2), new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide })); bowl.position.y = 0.3; g.add(bowl)
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.02, 6, 20, P), std(c, 1)); handle.position.y = 0.3; g.add(handle)
+      cyl(g, 0.26, 0.26, 0.03, std('#7ad16b', 1), 0, 0.27, 0, 16).castShadow = false
+      for (const [px, pz, col] of [[-0.1, 0, '#ffb3d1'], [0.08, 0.08, '#9ff7ff'], [0.1, -0.1, '#ffe066'], [-0.05, -0.12, '#c9b8ff'], [0, 0.12, '#b8f5c8']] as const) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), std(col, 0.4)); e.scale.y = 1.3; e.position.set(px, 0.34, pz); e.rotation.z = px * 3; g.add(e) }
+      break
+    }
+    case 'beach_chair': {
+      const wood = std('#d9b68a', 0.7)
+      for (const sx of [-1, 1]) { rbox(g, 0.05, 0.05, 1.1, wood, sx * 0.3, 0.2, 0, 0.01).rotation.x = 0.15; rbox(g, 0.05, 1.0, 0.05, wood, sx * 0.3, 0.55, -0.4, 0.01).rotation.x = -0.45 }
+      const tex = canvasTex(64, 128, (x, w, h) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f3f0ff' : c; x.fillRect((i * w) / 8, 0, w / 8, h) } })
+      const fab = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, side: THREE.DoubleSide })
+      plane(g, 0.58, 0.6, fab, 0, 0.4, 0.05).rotation.x = -P / 2 + 0.15
+      plane(g, 0.58, 0.75, fab, 0, 0.72, -0.35).rotation.x = -0.45
+      // and a beach ball
+      const bb = canvasTex(64, 32, (x, w, h) => { ['#ff3b3b', '#f3f0ff', '#3a8bff', '#f3f0ff', '#ffd36e', '#f3f0ff'].forEach((k, i) => { x.fillStyle = k; x.fillRect((i * w) / 6, 0, w / 6, h) }) })
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshStandardMaterial({ map: bb, roughness: 0.5 })); ball.position.set(0.65, 0.16, 0.2); ball.castShadow = true; g.add(ball)
+      break
+    }
+    case 'palm_tree': {
+      cyl(g, 0.3, 0.24, 0.4, std('#c96f4a', 0.8), 0, 0.2, 0)
+      const gr = new THREE.Group(); gr.position.y = 0.4; g.add(gr); out.grow = gr
+      const bark = std('#8a6a48', 0.9)
+      for (let i = 0; i < 7; i++) cyl(gr, 0.08 - i * 0.004, 0.09 - i * 0.004, 0.28, bark, Math.sin(i * 0.25) * 0.12, 0.14 + i * 0.26, 0, 10).rotation.z = -0.08
+      const cx = Math.sin(1.5) * 0.12 + 0.05, cy = 1.95
+      const fronds: THREE.Mesh[] = []
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * P * 2; const f = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 6), std(c, 0.8, { side: THREE.DoubleSide })); f.scale.set(1.4, 0.05, 0.35); f.position.set(cx + Math.cos(a) * 0.45, cy - 0.12, Math.sin(a) * 0.45); f.rotation.set(0, -a, -0.45); gr.add(f); fronds.push(f) }
+      for (let i = 0; i < 3; i++) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), std('#5a3b22', 0.8)); n.position.set(cx + Math.cos(i * 2) * 0.08, cy - 0.1, Math.sin(i * 2) * 0.08); gr.add(n) }
+      out.anim = (t) => fronds.forEach((f, i) => (f.rotation.z = -0.45 + Math.sin(t / 1100 + i) * 0.06))
+      break
+    }
+    case 'pumpkin': {
+      const body = new THREE.Group(); body.position.y = 0.3; g.add(body)
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * P * 2; const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), std(c, 0.7)); lobe.scale.set(0.55, 0.85, 0.75); lobe.position.set(Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15); lobe.rotation.y = -a; lobe.castShadow = true; body.add(lobe) }
+      cyl(g, 0.03, 0.04, 0.15, std('#3b5a22', 0.8), 0, 0.58, 0, 6)
+      const face = canvasTex(128, 96, (x) => {
+        x.fillStyle = '#ffcf4a'
+        x.beginPath(); x.moveTo(30, 40); x.lineTo(46, 18); x.lineTo(56, 40); x.fill()
+        x.beginPath(); x.moveTo(72, 40); x.lineTo(82, 18); x.lineTo(98, 40); x.fill()
+        x.beginPath(); x.moveTo(22, 58); x.lineTo(40, 68); x.lineTo(52, 60); x.lineTo(64, 70); x.lineTo(76, 60); x.lineTo(88, 68); x.lineTo(106, 58); x.lineTo(92, 84); x.lineTo(36, 84); x.closePath(); x.fill()
+      })
+      const fm = new THREE.MeshBasicMaterial({ map: face, transparent: true, depthWrite: false })
+      plane(g, 0.36, 0.27, fm, 0, 0.3, 0.33)
+      const l = new THREE.PointLight('#ffa040', 2, 3, 1.6); l.position.set(0, 0.35, 0.5); g.add(l)
+      out.anim = (t) => { const f = 0.75 + 0.25 * Math.sin(t / 90) * Math.sin(t / 37); l.intensity = 2 * f; fm.opacity = 0.7 + 0.3 * f }
+      break
+    }
+    case 'ghost': {
+      const pts = [new THREE.Vector2(0, 0.62), new THREE.Vector2(0.18, 0.58), new THREE.Vector2(0.28, 0.42), new THREE.Vector2(0.3, 0.15), new THREE.Vector2(0.34, -0.15), new THREE.Vector2(0.4, -0.3)]
+      const ghost = new THREE.Group(); g.add(ghost)
+      ghost.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 24), new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.85, side: THREE.DoubleSide, emissive: new THREE.Color('#9ff7ff'), emissiveIntensity: 0.15 })))
+      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), std('#18141f', 0.5)); e.scale.y = 1.4; e.position.set(sx * 0.09, 0.42, 0.25); ghost.add(e) }
+      const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), std('#18141f', 0.5)); mouth.position.set(0, 0.3, 0.28); ghost.add(mouth)
+      // it says boo when the bot comes over
+      out.anim = (t) => { ghost.position.y = 0.75 + Math.sin(t / 800) * 0.12; ghost.rotation.y = Math.sin(t / 2000) * 0.3; ghost.rotation.z = Math.sin(t / 1300) * 0.06; mouth.scale.y = st.on ? 1.6 + Math.sin(t / 120) * 0.5 : 1 }
+      break
+    }
+    case 'spider_web': {
+      const tex = canvasTex(256, 256, (x, w) => {
+        x.strokeStyle = 'rgba(240,240,255,.85)'; x.lineWidth = 1.5
+        for (let i = 0; i < 10; i++) { const a = (i / 10) * P * 2; x.beginPath(); x.moveTo(w / 2, w / 2); x.lineTo(w / 2 + Math.cos(a) * 128, w / 2 + Math.sin(a) * 128); x.stroke() }
+        for (let r = 14; r < 124; r += 14) { x.beginPath(); for (let i = 0; i <= 10; i++) { const a = (i / 10) * P * 2, rr = r - (i % 2) * 3; const px = w / 2 + Math.cos(a) * rr, py = w / 2 + Math.sin(a) * rr; if (i) x.lineTo(px, py); else x.moveTo(px, py) } x.stroke() }
+      })
+      plane(g, 1.4, 1.4, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }), 0, 3.2, 0.03)
+      const spider = new THREE.Group(); g.add(spider)
+      const sm = std('#18141f', 0.5)
+      spider.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), sm))
+      for (let i = 0; i < 8; i++) cyl(spider, 0.006, 0.006, 0.12, sm, (i < 4 ? -1 : 1) * 0.07, 0, ((i % 4) - 1.5) * 0.03, 3).rotation.z = (i < 4 ? 1 : -1) * 1.0
+      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), glow('#ff3b3b')); e.position.set(sx * 0.02, 0.02, 0.055); spider.add(e) }
+      const thread = cyl(g, 0.002, 0.002, 1, std('#f3f0ff', 0.5), 0, 0, 0.06, 3)
+      out.anim = (t) => { const y = 3.2 - (0.5 + 0.5 * Math.sin(t / 2500)) * 1.2; spider.position.set(0, y, 0.08); thread.scale.y = 3.2 - y + 0.01; thread.position.y = (3.2 + y) / 2 }
+      break
+    }
+    case 'candy_bowl': {
+      cyl(g, 0.22, 0.25, 0.6, std('#2a2234', 0.5), 0, 0.3, 0, 16)
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 10, 0, P * 2, P / 2, P / 2), new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, side: THREE.DoubleSide })); bowl.position.y = 0.88; g.add(bowl)
+      const cols = ['#ff7a1a', '#ffd36e', '#ff4fa3', '#2bb85a', '#e8324a', '#f3f0ff']
+      for (let i = 0; i < 16; i++) {
+        const a = i * 2.4, r = 0.05 + (i % 4) * 0.045
+        const k = i % 3 ? new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), std(cols[i % 6], 0.3)) : new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.04), std(cols[i % 6], 0.3))
+        k.position.set(Math.cos(a) * r, 0.7 + 0.03 * (i % 3), Math.sin(a) * r); k.rotation.y = a; g.add(k)
+      }
+      break
+    }
+    case 'fall_wreath': {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 8, 28), std('#6b4a2f', 1)); ring.position.set(0, 2.4, 0.06); g.add(ring)
+      const cols = [c, '#ff7a1a', '#ffd36e', '#c0392b', '#8a5a22']
+      for (let i = 0; i < 26; i++) { const a = (i / 26) * P * 2; const l = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), std(cols[i % 5], 0.8)); l.scale.set(1, 0.6, 0.25); l.position.set(Math.cos(a) * 0.42, 2.4 + Math.sin(a) * 0.42, 0.1 + (i % 2) * 0.03); l.rotation.z = a + (i % 3); g.add(l) }
+      for (const px of [-0.12, 0.12]) { const acorn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), std('#a0703a', 0.7)); acorn.scale.y = 1.3; acorn.position.set(px, 2.0, 0.14); g.add(acorn) }
       break
     }
   }

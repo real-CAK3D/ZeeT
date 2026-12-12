@@ -133,6 +133,7 @@ try {
   })
   ok('the room has stuff in it', lit.n > 1000 && lit.colors > 20, JSON.stringify(lit))
   ok('the bot says things', await vis(P.locator('.botroom-bubble.on'), 30000), await P.locator('.botroom-bubble').innerText())
+  ok('…and notices its room is kinda empty', await vis(P.locator('.botroom-bubble', { hasText: /empty|bare|needs|stuff|decorat/i }), 40000), await P.locator('.botroom-bubble').innerText())
   await P.screenshot({ path: SHOTS + '/3-room.png' })
 
   // ---------- chat with your own bot in its room ----------
@@ -163,7 +164,9 @@ try {
   const lay = (await rpc(P, 'zt_bot_room_status', {})).data.layout
   const bb = (lay.items || []).find((i) => i.type === 'lamp' && i.color === '#00ff88')
   ok('decorating saves', !!bb && bb.x === 1 && bb.rot === 1 && bb.color === '#00ff88' && lay.wall === '#123456', JSON.stringify(bb) + ' wall ' + lay.wall)
-  ok('default room has door, window, desk, couch, coffee table and TV', ['door', 'window', 'desk', 'couch', 'coffee_table', 'tv'].every((t) => lay.items.some((i) => i.type === t)))
+  ok('a new room starts empty: the door, 3 random basics, and the lamp we just added', lay.items.some((i) => i.type === 'door') && lay.items.filter((i) => i.type !== 'door').length === 4, lay.items.map((i) => i.type).join(','))
+  const starts = await P.evaluate(async () => { const { starterLayout } = await import('/src/ui/botroom/scene.ts'); return Array.from({ length: 6 }, () => starterLayout().items.map((i) => i.type + '@' + i.x + ',' + i.z).join(' ')) })
+  ok('every new room starts different', new Set(starts).size >= 4 && starts.every((s) => s.split(' ').length === 4 && s.startsWith('door')), starts.join(' | '))
   const tooMany = await rpc(P, 'zt_bot_room_save', { p_layout: { items: Array.from({ length: 41 }, (_, i) => ({ id: 'x' + i, type: 'plant', x: 0, z: 0, rot: 0, color: '#00ff00' })) } })
   ok('the database caps the layout', tooMany.data?.ok === false, JSON.stringify(tooMany.data))
   const offRoom = await rpc(P, 'zt_bot_room_save', { p_layout: { items: [{ id: 'a', type: 'plant', x: 40, z: 0, rot: 0, color: '#00ff00' }] } })

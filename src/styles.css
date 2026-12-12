@@ -1660,3 +1660,9 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .cmdboard-status { font-size: .72em; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--bg3, #0002); }
 .cmdboard-status.approved { color: #2bb85a; }
 .cmdboard-status.rejected { color: #ff5c7a; }
+
+/* v0.28: holiday tiles in the room shop */
+.botroom-tile-season { font-size: .68em; color: var(--sub, #b9b0cc); text-transform: uppercase; letter-spacing: .04em; }
+.botroom-tile.away { opacity: .5; cursor: default; }
+.botroom-tile.away .botroom-tile-price { color: var(--sub, #b9b0cc); font-weight: 600; }
+.botroom-shopnote { grid-column: 1 / -1; padding: 4px 2px; }

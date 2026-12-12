@@ -11,7 +11,7 @@ import type { Weather } from '../../lib/weather'
 import { buildBot, faceTex, setJ, keepLevel, mix, STAND, SIT, LIE, TUCK, CROUCH, JKEYS, HIP, type J, type Prop, type Mood } from './bot'
 import { makeGrid, findPath, type Box, type Pt } from './path'
 
-export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on'
+export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on' | `item:${string}`
 /** a gang member's bot hanging out in the room */
 export type Guest = { id: string; color: string; talking: boolean }
 export type TvMode = 'off' | 'video' | 'weather' | 'console'
@@ -177,7 +177,7 @@ export default function BotRoomView(props: ViewProps) {
       // what the bot has to walk around
       room.updateMatrixWorld(true)
       for (const b of Object.values(built)) {
-        if (cat(b.item.type)?.wall || b.item.type === 'rug' || b.item.type === 'rug_round' || (b.item.type === 'game_console' && b.group.position.y > 0)) continue
+        if (cat(b.item.type)?.wall || b.item.type === 'rug' || b.item.type === 'rug_round' || b.item.type === 'disco_ball' || (b.item.type === 'game_console' && b.group.position.y > 0)) continue
         box3.setFromObject(b.group); boxes.push({ x0: box3.min.x, z0: box3.min.z, x1: box3.max.x, z1: box3.max.z })
       }
       grid = makeGrid(boxes)
@@ -349,6 +349,40 @@ export default function BotRoomView(props: ViewProps) {
         case 'sit': S.push({ d: long, pose: (_u, t) => ({ kL: SIT.kL + Math.sin(t / 400) * 0.25, kR: SIT.kR - Math.sin(t / 400) * 0.25, ny: Math.sin(t / 2000) * 0.5 }) }); break
         case 'nap': S.push({ d: long, mood: 'sleep', pose: (_u, t) => ({ nx: 0.35, nz: 0.2, spx: -0.1, bob: Math.sin(t / 1200) * 0.01 }) }); break
         case 'sleep': S.push({ d: rnd(35, 60), mood: 'sleep', start: () => say('sleep'), pose: () => (bot.base === 'lie' ? { ny: 0.3, sLz: -0.4, sRz: 0.4 } : { nx: 0.4, nz: 0.25, spx: -0.1 }) }); break
+        case 'admire': {
+          // look it over, then clap (presents get a little shake, the ghost says boo)
+          const on = once(() => { if (b) b.state.on = true; say(`item:${T}`) }, 0.1)
+          S.push({ d: 2.6, mood: 'wow', at: on, pose: (_u, t) => (T === 'presents' ? { sLx: -1.1, sRx: -1.1, eL: -0.6, eR: -0.6, sLz: 0.3, sRz: -0.3, spx: 0.25, nx: 0.2 + Math.sin(t / 60) * 0.05 } : { nx: -0.15, ny: Math.sin(t / 1200) * 0.3, sLx: 0.3, sRx: 0.3 }) })
+          S.push({ d: rnd(5, 9), mood: 'happy', pose: (_u, t) => { const c = Math.max(0, Math.sin(t / 110)) * 0.25; return { sLx: -0.9, sRx: -0.9, sLz: 0.35 + c, sRz: -0.35 - c, eL: -0.8, eR: -0.8, ny: Math.sin(t / 1600) * 0.2 } } })
+          S.push({ d: 0.4, exit: true, at: once(() => { if (b) b.state.on = false }, 0.5) })
+          break
+        }
+        case 'pet': {
+          const kneel = { spx: 0.45, kL: 0.65, kR: 0.65, hLx: -0.55, hRx: -0.55, bob: -0.1, nx: 0.3 }
+          S.push({ d: 1.0, pose: midway(kneel), at: once(() => { if (b) b.state.on = true; say('pet') }, 0.6) })
+          S.push({ d: rnd(8, 14), mood: 'love', pose: (_u, t) => ({ ...kneel, sRx: -1.0 + Math.sin(t / 260) * 0.25, eR: -0.25, sRz: Math.sin(t / 260) * 0.15, sLx: -0.3 }) })
+          S.push({ d: 0.9, exit: true, pose: midway(kneel), at: once(() => { if (b) b.state.on = false }, 0.5) })
+          break
+        }
+        case 'box': {
+          S.push({ d: 0.6, pose: midway({ sLx: -1.2, sRx: -1.2, eL: -1.8, eR: -1.8, spx: 0.1 }), at: once(() => { if (b) b.state.on = true; say('box') }, 0.5) })
+          S.push({ d: long, mood: 'wow', pose: (_u, t) => { const s = Math.sin(t / 160); return { sLx: -1.2 - Math.max(0, s) * 0.4, eL: -1.8 + Math.max(0, s) * 1.6, sRx: -1.2 - Math.max(0, -s) * 0.4, eR: -1.8 + Math.max(0, -s) * 1.6, spx: 0.12, ny: s * 0.15, bob: Math.abs(s) * 0.03 } } })
+          S.push({ d: 0.6, exit: true, at: once(() => { if (b) b.state.on = false }, 0.5) })
+          break
+        }
+        case 'stargaze': {
+          const look = { spx: 0.3, nx: -0.1, sRx: -1.2, eR: -0.8, sLx: -0.4, eL: -0.6 }
+          S.push({ d: 1.0, pose: midway(look), at: once(() => { if (b) b.state.on = true; say('stargaze') }, 0.5) })
+          S.push({ d: long, mood: 'look', pose: (_u, t) => ({ ...look, sRz: Math.sin(t / 3000) * 0.1 }) })
+          S.push({ d: 0.8, exit: true, pose: midway(look), at: once(() => { if (b) b.state.on = false }, 0.5) })
+          break
+        }
+        case 'paint': {
+          S.push({ d: 0.6, at: once(() => { if (b) b.state.on = true; say('paint') }, 0.3) })
+          S.push({ d: long, mood: 'happy', pose: (_u, t) => ({ sRx: -1.3 + Math.sin(t / 250) * 0.25, sRz: -0.2 + Math.sin(t / 180) * 0.3, eR: -0.4, sLx: -0.5, eL: -1.2, nx: 0.05, ny: Math.sin(t / 1500) * 0.15 }) })
+          S.push({ d: 0.5, exit: true, at: once(() => { if (b) b.state.on = false }, 0.5) })
+          break
+        }
       }
       if (!S.length) S.push({ d: 2 })
     }
@@ -374,7 +408,7 @@ export default function BotRoomView(props: ViewProps) {
       if (!sp) { finish(now); return }
       bot.mode = 'act'; bot.yawTo = sp.yaw; bot.v = 0
       bot.steps = script(sp); bot.si = 0; startStep(now)
-      if (!['tv', 'lamp', 'fish', 'music', 'sleep', 'console'].includes(sp.act)) say(sp.item || sp.act === 'dance' ? sp.act : 'idle')
+      if (!['tv', 'lamp', 'fish', 'music', 'sleep', 'console', 'admire', 'pet', 'box', 'stargaze', 'paint'].includes(sp.act)) say(sp.item || sp.act === 'dance' ? sp.act : 'idle')
     }
 
     // ---------- deciding what to do next
@@ -440,8 +474,19 @@ export default function BotRoomView(props: ViewProps) {
       }
       T.t.needsUpdate = true; return T.t
     }
+    let lastPower = false
     const screens = (t: number) => {
       const L = live.current
+      // you hit Off on the remote: that wins, even if your bot was watching on its own
+      const pw = !!L.tv?.power
+      if (lastPower && !pw) {
+        for (const b of Object.values(built)) if (b.item.type === 'tv') b.state.on = false
+        if (bot.mode === 'act' && bot.spot?.act === 'tv') {
+          const k = bot.steps.findIndex((s, i) => i >= bot.si && s.exit)
+          if (k > bot.si) { bot.si = k; startStep(performance.now()) }
+        }
+      }
+      lastPower = pw
       const con = Object.values(built).find((b) => b.item.type === 'game_console' && b.state.on)
       let mode: TvMode = 'off'
       videoOn = null
