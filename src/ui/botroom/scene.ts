@@ -8,7 +8,7 @@ export const HALF = 6
 const H = 4.2 // wall height
 
 export type Group = 'Basics' | 'Walls' | 'Decor' | 'Seats' | 'Tables' | 'Tech' | 'Fun'
-export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep' | 'lamp'
+export type Act = 'tv' | 'computer' | 'window' | 'sit' | 'plant' | 'read' | 'nap' | 'dance' | 'coffee' | 'snack' | 'game' | 'music' | 'guitar' | 'fish' | 'run' | 'sleep' | 'lamp' | 'console'
 // seat = how high the seat is (the bot hops up and sits there); lift = stand on it (bed, treadmill)
 // spot = where the bot goes to use it, relative to the item (before turning), what it does there, and how it sits / lies
 export type Spot0 = { dx: number; dz: number; act: Act; face: number; seat?: number; lift?: number; lie?: boolean }
@@ -54,6 +54,7 @@ export const CATALOG: Catalog[] = [
   { type: 'gaming_rig', name: 'Gaming rig', color: '#18141f', group: 'Tech', spot: { dx: 0, dz: 1.05, act: 'game', face: P } },
   { type: 'speaker', name: 'Speaker', color: '#18141f', group: 'Tech', spot: { dx: 0, dz: 1, act: 'dance', face: P } },
   { type: 'record_player', name: 'Record player', color: '#ff7a1a', group: 'Tech', spot: { dx: 0, dz: 0.9, act: 'music', face: P } },
+  { type: 'game_console', name: 'Game console', color: '#f3f0ff', group: 'Tech' },
   // fun stuff the bot uses
   { type: 'coffee_maker', name: 'Coffee maker', color: '#6b4a2f', group: 'Fun', spot: { dx: 0, dz: 0.85, act: 'coffee', face: P } },
   { type: 'mini_fridge', name: 'Mini fridge', color: '#e8e6f0', group: 'Fun', spot: { dx: 0.1, dz: 1.1, act: 'snack', face: P } },
@@ -78,6 +79,7 @@ export const DEFAULT_LAYOUT: Required<RoomLayout> = {
     { id: 'chair', type: 'chair', x: -2.4, z: -4.2, rot: 0, color: '#b026ff' },
     { id: 'tv', type: 'tv', x: 5.5, z: 1.5, rot: 1, color: '#22192e' },
     { id: 'coffee', type: 'coffee_table', x: 2.6, z: 1.5, rot: 1, color: '#6b4a2f' },
+    { id: 'console', type: 'game_console', x: 2.6, z: 1.75, rot: 1, color: '#f3f0ff' },
     { id: 'couch', type: 'couch', x: 0, z: 1.5, rot: 3, color: '#5b3f9e' },
     { id: 'rug', type: 'rug', x: 2.6, z: 1.5, rot: 1, color: '#2fd1c5' },
     { id: 'plant', type: 'plant', x: -5.3, z: -5.3, rot: 0, color: '#2bb85a' },
@@ -115,16 +117,19 @@ export function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t
 }
 /** screens get their own material so the bot can turn them on */
-export type Screen = { mat: THREE.MeshBasicMaterial; kind: 'tv' | 'pc' | 'retro' | 'game'; off: string; idle?: THREE.Texture }
+export type Screen = { mat: THREE.MeshBasicMaterial; kind: 'tv' | 'pc' | 'retro' | 'game'; off: string; idle?: THREE.Texture; mesh: THREE.Mesh }
 /** anim runs every frame: on = the bot is using this thing right now */
 /** what a thing is doing right now: the bot flips these (TV on, lamp on, record playing, fish fed...) */
-export type ItemState = { on?: boolean; open?: boolean; playing?: boolean; feedUntil?: number; taken?: boolean }
-export type Built = { group: THREE.Group; screens: Screen[]; state: ItemState; light?: THREE.PointLight; mouse?: THREE.Object3D; anim?: (t: number, on: boolean) => void }
+export type ItemState = { on?: boolean; open?: boolean; playing?: boolean; feedUntil?: number; taken?: boolean; game?: number; since?: number }
+export type Built = { group: THREE.Group; screens: Screen[]; state: ItemState; light?: THREE.PointLight; mouse?: THREE.Object3D; anim?: (t: number, on: boolean) => void
+  sky?: THREE.MeshBasicMaterial; tv?: THREE.Mesh; grow?: THREE.Object3D; pad?: THREE.Object3D }
+/** how high the top of each table is (the game console sits on one) */
+export const TABLE_TOP: Record<string, number> = { coffee_table: 0.535, side_table: 0.65, round_table: 0.79 }
 export const LAMPS = ['lamp', 'arc_lamp', 'lava_lamp']
 const glow = (color: string, extra: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color, ...extra })
 function plane(g: THREE.Group | THREE.Object3D, w: number, h: number, m: THREE.Material, x: number, y: number, z: number) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); g.add(p); return p }
 function screen(out: Built, g: THREE.Group | THREE.Object3D, w: number, h: number, kind: Screen['kind'], off: string, x: number, y: number, z: number, idle?: THREE.Texture) {
-  const mat = new THREE.MeshBasicMaterial({ color: idle ? '#ffffff' : off, map: idle || null }); const p = plane(g, w, h, mat, x, y, z); out.screens.push({ mat, kind, off, idle }); return p
+  const mat = new THREE.MeshBasicMaterial({ color: idle ? '#ffffff' : off, map: idle || null }); const p = plane(g, w, h, mat, x, y, z); out.screens.push({ mat, kind, off, idle, mesh: p }); return p
 }
 function posterTex(c: string, accent: string, kind: string) {
   return canvasTex(160, 220, (x, w, h) => {
@@ -190,7 +195,7 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       rbox(g, 2.6, 0.08, 0.3, frame, 0, 1.18, 0.15, 0.02)
       const sky = skyTex(phase)
       const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.7), new THREE.MeshBasicMaterial({ map: sky }))
-      glass.position.set(0, 2.1, 0.01); g.add(glass)
+      glass.position.set(0, 2.1, 0.01); g.add(glass); out.sky = glass.material
       break
     }
     case 'desk': {
@@ -238,9 +243,8 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       rbox(g, 1.6, 0.07, 0.8, wood, 0, 0.5, 0, 0.03)
       rbox(g, 1.4, 0.04, 0.65, std(shade(c, 0.8), 0.5), 0, 0.15, 0, 0.02)
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) rbox(g, 0.07, 0.5, 0.07, wood, sx * 0.72, 0.25, sz * 0.33, 0.02)
-      // a mug and a controller on top
+      // a mug on top
       cyl(g, 0.06, 0.05, 0.12, std('#f3f0ff', 0.4), 0.45, 0.6, 0.1, 12)
-      rbox(g, 0.22, 0.04, 0.13, std('#18141f', 0.5), -0.3, 0.555, 0.05, 0.03).rotation.y = 0.4
       break
     }
     case 'tv': {
@@ -248,7 +252,7 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       rbox(g, 2.0, 0.55, 0.55, wood, 0, 0.3, 0, 0.03)
       for (const sx of [-0.5, 0.5]) rbox(g, 0.9, 0.4, 0.02, std(shade(c, 1.4), 0.5), sx, 0.3, 0.28, 0.01)
       rbox(g, 1.9, 1.08, 0.07, dark, 0, 1.25, -0.05, 0.02)
-      screen(out, g, 1.8, 0.98, 'tv', '#0d0a12', 0, 1.25, -0.01)
+      out.tv = screen(out, g, 1.8, 0.98, 'tv', '#0d0a12', 0, 1.25, -0.01)
       rbox(g, 0.4, 0.04, 0.25, dark, 0, 0.6, -0.05, 0.01)
       const led = glow('#ff3b3b'); plane(g, 0.035, 0.035, led, 0.82, 0.745, -0.005)
       out.anim = () => led.color.set(st.on ? '#3bff6b' : '#ff3b3b')
@@ -267,11 +271,12 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
     case 'plant': {
       cyl(g, 0.28, 0.22, 0.5, std('#c96f4a', 0.8), 0, 0.25, 0)
       const leaf = std(c, 0.8)
+      const gr = new THREE.Group(); gr.position.y = 0.5; g.add(gr); out.grow = gr
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2
         const l = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), leaf)
-        l.scale.set(0.5, 1.4, 0.25); l.position.set(Math.cos(a) * 0.2, 0.85 + (i % 3) * 0.18, Math.sin(a) * 0.2)
-        l.rotation.set(Math.sin(a) * 0.5, -a, Math.cos(a) * 0.5); l.castShadow = true; g.add(l)
+        l.scale.set(0.5, 1.4, 0.25); l.position.set(Math.cos(a) * 0.2, 0.35 + (i % 3) * 0.18, Math.sin(a) * 0.2)
+        l.rotation.set(Math.sin(a) * 0.5, -a, Math.cos(a) * 0.5); l.castShadow = true; gr.add(l)
       }
       break
     }
@@ -364,11 +369,12 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       cyl(g, 0.24, 0.19, 0.38, std('#c96f4a', 0.8), 0, 0.19, 0)
       cyl(g, 0.22, 0.22, 0.04, std('#5a3b22', 1), 0, 0.37, 0)
       const m = std(c, 0.7)
-      const cap = (r: number, l: number, x: number, y: number, z = 0) => { const k = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 12), m); k.position.set(x, y, z); k.castShadow = true; g.add(k); return k }
+      const gr = new THREE.Group(); gr.position.y = 0.38; g.add(gr); out.grow = gr
+      const cap = (r: number, l: number, x: number, y: number, z = 0) => { const k = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 12), m); k.position.set(x, y - 0.38, z); k.castShadow = true; gr.add(k); return k }
       cap(0.14, 0.7, 0, 0.85)
       cap(0.08, 0.22, -0.22, 0.95); cap(0.08, 0.12, -0.15, 0.8).rotation.z = P / 2
       cap(0.07, 0.18, 0.2, 1.05); cap(0.07, 0.1, 0.14, 0.92).rotation.z = P / 2
-      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), std('#ff4fa3', 0.6)); flower.position.set(0, 1.33, 0); g.add(flower)
+      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), std('#ff4fa3', 0.6)); flower.position.set(0, 1.33 - 0.38, 0); gr.add(flower)
       break
     }
     case 'rug_round': {
@@ -608,6 +614,20 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
         })
         bubbles.forEach((b, i) => { const u = (t / 2500 + i / 6) % 1; b.position.set(0.4 + Math.sin(t / 400 + i) * 0.02, y0 + 0.08 + u * (Hh - 0.15), 0.1) })
       }
+      break
+    }
+    case 'game_console': {
+      // our own console: a slim white box with a glowing strip, and its controller in front
+      const body = std(c, 0.35), dk = std('#18141f', 0.4)
+      rbox(g, 0.5, 0.08, 0.34, body, 0, 0.05, -0.05, 0.03)
+      rbox(g, 0.52, 0.02, 0.36, dk, 0, 0.1, -0.05, 0.01)
+      rbox(g, 0.44, 0.05, 0.3, body, 0, 0.13, -0.05, 0.02)
+      const strip = glow(accent); plane(g, 0.3, 0.012, strip, 0, 0.1, 0.131)
+      const led = glow('#3a6ee8'); plane(g, 0.02, 0.02, led, 0.2, 0.06, 0.122)
+      const pad = new THREE.Group(); pad.position.set(0.05, 0.025, 0.25); pad.rotation.y = 0.35; g.add(pad); out.pad = pad
+      rbox(pad as THREE.Group, 0.24, 0.045, 0.11, std('#f3f0ff', 0.4), 0, 0, 0, 0.02)
+      for (const sx of [-1, 1]) { const st = cyl(pad as THREE.Group, 0.016, 0.016, 0.02, dk, sx * 0.05, 0.03, 0.01, 10); st.castShadow = false }
+      out.anim = (t) => { pad.visible = !st.taken; led.color.set(st.on ? '#ffffff' : '#3a6ee8'); strip.color.set(accent).multiplyScalar(st.on ? 0.7 + 0.3 * Math.sin(t / 300) : 0.35) }
       break
     }
     case 'arcade': {

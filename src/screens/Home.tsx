@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Bot as BotIcon, DoorOpen, Terminal } from 'lucide-react'
+import { myBot, botLevel, type Bot } from '../lib/commands'
+import { openBotRoom, openCmdBoard } from '../lib/brain/client'
 import { WhatsNewCard } from '../ui/WhatsNew'
 import { DailyReward } from '../ui/DailyReward'
 import { IdeaNews } from '../ui/Ideas'
@@ -173,6 +176,8 @@ export default function Home() {
         ))}
       </div>
 
+      <YourBot />
+
       {liveRooms.length > 0 && (
         <section>
           <h2><Ico e="🔴" /> Live now</h2>
@@ -301,6 +306,27 @@ export default function Home() {
         )}
       </Sheet>
       <NowPlayingEditor open={np} onClose={() => setNp(false)} />
+    </div>
+  )
+}
+
+/** once your own bot is unlocked: a quick way into its room, its commands and the command board */
+function YourBot() {
+  const [bot, setBot] = useState<Bot | null>(null)
+  useEffect(() => { myBot().then(setBot, () => {}) }, [])
+  if (!bot || bot.locked) return null
+  return (
+    <div className="card home-bot" data-help="your-bot">
+      <span style={{ fontSize: 30 }}><Ico i={BotIcon} size={30} /></span>
+      <div className="grow" style={{ minWidth: 0 }}>
+        <b>{bot.name && bot.name !== 'ZeeT Bot' ? bot.name : 'Your bot'}</b>
+        <div className="tiny sub">Your bot · level {botLevel(bot.xp || 0)}</div>
+        <div className="row" style={{ gap: 6, marginTop: 8 }}>
+          <button className="btn sm primary" onClick={() => openBotRoom()}><Ico i={DoorOpen} /> Bot Room</button>
+          <button className="btn sm" onClick={() => window.dispatchEvent(new CustomEvent('zeet:bot'))}><Ico i={Terminal} /> Commands</button>
+          <button className="btn sm ghost" onClick={openCmdBoard}>Command board</button>
+        </div>
+      </div>
     </div>
   )
 }

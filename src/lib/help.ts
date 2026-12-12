@@ -22,6 +22,7 @@ export const HELP: Record<string, HelpEntry> = {
 
   // home
   hero: { title: 'Your card', text: 'Your level, daily streak and aura. Hang out in rooms to earn XP. Workouts earn 2× and studying 1.5×. Come back every day to stay locked in 🔥.' },
+  'your-bot': { title: 'Your bot', text: 'Shows up once you unlock your own bot. Jump into its Bot Room, open its commands, or grab commands other people shared on the command board.' },
   np: { title: 'Now playing', text: 'Show your gang what game you are playing or what music you are listening to. You can link Spotify, Steam or Discord so it updates by itself.' },
   'new-room': { title: 'New room', text: 'Make a new hangout room. Pick a mode (study, workout, gaming or chill), then pull up with the gang by sharing the code or QR.' },
   'join-code': { title: 'Join with a code', text: 'Type the 6-letter room code a friend gave you to jump into their room.' },

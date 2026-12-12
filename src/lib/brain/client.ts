@@ -113,5 +113,36 @@ export async function buyRoomItem(type: string): Promise<number> {
   if (me && r.balance !== undefined) app.set({ me: { ...me, points: r.balance } })
   return r.balance ?? 0
 }
-export const openBotRoom = (who: Who = 'mine') => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { who } }))
+/** your own Bot Room, or (visit = their id) someone in your gang's */
+export const openBotRoom = (visit?: string) => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { visit: visit || null } }))
+
+// ---------- visiting your gang's Bot Rooms
+const rpcOk = async <T,>(fn: string, args?: Record<string, unknown>): Promise<T> => {
+  const { data, error } = await sb.rpc(fn, args)
+  if (error) throw new Error(errText(error))
+  const r = data as { ok?: boolean; reason?: string } | null
+  if (r && r.ok === false) throw new Error(r.reason || 'Couldn’t do that')
+  return data as T
+}
+export type GangRoom = { id: string; name: string; handle: string; avatar: string; avatar_url: string | null; color: string; bot: string }
+export const gangRooms = () => rpcOk<GangRoom[]>('zt_gang_rooms').then((r) => r || [])
+export type Visit = { id: string; name: string; color: string; bought_at: string; layout: RoomLayout; bot: { name: string; face: string; vibe: string } }
+export const visitRoom = (owner: string) => rpcOk<Visit>('zt_bot_room_visit', { p_owner: owner })
+export const inviteToRoom = (friend: string) => rpcOk('zt_botroom_invite', { p_friend: friend })
+export type RoomMsg = { id: number; owner_id: string; user_id: string; name: string; color: string; text: string; created_at: string }
+export const roomSay = (owner: string, text: string) => rpcOk('zt_botroom_say', { p_owner: owner, p_text: text })
+export async function roomMsgs(owner: string): Promise<RoomMsg[]> {
+  const { data, error } = await sb.from('zt_botroom_msgs').select('*').eq('owner_id', owner).order('id', { ascending: false }).limit(40)
+  if (error) throw new Error(errText(error))
+  return ((data || []) as RoomMsg[]).reverse()
+}
+
+// ---------- the command board
+export type BoardCmd = { id: number; name: string; kind: string; template: string; about: string; status: 'pending' | 'approved' | 'rejected' | 'retired'; note: string; adds: number; by: string; handle: string; mine: boolean; have: boolean; created_at: string }
+export const boardList = (mode: 'board' | 'mine' | 'review') => rpcOk<BoardCmd[]>('zt_cmd_board_list', { p_mode: mode }).then((r) => r || [])
+export const boardPost = (name: string, about: string) => rpcOk('zt_cmd_board_post', { p_name: name, p_about: about })
+export const boardReview = (id: number, status: 'approved' | 'rejected' | 'retired', note = '') => rpcOk('zt_cmd_board_review', { p_id: id, p_status: status, p_note: note })
+export const boardAdd = (id: number) => rpcOk('zt_cmd_board_add', { p_id: id })
+export const boardStaff = () => sb.rpc('zt_cmd_board_staff').then(({ data }) => !!data, () => false)
+export const openCmdBoard = () => window.dispatchEvent(new CustomEvent('zeet:cmd-board'))
 export const openBrain = (who: Who, tab: 'chat' | 'memory' = 'chat') => window.dispatchEvent(new CustomEvent('zeet:brain', { detail: { who, tab } }))

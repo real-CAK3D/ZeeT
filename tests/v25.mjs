@@ -48,7 +48,7 @@ const bot = (P) => P.evaluate(() => document.querySelector('.botroom-canvas').__
 const send = (P, type) => P.evaluate((t) => document.querySelector('.botroom-canvas').__bot.send(t), type)
 const hour = (P, h) => P.evaluate((x) => document.querySelector('.botroom-canvas').__bot.hour(x), h)
 async function until(P, test, ms = 30000) { const end = Date.now() + ms; let s; while (Date.now() < end) { s = await bot(P); if (test(s)) return s; await P.waitForTimeout(400) } return s }
-const openRoom = async (P, who = 'mine') => { await P.evaluate((w) => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { who: w } })), who); await P.locator('.botroom-canvas canvas').waitFor({ timeout: 30000 }); await P.waitForTimeout(1500) }
+const openRoom = async (P) => { await P.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: {} }))); await P.locator('.botroom-canvas canvas').waitFor({ timeout: 30000 }); await P.waitForTimeout(1500) }
 const close = async (P) => { await P.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:bot-room-close'))); await P.waitForTimeout(400) }
 
 try {
@@ -67,7 +67,7 @@ try {
   const tabs = await P.locator('.botroom-tabs [role=tab]').allInnerTexts()
   ok('7 shop tabs', tabs.length === 7, tabs.join(','))
   const shop = (await rpc(P, 'zt_bot_room_shop', {})).data
-  ok('39 things in the catalog, 29 to buy', shop.length === 39 && shop.filter((s) => !s.owned).length === 29, `${shop.length} / ${shop.filter((s) => !s.owned).length}`)
+  ok('40 things in the catalog (the console is free), 29 to buy', shop.length === 40 && shop.filter((s) => !s.owned).length === 29, `${shop.length} / ${shop.filter((s) => !s.owned).length}`)
   await P.getByRole('tab', { name: 'Fun' }).click()
   ok('Fun tab has the coffee maker for 800', await vis(P.getByRole('button', { name: 'Buy Coffee maker' }).filter({ hasText: '800' })))
   await P.waitForTimeout(600)
@@ -140,19 +140,6 @@ try {
   ok('it says it’s sleepy', /Zzz|sleep|late|Bedtime|night/i.test(await P.locator('.botroom-bubble').innerText()), await P.locator('.botroom-bubble').innerText())
   await close(P)
 
-  // ---------- ZeeT Bot's room has the fun stuff, and he uses it ----------
-  await openRoom(P, 'zeet')
-  await hour(P, 14)
-  ok('ZeeT Bot’s room: still no decorating', !(await P.getByRole('button', { name: 'Decorate' }).isVisible()))
-  for (const [type, act] of [['arcade', 'game'], ['fish_tank', 'fish'], ['guitar', 'guitar']]) {
-    await send(P, type)
-    s = await until(P, (x) => x.act === act, 20000)
-    ok(`ZeeT Bot uses the ${type}`, s.act === act, JSON.stringify(s))
-    await P.waitForTimeout(1200)
-    await P.screenshot({ path: `${SHOTS}/4-zeet-${type}.png` })
-  }
-  await close(P)
-
   // ---------- a showcase room with everything ----------
   console.log('RICH_ME=' + A.id)
   await waitGo(GO2)
@@ -181,7 +168,7 @@ try {
   await hour(P, 19)
   await P.waitForTimeout(2500)
   await P.screenshot({ path: SHOTS + '/5-showcase-evening.png' })
-  for (const [type, act] of [['treadmill', 'run'], ['mini_fridge', 'snack'], ['record_player', 'music'], ['gaming_rig', 'game'], ['armchair', 'read'], ['retro_pc', 'computer'], ['laptop_desk', 'computer'], ['stool', 'sit']]) {
+  for (const [type, act] of [['treadmill', 'run'], ['mini_fridge', 'snack'], ['record_player', 'music'], ['gaming_rig', 'game'], ['armchair', 'read'], ['retro_pc', 'computer'], ['laptop_desk', 'computer'], ['stool', 'sit'], ['arcade', 'game'], ['fish_tank', 'fish'], ['guitar', 'guitar']]) {
     await send(P, type)
     s = await until(P, (x) => x.act === act && x.item === type, 20000)
     ok(`your bot uses the ${type}`, s.act === act && s.item === type, JSON.stringify(s))

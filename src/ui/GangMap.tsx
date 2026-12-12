@@ -2,6 +2,7 @@
 // Turning it on takes two steps (agree, then confirm) so nobody shares their spot by accident.
 // Zoom in close on someone and their avatar waves and says hi.
 import { useEffect, useRef, useState } from 'react'
+import { useBack } from '../lib/back'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'motion/react'
 import L from 'leaflet'
@@ -34,6 +35,7 @@ function MapScreen() {
   const [maker, setMaker] = useState(false)
   const [spots, setSpots] = useState<Spot[]>([])
   const close = () => gangMap.set({ open: false })
+  useBack(true, close)
 
   // am I on the map right now?
   useEffect(() => {

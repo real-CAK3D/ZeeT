@@ -360,7 +360,7 @@ function GiveBadge({ onClose }: { onClose: () => void }) {
 }
 
 // ---------------- transcripts ----------------
-type LogRow = { id: number; at: string; channel: 'dm' | 'room'; place_name: string; from_name: string; to_name: string | null; kind: string; body: string }
+type LogRow = { id: number; at: string; channel: 'dm' | 'room' | 'botroom'; place_name: string; from_name: string; to_name: string | null; kind: string; body: string }
 type Day = { day: string; msg_count: number; built_at: string }
 
 export function Transcripts() {
@@ -431,6 +431,7 @@ export function Transcripts() {
               <option value="">Everywhere</option>
               <option value="dm">Direct messages</option>
               <option value="room">Rooms</option>
+              <option value="botroom">Bot Rooms</option>
             </select>
           </label>
         </div>

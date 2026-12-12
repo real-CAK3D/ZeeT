@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { BotRoomHost } from './ui/BotRoom'
+import { armBack, useBack } from './lib/back'
+import { BotRoomHost } from './ui/BotRoomHost'
+import { CmdBoardHost } from './ui/CmdBoard'
 import { BrainSheet } from './ui/BrainChat'
 import { AnimatePresence, motion } from 'motion/react'
 import { app, boot, go, toast, joinGroup, refreshMe, pullMail, type Tab } from './lib/app'
@@ -70,7 +72,9 @@ function openFromUrl(href: string) {
     sessionStorage.setItem('zeet:settings-sec', 'support')
     app.set({ tab: 'settings' })
   }
-  if ((dm || join || ticket || call) && location.search) history.replaceState(null, '', '/')
+  const botroom = u.searchParams.get('botroom')
+  if (botroom) setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { visit: botroom } })), app.get().userId ? 0 : 3000)
+  if ((dm || join || ticket || call || botroom) && location.search) history.replaceState(null, '', '/')
 }
 
 export default function App() {
@@ -98,6 +102,7 @@ export default function App() {
   // boot + deep links
   useEffect(() => {
     if (hasPasscode()) app.set({ locked: true })
+    armBack()
     const path = location.pathname
     openFromUrl(location.href)
     wirePushClicks(openFromUrl)
@@ -212,6 +217,8 @@ export default function App() {
 
   // open a room (from anywhere): window event 'zeet:open-room'
   const [roomDetail, setRoomDetail] = useState<string | null>(null)
+  useBack(!!roomDetail, () => setRoomDetail(null))
+  useBack(!!prejoin && !inCall, () => setPrejoin(null))
   useEffect(() => {
     const open = (e: Event) => setPrejoin((e as CustomEvent).detail as Room)
     window.addEventListener('zeet:open-room', open)
@@ -334,6 +341,7 @@ export default function App() {
       {s.me && <Ringer />}
       {s.me && <BotSheet />}
       {s.me && <BotRoomHost />}
+      {s.me && <CmdBoardHost />}
       {s.me && <BrainSheet />}
       {s.me && <ZtsStudio />}
       <ZtsDocs />

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useBack } from '../lib/back'
 import { motion, AnimatePresence } from 'motion/react'
 import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
@@ -185,6 +186,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 }
 
 export function Sheet({ open, onClose, children, title, portal }: { open: boolean; onClose: () => void; children: ReactNode; title?: string; portal?: boolean }) {
+  useBack(open, onClose)
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()

@@ -10,7 +10,9 @@ import { uid, type LocalMsg } from './db'
 import { findZtsCommand, runZtsCommand, type ZtsExtra } from './zts/client'
 
 /** face: which bot posted it ('zeet' = ZeeT Bot, else the room bot's face). check: the answer check for quiz-type cards */
-export type GameCard = { title: string; text: string; icon?: string; log?: number; by?: string; byName?: string; bot?: string; face?: string; only?: boolean; check?: Check; zts?: ZtsExtra }
+export type GameCard = { title: string; text: string; icon?: string; log?: number; by?: string; byName?: string; bot?: string; face?: string; only?: boolean; check?: Check; zts?: ZtsExtra
+  /** signed by the sender's own bot (your own custom commands); others check it really is their bot */
+  own?: boolean }
 export type Person = { id: string; name: string; handle?: string }
 export type SlashCtx = {
   where: 'dm' | 'room'
@@ -347,13 +349,17 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
 
   // your own command or one from the ZeeT pack (in a DM it's aimed at the friend unless you @ someone else)
   if (!target && !p.mention && ctx.friendId) target = ctx.people.find((x) => x.id === ctx.friendId) || null
+  // your own commands are your own bot's thing: it signs them. The app's commands stay with ZeeT Bot (or the room's bot)
+  const yours = !!bot && !bot.locked && (await customCommands(false, ctx.roomId).catch(() => [] as CustomCmd[])).some((c) => c.mine && c.name === p.cmd)
+  const ownName = bot && bot.name && bot.name !== 'ZeeT Bot' ? bot.name : myName + "'s Bot"
+  const sign = (card: Omit<GameCard, 'bot'>) => (yours && bot ? ctx.post({ ...card, bot: ownName, face: bot.face || 'bot', own: true }) : pub(card))
   const { data, error } = await sb.rpc('zt_cmd_run', { p_name: p.cmd, p_target: target?.id ?? null, p_room: ctx.roomId ?? null })
   const r = data as { ok: boolean; title?: string; text: string; icon?: string; log_id?: number } | null
   if (error || !r || !r.ok) {
     say({ title: 'Unknown command', text: r?.text || `No /${p.cmd}. Type /help`, icon: 'circle-help' })
     return true
   }
-  await pub({ title: r.title || '/' + p.cmd, text: r.text, icon: r.icon, log: r.log_id })
+  await sign({ title: r.title || '/' + p.cmd, text: r.text, icon: r.icon, log: r.log_id })
   xp()
   return true
 }

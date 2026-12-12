@@ -2,7 +2,7 @@
 // the game card a command posts, and the ZeeT Bot sheet.
 import { useEffect, useState } from 'react'
 import { BotKeyCard, goShop } from './BotKey'
-import { openBotRoom, openBrain } from '../lib/brain/client'
+import { openBotRoom, openBrain, openCmdBoard } from '../lib/brain/client'
 import {
   Bot, Biohazard, Shield, Thermometer, Heart, Pill, Syringe, Flame, Crosshair, Trophy, EyeOff, Swords, Gamepad2, Sparkles, Dices,
   CircleHelp, Search, Smile, BellOff, Bell, Gem, AlarmClock, Wand2, Trash2, TriangleAlert, BadgeCheck, Ghost, Cat, Skull,
@@ -66,14 +66,24 @@ export function SlashMenu({ text, onPick, roomId }: { text: string; onPick: (t: 
   )
 }
 
-/** the bot that posted a card: ZeeT Bot, or a room's own bot when the card really comes from that room's bot */
-function useCardBot(g: GameCard, roomId?: string, mine?: boolean) {
+/** the sender's own bot, as the server knows it (cached) */
+const ownBots = new Map<string, Promise<{ name: string; face: string; verified: boolean } | null>>()
+const ownBot = (uid: string) => {
+  if (!ownBots.has(uid)) ownBots.set(uid, Promise.resolve(sb.rpc('zt_bot_card', { p_user: uid })).then(({ data }) => (data as { name: string; face: string; verified: boolean } | null) || null, () => null))
+  return ownBots.get(uid)!
+}
+/** the bot that posted a card: ZeeT Bot, a room's own bot when the card really comes from that room's bot,
+ *  or the sender's own bot for their own commands (checked with the server, so nobody can fake one) */
+function useCardBot(g: GameCard, roomId?: string, mine?: boolean, from?: string) {
   const custom = !!g.face && g.face !== 'zeet'
   const [rbs, setRbs] = useState<RoomBot[]>([])
+  const [own, setOwn] = useState<{ name: string; face: string; verified: boolean } | null>(null)
   useEffect(() => {
+    if (g.own && from) { ownBot(from).then(setOwn); return }
     if (custom && !(mine && g.only)) roomBots(roomId).then(setRbs, () => setRbs([]))
-  }, [g.face, roomId])
+  }, [g.face, roomId, from])
   const rb = rbs.find((b) => b.name === g.bot && b.face === g.face)
+  if (g.own) return own && own.name === g.bot ? { name: own.name, face: own.face, verified: own.verified } : mine ? { name: g.bot || 'Your bot', face: g.face || 'bot' } : { name: 'ZeeT Bot', face: 'zeet' }
   if (!custom) return { name: 'ZeeT Bot', face: 'zeet' }
   if (mine && g.only) return { name: g.bot || 'ZeeT Bot', face: g.face! }
   // only trust a custom bot if it is this room's bot (anyone could type a name into a card)
@@ -97,7 +107,7 @@ export function GameCardView({ g, from, mine, roomId }: { g: GameCard; from: str
   useEffect(() => {
     if (!mine && !g.only) verifyCard(g, from).then(setOk, () => setOk(null))
   }, [g, from, mine])
-  const bot = useCardBot(g, roomId, mine)
+  const bot = useCardBot(g, roomId, mine, from)
   const I = ICONS[g.icon || ''] || ZTS_ICONS[g.icon || ''] || Sparkles
   return (
     <div className={'gcard' + (g.only ? ' only' : '') + (ok === false ? ' fake' : '') + (g.zts?.t ? ' zts-t-' + g.zts.t : '')} style={g.zts?.c ? ({ '--zc': g.zts.c } as React.CSSProperties) : undefined}>
@@ -187,7 +197,7 @@ export function BotSheet() {
       <div className="card" style={{ marginTop: 14 }}>
         <b><Ico i={Sparkles} /> How to use it</b>
         <div className="sub small" style={{ marginTop: 6, lineHeight: 1.5 }}>
-          Type <b>/</b> in any chat or room. Your bot runs games (/infect, /potato, /bounty, /duel), the ZeeT pack (/hug, /rizz, /vibecheck…), rolls dice, sets your status, and pings you with <b>/remind 10 drink water</b>. Every command it runs levels it up. Only you control your own bot: nobody else can run your commands.
+          Type <b>/</b> in any chat or room. Your bot is for <b>your</b> stuff: the commands you make, the ones you add from the command board, and the games you write in ZeeTScript. It signs those with its own name. ZeeT Bot is the app’s helper: it still runs the app’s commands (/infect, /potato, /duel, /hug, /rizz, /remind…). Every command levels your bot up. Only you control your bot.
         </div>
       </div>
 
@@ -198,6 +208,14 @@ export function BotSheet() {
         </div>
         <button className="btn small" onClick={() => { setOpen(false); openBotRoom() }}>Bot Room</button>
         <button className="btn ghost small" onClick={() => { setOpen(false); openBrain('mine', 'memory') }}>Memory</button>
+      </div>
+
+      <div className="zts-botcard">
+        <div className="grow">
+          <b>Command board</b>
+          <div className="sub small">Grab commands other people made, or share yours (staff check them first)</div>
+        </div>
+        <button className="btn small" onClick={() => { setOpen(false); openCmdBoard() }}>Open board</button>
       </div>
 
       <div className="zts-botcard">
@@ -282,7 +300,6 @@ function LockedBot({ onGo }: { onGo: () => void }) {
       </div>
       <div className="row" style={{ gap: 8 }}>
         <button className="btn" onClick={() => { onGo(); goShop() }}>Go to the Swag shop</button>
-        <button className="btn ghost" onClick={() => { onGo(); openBotRoom('zeet') }}>Visit ZeeT Bot’s room</button>
       </div>
     </div>
   )

@@ -2,7 +2,7 @@
 // Rows come from the server only (gang requests, badges, gifts, vibe replies, staff replies, ideas,
 // prizes, events, game turns, calls). DMs are never copied here; they live on devices.
 import { useEffect, useState } from 'react'
-import { Bell, UserPlus, Award, Gift, MessageCircle, LifeBuoy, Worm, Trophy, Calendar, Gamepad2, Phone, Megaphone, CheckCheck, Trash2, type LucideIcon } from 'lucide-react'
+import { Bell, UserPlus, Award, Gift, MessageCircle, LifeBuoy, Worm, Trophy, Calendar, Gamepad2, Phone, Megaphone, CheckCheck, Trash2, DoorOpen, Terminal, type LucideIcon } from 'lucide-react'
 import { app, go, toast } from '../lib/app'
 import { sb } from '../lib/supabase'
 import { createStore } from '../lib/store'
@@ -17,7 +17,7 @@ const ago = (t: string) => { const a = timeAgo(t); return a === 'just now' ? a :
 
 const ICON: Record<string, LucideIcon> = {
   gang: UserPlus, badge: Award, gift: Gift, vibe: MessageCircle, ticket: LifeBuoy, idea: Worm,
-  prize: Trophy, event: Calendar, game: Gamepad2, call: Phone, system: Megaphone
+  prize: Trophy, event: Calendar, game: Gamepad2, call: Phone, system: Megaphone, botroom: DoorOpen, cmdboard: Terminal
 }
 
 /** follow an inbox link to the right place in the app */
@@ -38,6 +38,10 @@ export function followLink(link: string) {
     if (dm) app.set((s) => ({ tab: 'chats', openDM: dm, unread: { ...s.unread, [dm]: 0 } }))
     else if (join) app.set({ pendingJoin: join.toUpperCase() } as any)
     else go('home')
+  } else if (link.startsWith('botroom:')) {
+    window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { visit: link.slice(8) } }))
+  } else if (link === 'cmdboard') {
+    window.dispatchEvent(new CustomEvent('zeet:cmd-board'))
   } else if (link === 'studio') {
     window.dispatchEvent(new CustomEvent('zeet:zts-studio', { detail: {} }))
   } else if (link === 'bot') {

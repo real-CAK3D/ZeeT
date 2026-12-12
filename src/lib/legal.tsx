@@ -4,10 +4,14 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-09.3'
-export const LEGAL_UPDATED = 'December 9, 2026'
+export const LEGAL_VERSION = '2026-12-11.1'
+export const LEGAL_UPDATED = 'December 11, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Your bot and its Bot Room: we save your bot (name, look, level, the commands you make and the ZeeTScript you write), what it remembers about you, your room layout, and room chat with your gang (kept 3 days in the room, plus the 90-day safety record).',
+  'The command board: commands you share, and which staff member checked them.',
+  'Bot Room weather is optional. If you tap "Use my location", your rough location stays on your device and goes straight to Open-Meteo for the forecast. We never see it.',
+  'The Bot Room TV plays public-domain films straight from the Internet Archive, which sees your IP address like any website.',
   'New names: points are now called aura (aura points), the flair shop is the Swag shop, flair is drip, the badge market is the Drip market and the monthly pool is the pot. How they work has not changed.',
   'New points games: scratch-off tickets, the ZeeT Lotto and a monthly pool. They use points only, which have no money value.',
   'ZeeT is owned and run by ZayneCreations, who is named in these documents.',
@@ -165,6 +169,12 @@ export function Privacy() {
           <b>Now playing:</b> what you're playing or listening to (if you turn it on), your Steam ID and Discord user ID if you link them, and your own Steam key or Spotify app ID if you add them (only you can read those).
         </li>
         <li>
+          <b>Your bot and its Bot Room:</b> your bot's name, look and level, the commands you make or add from the command board, the ZeeTScript code you write, and what your bot remembers about you from its chat (you can see and delete those in its Memory tab). Also your room's layout and what you've bought for it, and room chat with your gang: those messages stay in the room for 3 days and are also kept in the 90-day safety record above. Who's in a Bot Room right now is shown to the others there, not saved.
+        </li>
+        <li>
+          <b>The command board:</b> commands you share, their status, a note if staff turn one down, and which staff member checked it.
+        </li>
+        <li>
           <b>Reports and support tickets:</b> what you write, plus any messages you choose to attach. Staff can read tickets sent to their level. The person you report never sees your report.
         </li>
         <li>
@@ -191,12 +201,15 @@ export function Privacy() {
         <li>
           <b>Your Spotify login.</b> It stays on your device.
         </li>
+        <li>
+          <b>Your location.</b> Bot Room weather only uses it if you tap "Use my location". It's rounded to about 1 km, kept on your device, and sent straight from your device to Open-Meteo to get the forecast. Tap "Forget it" on the TV remote to remove it.
+        </li>
       </ul>
       <H>On your device</H>
       <p>Your messages, settings, passcode and app preferences are stored in your browser so the app works fast and offline.</p>
       <H>Who helps run ZeeT</H>
       <p>
-        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Lanyard/Discord</b> and <b>YouTube</b> get the requests needed to show now-playing or videos.
+        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Lanyard/Discord</b> and <b>YouTube</b> get the requests needed to show now-playing or videos. In the Bot Room, <b>Open-Meteo</b> gets your rough location if you share it for the weather, and the <b>Internet Archive</b> streams the TV channels to your device (like any website, both see your IP address).
       </p>
       <H>Who can see what</H>
       <p>

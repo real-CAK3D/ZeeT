@@ -2,8 +2,8 @@
 // with a speech bubble. He says hi once a session, drops one tip the first time you open each page,
 // and opens a little menu when you tap him. When he has nothing to say he ducks down and peeks.
 // Other code can make him talk with helperSay() or window event 'zeet:buddy' (detail = a HelperLine).
-import { useEffect, useState } from 'react'
-import { openBrain, openBotRoom } from '../lib/brain/client'
+import { useEffect, useRef, useState } from 'react'
+import { openBrain } from '../lib/brain/client'
 import { motion, AnimatePresence } from 'motion/react'
 import { createStore } from '../lib/store'
 import { app, toast } from '../lib/app'
@@ -22,6 +22,11 @@ export const helperSay = (line: HelperLine | null) => helper.set({ line })
 const SEEN = 'zeet:buddy-tips'
 const seenTips = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) || '[]') } catch { return [] } }
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
+// you can drag him anywhere; where you leave him is saved on this device (px from the left and from the bottom)
+type Pos = { x: number; y: number }
+const POS = 'zeet:helper-pos'
+const loadPos = (): Pos | null => { try { const p = JSON.parse(localStorage.getItem(POS) || 'null'); return p && typeof p.x === 'number' ? p : null } catch { return null } }
+const clampPos = (p: Pos): Pos => ({ x: Math.min(Math.max(4, p.x), window.innerWidth - 70), y: Math.min(Math.max(4, p.y), window.innerHeight - 74) })
 
 const TIPS: Record<string, string> = {
   home: 'This is home base. Your level, streak and aura live on your card up top.',
@@ -66,6 +71,30 @@ export function Helper({ hidden }: { hidden?: boolean }) {
   const helpOn = help.use((s) => s.on)
   const line = helper.use((s) => s.line)
   const [talking, setTalking] = useState(false)
+  const [pos, setPos] = useState<Pos | null>(() => { const p = loadPos(); return p && clampPos(p) })
+  const drag = useRef<{ sx: number; sy: number; x: number; y: number; moved: boolean } | null>(null)
+  const dragged = useRef(false)
+  useEffect(() => { const r = () => setPos((p) => p && clampPos(p)); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r) }, [])
+  const down = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    drag.current = { sx: e.clientX, sy: e.clientY, x: r.left, y: window.innerHeight - r.bottom, moved: false }
+    dragged.current = false
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const dx = e.clientX - d.sx, dy = e.clientY - d.sy
+    if (!d.moved && Math.hypot(dx, dy) < 8) return
+    d.moved = true
+    setPos(clampPos({ x: d.x + dx, y: d.y - dy }))
+  }
+  const up = () => {
+    const d = drag.current
+    drag.current = null
+    if (d?.moved) { dragged.current = true; setPos((p) => { if (p) localStorage.setItem(POS, JSON.stringify(p)); return p }) }
+  }
+  const high = !!pos && pos.y > window.innerHeight / 2, right = !!pos && pos.x > window.innerWidth / 2
   const show = on && !hidden && !tourOn && !helpOn && !inThread
 
 
@@ -117,6 +146,7 @@ export function Helper({ hidden }: { hidden?: boolean }) {
   }, [line])
 
   const menu = () => {
+    if (dragged.current) { dragged.current = false; return }
     if (line?.actions?.length) return helperSay(null)
     helperSay({
       title: 'What do you need?',
@@ -124,7 +154,7 @@ export function Helper({ hidden }: { hidden?: boolean }) {
       actions: [
         { label: 'Chat with me', primary: true, run: () => openBrain('zeet') },
         { label: 'Show me around', run: startTour },
-        { label: 'Visit my room', run: () => openBotRoom('zeet') },
+        ...(pos ? [{ label: 'Put me back in my corner', run: () => { localStorage.removeItem(POS); setPos(null) } }] : []),
         { label: "What's this page?", run: () => setTimeout(() => helperSay({ text: TIPS[app.get().tab] || 'Tap the ? and then anything on screen to see what it does.', ms: 7000 }), 50) },
         { label: 'Help mode', run: () => setHelp(true) },
         { label: 'My bot & commands', run: () => window.dispatchEvent(new CustomEvent('zeet:bot')) },
@@ -135,7 +165,7 @@ export function Helper({ hidden }: { hidden?: boolean }) {
 
   if (!show) return null
   return (
-    <div className={'helper' + (line ? ' up' : '')} data-help-ui>
+    <div className={'helper' + (line ? ' up' : '') + (pos ? ' moved' : '') + (high ? ' high' : '') + (right ? ' right' : '')} data-help-ui style={pos ? { left: pos.x, bottom: pos.y } : undefined}>
       <AnimatePresence>
         {line && (
           <motion.div key={line.text} className="helper-bubble" role="status" initial={{ opacity: 0, scale: 0.85, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9, y: 6 }} transition={{ type: 'spring', stiffness: 420, damping: 26 }}>
@@ -155,6 +185,11 @@ export function Helper({ hidden }: { hidden?: boolean }) {
         className="helper-me"
         aria-label="ZeeT Bot, tap for help"
         onClick={menu}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        title="Tap for help, or drag me somewhere else"
         initial={{ y: 90 }}
         animate={{ y: 0 }}
         transition={{ type: 'spring', stiffness: 380, damping: 18 }}

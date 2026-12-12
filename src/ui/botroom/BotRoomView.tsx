@@ -5,11 +5,16 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import type { RoomItem, RoomLayout } from '../../lib/brain/client'
-import { buildItem, buildShell, cat, snapWall, roomHour, phaseOf, HALF, DEFAULT_LAYOUT, LAMPS, type Act, type Built, type Phase } from './scene'
+import { buildItem, buildShell, cat, snapWall, roomHour, phaseOf, HALF, DEFAULT_LAYOUT, LAMPS, TABLE_TOP, type Act, type Built, type Phase, type Screen } from './scene'
+import { drawConsole, drawSky, drawWeather } from './screens'
+import type { Weather } from '../../lib/weather'
 import { buildBot, faceTex, setJ, keepLevel, mix, STAND, SIT, LIE, TUCK, CROUCH, JKEYS, HIP, type J, type Prop, type Mood } from './bot'
 import { makeGrid, findPath, type Box, type Pt } from './path'
 
-export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch'
+export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on'
+/** a gang member's bot hanging out in the room */
+export type Guest = { id: string; color: string; talking: boolean }
+export type TvMode = 'off' | 'video' | 'weather' | 'console'
 export type ViewProps = {
   layout: RoomLayout
   botColor: string
@@ -21,6 +26,16 @@ export type ViewProps = {
   onAct: (act: Say) => void
   bubble: React.RefObject<HTMLDivElement | null>
   talking?: boolean
+  /** 0..1: how grown the plants are (they grow a bit every day) */
+  grow?: number
+  /** the TV as you set it with the remote: which channel, and whether you turned it on yourself */
+  tv?: { channel: number; power: boolean; weather: Weather | null }
+  /** the video player sits under the canvas; the room cuts a hole where the TV screen is */
+  tvEl?: React.RefObject<HTMLDivElement | null>
+  onTv?: (mode: TvMode) => void
+  guests?: Guest[]
+  guestEls?: React.RefObject<Record<string, HTMLDivElement | null>>
+  onDoor?: () => void
 }
 
 type Spot = { x: number; z: number; yaw: number; face: number; act: Act; item: string; seat: number; lift?: number; lie?: boolean }
@@ -55,15 +70,15 @@ const once = (fn: () => void, when = 0.5) => { let done = false; return (u: numb
 /** reach out during the middle of a step, rest at the ends */
 const midway = (p: Partial<J>, a = 0.12, b = 0.78) => (u: number) => (u > a && u < b ? p : {})
 const dance = (t: number): Partial<J> => {
-  const s = Math.sin(t / 180)
-  return { sLz: -1.3 - s * 0.45, sRz: 1.3 - s * 0.45, sLx: -0.3, sRx: -0.3, eL: -0.9, eR: -0.9, bob: -Math.abs(s) * 0.07, spz: Math.sin(t / 360) * 0.14, nz: s * 0.15, kL: 0.2 + Math.max(0, s) * 0.45, kR: 0.2 + Math.max(0, -s) * 0.45, hLx: -Math.max(0, s) * 0.3, hRx: -Math.max(0, -s) * 0.3 }
+  const s = Math.sin(t / 280)
+  return { sLz: -1.3 - s * 0.45, sRz: 1.3 - s * 0.45, sLx: -0.3, sRx: -0.3, eL: -0.9, eR: -0.9, bob: -Math.abs(s) * 0.07, spz: Math.sin(t / 560) * 0.14, nz: s * 0.15, kL: 0.2 + Math.max(0, s) * 0.45, kR: 0.2 + Math.max(0, -s) * 0.45, hLx: -Math.max(0, s) * 0.3, hRx: -Math.max(0, -s) * 0.3 }
 }
 const groove = (t: number): Partial<J> => {
-  const s = Math.sin(t / 250)
+  const s = Math.sin(t / 360)
   return { nx: Math.max(0, s) * 0.25, bob: -Math.abs(s) * 0.05, kL: 0.15 + Math.abs(s) * 0.3, kR: 0.15 + Math.abs(s) * 0.3, hLx: -Math.abs(s) * 0.15, hRx: -Math.abs(s) * 0.15, sLz: -0.35 - Math.abs(s) * 0.2, sRz: 0.35 + Math.abs(s) * 0.2, eL: -1.2, eR: -1.2, sLx: -0.4, sRx: -0.4, spz: Math.sin(t / 500) * 0.08 }
 }
 const run = (t: number): Partial<J> => {
-  const s = Math.sin(t / 75)
+  const s = Math.sin(t / 110)
   return { hLx: s * 0.8, hRx: -s * 0.8, kL: 0.3 + Math.max(0, -s) * 1.1, kR: 0.3 + Math.max(0, s) * 1.1, sLx: -s * 0.7, sRx: s * 0.7, eL: -1.4, eR: -1.4, bob: Math.abs(s) * 0.05 - 0.03, spx: 0.12 }
 }
 
@@ -86,7 +101,7 @@ export default function BotRoomView(props: ViewProps) {
     renderer.domElement.setAttribute('role', 'img')
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100)
-    const orbit = { az: Math.PI / 4, pol: 1.0, r: 17, tx: 0, ty: 0.9, tz: 0, follow: false }
+    const orbit = { az: Math.PI / 4, pol: 1.0, r: 17, tx: 0, ty: 0.9, tz: 0, follow: false, azTo: null as number | null }
     const placeCam = () => {
       camera.position.set(orbit.tx + orbit.r * Math.sin(orbit.pol) * Math.sin(orbit.az), orbit.ty + orbit.r * Math.cos(orbit.pol), orbit.tz + orbit.r * Math.sin(orbit.pol) * Math.cos(orbit.az))
       camera.lookAt(orbit.tx, orbit.ty, orbit.tz)
@@ -108,7 +123,12 @@ export default function BotRoomView(props: ViewProps) {
     let shell: ReturnType<typeof buildShell> | null = null
     let built: Record<string, B> = {}
     let spots: Spot[] = []
+    type Seat = { x: number; z: number; yaw: number; h: number; main: boolean; by: string | null }
+    let seats: Seat[] = []
     let grid = makeGrid([])
+    // canvases for the TV (weather, console) and the sky outside
+    const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, t, x: c.getContext('2d')!, at: -1 } }
+    const skyT = mk(256, 192), wxT = mk(320, 180), conT = mk(320, 180)
     const selBox = new THREE.BoxHelper(new THREE.Object3D(), 0xffffff); selBox.visible = false; scene.add(selBox)
     const wallOf = (it: RoomItem) => (it.z <= -HALF + 0.01 ? 'back' : it.z >= HALF - 0.01 ? 'front' : it.x <= -HALF + 0.01 ? 'left' : it.x >= HALF - 0.01 ? 'right' : null)
     const box3 = new THREE.Box3()
@@ -126,6 +146,13 @@ export default function BotRoomView(props: ViewProps) {
         Object.assign(b.state, old[it.id]?.state ?? (LAMPS.includes(it.type) ? { on: phase === 'evening' || phase === 'night' } : {}))
         room.add(b.group); built[it.id] = { ...b, item: it }
         const c = cat(it.type)
+        if (b.grow) b.grow.scale.setScalar(0.35 + 0.65 * Math.min(1, Math.max(0, live.current.grow ?? 1)))
+        if (b.sky) { b.sky.map = skyT.t; b.sky.needsUpdate = true }
+        if (it.type === 'game_console') {
+          // it sits on a table if there's one right there
+          const tb = L.items.filter((o) => TABLE_TOP[o.type] && Math.hypot(o.x - it.x, o.z - it.z) < 1.1).sort((p, q) => Math.hypot(p.x - it.x, p.z - it.z) - Math.hypot(q.x - it.x, q.z - it.z))[0]
+          if (tb) b.group.position.y = TABLE_TOP[tb.type]
+        }
         if (c?.spot) {
           const a = -it.rot * (Math.PI / 2)
           const sx = it.x + c.spot.dx * Math.cos(a) + c.spot.dz * Math.sin(a)
@@ -134,10 +161,23 @@ export default function BotRoomView(props: ViewProps) {
           spots.push({ x: sx, z: sz, yaw: a + c.spot.face, face: c.spot.face, act: c.spot.act, item: it.id, seat: c.spot.seat ?? (nearChair ? 0.7 : 0), lift: c.spot.lift, lie: c.spot.lie })
         }
       }
+      // the game console: play it from the seats that face the TV
+      const con = Object.values(built).find((b) => b.item.type === 'game_console')
+      if (con) for (const sp of spots.filter((p) => p.act === 'tv')) spots.push({ ...sp, act: 'console', item: con.item.id })
+      // seats for visiting bots: the spots you sit on (a couch has room for three)
+      seats = []
+      for (const sp of spots) {
+        if (!(sp.seat > 0) || sp.act === 'console') continue
+        const couch = built[sp.item]?.item.type === 'couch'
+        for (const off of couch ? [0, -0.95, 0.95] : [0]) {
+          const ox = Math.cos(sp.yaw) * off, oz = -Math.sin(sp.yaw) * off
+          seats.push({ x: sp.x + ox, z: sp.z + oz, yaw: sp.yaw, h: sp.seat, main: off === 0, by: null })
+        }
+      }
       // what the bot has to walk around
       room.updateMatrixWorld(true)
       for (const b of Object.values(built)) {
-        if (cat(b.item.type)?.wall || b.item.type === 'rug' || b.item.type === 'rug_round') continue
+        if (cat(b.item.type)?.wall || b.item.type === 'rug' || b.item.type === 'rug_round' || (b.item.type === 'game_console' && b.group.position.y > 0)) continue
         box3.setFromObject(b.group); boxes.push({ x0: box3.min.x, z0: box3.min.z, x1: box3.max.x, z1: box3.max.z })
       }
       grid = makeGrid(boxes)
@@ -183,7 +223,7 @@ export default function BotRoomView(props: ViewProps) {
     }
     const startStep = (now: number) => { bot.st = now; bot.steps[bot.si]?.start?.() }
     const finish = (now: number) => {
-      bot.mode = 'idle'; bot.steps = []; bot.spot = null; bot.until = now + rnd(700, 2000)
+      bot.mode = 'idle'; bot.steps = []; bot.spot = null; bot.until = now + rnd(3000, 7000)
       if (bot.next) { const n = bot.next; bot.next = null; go(n) }
     }
     /** stop right now (tests, the clock jumping): put everything back the way it was */
@@ -206,7 +246,7 @@ export default function BotRoomView(props: ViewProps) {
     // ---------- what it does at each thing, step by step
     function core(S: Step[], sp: Spot, b: B | undefined) {
       const T = b?.item.type || ''
-      const long = rnd(8, 16)
+      const long = rnd(16, 30)
       if (!sp.item) {
         // just hanging out in the middle of the room
         const r = Math.random()
@@ -226,6 +266,15 @@ export default function BotRoomView(props: ViewProps) {
           if (tv) S.push({ d: 1.1, props: ['remote'], pose: midway(click), at: once(() => { tv.state.on = true; say('tv_on') }, 0.55) })
           S.push({ d: long, props: tv ? ['remote'] : [], mood: 'happy', pose: (_u, t) => ({ spx: -0.15, sRx: -0.5, eR: -1.0, sRz: -0.1, nz: Math.sin(t / 1800) * 0.06, nx: Math.sin(t / 2600) * 0.05 }) })
           if (tv) S.push({ d: 1.0, exit: true, props: ['remote'], pose: midway(click), at: once(() => (tv.state.on = false), 0.55) })
+          break
+        }
+        case 'console': {
+          if (!b) break
+          const tv = nearest('tv', sp)
+          const lean = { spx: 0.4, nx: 0.25, sRx: -1.15, eR: -0.3, sLx: -0.6 }
+          S.push({ d: 1.1, pose: midway(lean), at: once(() => { b.state.taken = true; b.state.on = true; b.state.game = Math.floor(Math.random() * 3); b.state.since = performance.now(); if (tv) tv.state.on = true; say('console_on') }, 0.5) })
+          S.push({ d: long + 8, props: ['pad'], mood: 'happy', pose: (_u, t) => ({ sLx: -0.85, sRx: -0.85, eL: -1.3, eR: -1.3, sLz: 0.32, sRz: -0.32, spx: 0.14 + Math.max(0, Math.sin(t / 2300)) * 0.1, nx: 0.06, nz: Math.sin(t / 320) * 0.07, ny: Math.sin(t / 1900) * 0.08 }) })
+          S.push({ d: 1.0, exit: true, props: ['pad'], pose: midway(lean), at: once(() => { b.state.taken = false; b.state.on = false; if (tv) tv.state.on = false }, 0.5) })
           break
         }
         case 'computer': case 'game': {
@@ -311,13 +360,13 @@ export default function BotRoomView(props: ViewProps) {
       const top = sp.lie ? 0.66 : sp.seat > 0 ? sp.seat - HIP + 0.05 : sp.lift ?? 0
       if (mount) {
         // turn around, crouch, hop up
-        S.push({ d: 0.4, pose: () => CROUCH, start: () => (bot.yawTo = sp.yaw) })
-        S.push({ d: 0.6, moving: true, at: (u) => { const e = ease(u); bot.x = lerp(ap.x, sp.x, e); bot.z = lerp(ap.z, sp.z, e); bot.y = lerp(0, top, e) + bell(u) * 0.35 }, pose: (u) => (u < 0.55 ? TUCK : mix(TUCK, sp.seat > 0 ? SIT : STAND, (u - 0.55) / 0.45)), end: () => { bot.base = sp.seat > 0 ? 'sit' : 'stand'; bot.yTo = top } })
+        S.push({ d: 0.8, pose: () => CROUCH, start: () => (bot.yawTo = sp.yaw) })
+        S.push({ d: 0.95, moving: true, at: (u) => { const e = ease(u); bot.x = lerp(ap.x, sp.x, e); bot.z = lerp(ap.z, sp.z, e); bot.y = lerp(0, top, e) + bell(u) * 0.35 }, pose: (u) => (u < 0.55 ? TUCK : mix(TUCK, sp.seat > 0 ? SIT : STAND, (u - 0.55) / 0.45)), end: () => { bot.base = sp.seat > 0 ? 'sit' : 'stand'; bot.yTo = top } })
       }
       if (sp.lie) S.push({ d: 1.0, start: () => { bot.lieTo = 1; bot.base = 'lie' }, at: (u) => (bot.yTo = lerp(0.66, sp.lift ?? 0.86, u)) })
       core(S, sp, b)
       if (sp.lie) S.push({ d: 1.0, exit: true, start: () => { bot.lieTo = 0; bot.base = 'stand' }, at: (u) => (bot.yTo = lerp(sp.lift ?? 0.86, 0.66, u)) })
-      if (mount) S.push({ d: 0.55, exit: true, moving: true, start: () => { bot.base = 'stand'; bot.yawTo = sp.yaw }, at: (u) => { const e = ease(u); bot.x = lerp(sp.x, ap.x, e); bot.z = lerp(sp.z, ap.z, e); bot.y = lerp(top, 0, e) + bell(u) * 0.25 }, pose: (u) => (u < 0.6 ? TUCK : mix(TUCK, STAND, (u - 0.6) / 0.4)), end: () => { bot.y = 0; bot.yTo = 0 } })
+      if (mount) S.push({ d: 0.9, exit: true, moving: true, start: () => { bot.base = 'stand'; bot.yawTo = sp.yaw }, at: (u) => { const e = ease(u); bot.x = lerp(sp.x, ap.x, e); bot.z = lerp(sp.z, ap.z, e); bot.y = lerp(top, 0, e) + bell(u) * 0.25 }, pose: (u) => (u < 0.6 ? TUCK : mix(TUCK, STAND, (u - 0.6) / 0.4)), end: () => { bot.y = 0; bot.yTo = 0 } })
       return S
     }
     const arrive = (now: number) => {
@@ -325,7 +374,7 @@ export default function BotRoomView(props: ViewProps) {
       if (!sp) { finish(now); return }
       bot.mode = 'act'; bot.yawTo = sp.yaw; bot.v = 0
       bot.steps = script(sp); bot.si = 0; startStep(now)
-      if (!['tv', 'lamp', 'fish', 'music', 'sleep'].includes(sp.act)) say(sp.item || sp.act === 'dance' ? sp.act : 'idle')
+      if (!['tv', 'lamp', 'fish', 'music', 'sleep', 'console'].includes(sp.act)) say(sp.item || sp.act === 'dance' ? sp.act : 'idle')
     }
 
     // ---------- deciding what to do next
@@ -347,7 +396,7 @@ export default function BotRoomView(props: ViewProps) {
         if (cm.length) { go(cm[0]); say('walk'); return }
         if (!cm.length && now - bot.askedCoffee > 120000) { bot.askedCoffee = now; say('nocoffee') }
       }
-      const pool = spots.filter((s) => s.act !== 'lamp' && (night() || s.act !== 'nap' || roll < 0.3))
+      const pool = spots.filter((s) => s.act !== 'lamp' && (night() || s.act !== 'nap' || roll < 0.3) && !(s.seat > 0 && seats.some((q) => q.by && Math.hypot(q.x - s.x, q.z - s.z) < 0.3)))
       if (!pool.length || roll < 0.15) {
         go({ x: rnd(-3.5, 3.5), z: rnd(-3.5, 3.5), yaw: rnd(0, Math.PI * 2), face: 0, act: roll < 0.07 && !night() ? 'dance' : 'sit', item: '', seat: -1 })
       } else go(pool[Math.floor(Math.random() * pool.length)])
@@ -355,8 +404,10 @@ export default function BotRoomView(props: ViewProps) {
     }
 
     // ---------- screens: the TV, computers, the arcade
-    const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, t, x: c.getContext('2d')!, at: -1 } }
     const tex = { tv: mk(160, 90), pc: mk(160, 90), retro: mk(160, 120), game: mk(160, 120) }
+    // where the video shows through: this material clears the canvas to see-through, so the <video> under it shows
+    const HOLE = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.NoBlending })
+    let tvMode: TvMode = 'off', videoOn: Screen | null = null
     const draw = (k: keyof typeof tex, t: number) => {
       const T = tex[k]; if (T.at === t) return T.t; T.at = t
       const x = T.x, w = T.c.width, h = T.c.height
@@ -390,11 +441,173 @@ export default function BotRoomView(props: ViewProps) {
       T.t.needsUpdate = true; return T.t
     }
     const screens = (t: number) => {
+      const L = live.current
+      const con = Object.values(built).find((b) => b.item.type === 'game_console' && b.state.on)
+      let mode: TvMode = 'off'
+      videoOn = null
       for (const b of Object.values(built)) for (const s of b.screens) {
+        if (s.kind === 'tv') {
+          const on = !!b.state.on || !!L.tv?.power || !!con
+          let m: TvMode = !on ? 'off' : con ? 'console' : (L.tv?.channel ?? 0) === 0 ? 'weather' : 'video'
+          if (m === 'video' && !L.tvEl) m = 'weather'
+          if (mode === 'off' || m !== 'off') mode = m
+          s.mesh.material = m === 'video' ? HOLE : s.mat
+          if (m === 'video') { videoOn = s; continue }
+          if (m === 'console' && con) { if (conT.at !== t) { conT.at = t; drawConsole(conT.x, 320, 180, t, con.state.game ?? 0, con.state.since ?? t); conT.t.needsUpdate = true } s.mat.map = conT.t; s.mat.color.set('#ffffff') }
+          else if (m === 'weather') { if (t - wxT.at > 120) { wxT.at = t; drawWeather(wxT.x, 320, 180, t, L.tv?.weather ?? null); wxT.t.needsUpdate = true } s.mat.map = wxT.t; s.mat.color.set('#ffffff') }
+          else { s.mat.map = null; s.mat.color.set(s.off) }
+          s.mat.needsUpdate = true
+          continue
+        }
         const on = !!b.state.on
         if (on) { s.mat.map = draw(s.kind, t); s.mat.color.set('#ffffff') } else { s.mat.map = s.idle || null; s.mat.color.set(s.idle ? '#ffffff' : s.off) }
         s.mat.needsUpdate = true
       }
+      if (mode !== tvMode) {
+        if (tvMode === 'off' && L.tv?.power) faceTv()
+        tvMode = mode; L.onTv?.(mode)
+      }
+    }
+    /** turn the camera so the TV screen faces you */
+    const faceTv = () => {
+      const s = Object.values(built).flatMap((b) => b.screens).find((x) => x.kind === 'tv')
+      if (!s) return
+      s.mesh.updateMatrixWorld(); nrm.set(0, 0, 1).transformDirection(s.mesh.matrixWorld)
+      orbit.azTo = Math.atan2(nrm.x, nrm.z) + 0.35
+    }
+    // put the video right on the TV screen: a CSS homography maps the <video> onto the screen's 4 corners
+    const corner = new THREE.Vector3(), view = new THREE.Vector3(), nrm = new THREE.Vector3(), toCam = new THREE.Vector3()
+    const CORNERS: [number, number][] = [[-0.9, 0.49], [0.9, 0.49], [0.9, -0.49], [-0.9, -0.49]]
+    const placeVideo = () => {
+      const el = live.current.tvEl?.current
+      if (!el) return
+      const s = videoOn
+      if (!s) { el.style.display = 'none'; return }
+      s.mesh.updateMatrixWorld()
+      nrm.set(0, 0, 1).transformDirection(s.mesh.matrixWorld)
+      s.mesh.getWorldPosition(toCam); toCam.subVectors(camera.position, toCam)
+      if (nrm.dot(toCam) <= 0) { el.style.display = 'none'; return }
+      const r = cv.getBoundingClientRect(), pts: { x: number; y: number }[] = []
+      for (const [cx, cy] of CORNERS) {
+        corner.set(cx, cy, 0).applyMatrix4(s.mesh.matrixWorld)
+        view.copy(corner).applyMatrix4(camera.matrixWorldInverse)
+        if (view.z > -0.05) { el.style.display = 'none'; return }
+        corner.project(camera); pts.push({ x: ((corner.x + 1) / 2) * r.width, y: ((1 - corner.y) / 2) * r.height })
+      }
+      const W = 320, H = 180, [p0, p1, p2, p3] = pts
+      const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x, dx3 = p0.x - p1.x + p2.x - p3.x
+      const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y, dy3 = p0.y - p1.y + p2.y - p3.y
+      const den = dx1 * dy2 - dx2 * dy1
+      if (Math.abs(den) < 1e-6) { el.style.display = 'none'; return }
+      const g = (dx3 * dy2 - dx2 * dy3) / den, h = (dx1 * dy3 - dx3 * dy1) / den
+      const a = p1.x - p0.x + g * p1.x, b = p3.x - p0.x + h * p3.x, d = p1.y - p0.y + g * p1.y, e = p3.y - p0.y + h * p3.y
+      el.style.display = 'block'
+      el.style.transform = `matrix3d(${a / W},${d / W},0,${g / W},${b / H},${e / H},0,${h / H},0,0,1,0,${p0.x},${p0.y},0,1)`
+    }
+    // the sky outside: redrawn a few times a second so clouds drift and birds fly
+    let skyAt = 0
+    const sky = (t: number) => {
+      if (t - skyAt < 100) return; skyAt = t
+      const o = (window as unknown as { __zeetRoomHour?: number }).__zeetRoomHour, d = new Date()
+      drawSky(skyT.x, 256, 192, typeof o === 'number' ? o + 0.5 : d.getHours() + d.getMinutes() / 60, t, live.current.tv?.weather ?? null)
+      skyT.t.needsUpdate = true
+    }
+
+    const ALL_PROPS = Object.keys(rig.props) as Prop[]
+    // ---------- visiting bots: they come in the door, find a seat, hang out, and turn to whoever's talking
+    type Agent = { id: string; rig: ReturnType<typeof buildBot>; cur: J; x: number; z: number; yaw: number; y: number; v: number; gait: number; path: Pt[]
+      mode: 'walk' | 'sit' | 'stand'; seat: Seat | null; until: number; color: string; hb: THREE.Color; talking: boolean; hop: number }
+    const agents = new Map<string, Agent>()
+    const doorIn = (): Pt => {
+      const d = Object.values(built).find((b) => b.item.type === 'door')?.item
+      if (!d) return { x: 0, z: 0 }
+      const w = wallOf(d)
+      return { x: inRoom(w === 'left' ? d.x + 1 : w === 'right' ? d.x - 1 : d.x), z: inRoom(w === 'back' ? d.z + 1 : w === 'front' ? d.z - 1 : d.z) }
+    }
+    const seatAp = (q: Seat): Pt => ({ x: inRoom(q.x + Math.sin(q.yaw) * 0.8), z: inRoom(q.z + Math.cos(q.yaw) * 0.8) })
+    const guestGo = (a: Agent, first = false) => {
+      if (a.seat) a.seat.by = null
+      const free = seats.filter((q) => !q.by && !(q.main && bot.spot && Math.hypot(bot.spot.x - q.x, bot.spot.z - q.z) < 0.3))
+      free.sort((p, q) => (p.main ? 1 : 0) - (q.main ? 1 : 0) + (Math.random() - 0.5) * 0.8)
+      const q = first || Math.random() < 0.75 ? free[0] : undefined // just walked in: grab a seat
+      a.seat = q || null
+      if (q) q.by = a.id
+      const to = q ? seatAp(q) : { x: rnd(-3.5, 3.5), z: rnd(-3.5, 3.5) }
+      a.path = findPath(grid, { x: a.x, z: a.z }, to); a.mode = 'walk'; a.y = 0; a.hop = 0
+    }
+    const addGuest = (g: Guest) => {
+      const rig = buildBot(g.color, full(live.current.layout).accent)
+      rig.face.map = faces.look
+      scene.add(rig.root)
+      const p = doorIn()
+      const a: Agent = { id: g.id, rig, cur: { ...STAND }, x: p.x, z: p.z, yaw: 0, y: 0, v: 0, gait: 0, path: [], mode: 'stand', seat: null, until: 0, color: g.color, hb: new THREE.Color(g.color), talking: false, hop: 0 }
+      agents.set(g.id, a); guestGo(a, true)
+    }
+    const dropGuest = (id: string) => {
+      const a = agents.get(id); if (!a) return
+      if (a.seat) a.seat.by = null
+      scene.remove(a.rig.root); a.rig.root.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.() })
+      agents.delete(id)
+    }
+    /** who to look at: whoever is talking, else the closest bot */
+    const lookTarget = (a: { x: number; z: number; id?: string }): Pt | null => {
+      const others: { x: number; z: number; talking: boolean }[] = [{ x: bot.x, z: bot.z, talking: !!live.current.talking }, ...[...agents.values()].filter((o) => o.id !== a.id).map((o) => ({ x: o.x, z: o.z, talking: o.talking }))]
+      const near = others.filter((o) => Math.hypot(o.x - a.x, o.z - a.z) > 0.2)
+      return near.find((o) => o.talking) || near.sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0] || null
+    }
+    const guestTick = (a: Agent, now: number, dt: number, t: number) => {
+      const tgt: J = { ...(a.mode === 'sit' ? SIT : STAND) }
+      if (a.mode === 'walk') {
+        let wp = a.path[0]
+        while (wp && a.path.length > 1 && Math.hypot(wp.x - a.x, wp.z - a.z) < 0.12) { a.path.shift(); wp = a.path[0] }
+        const d = wp ? Math.hypot(wp.x - a.x, wp.z - a.z) : 0
+        if (!wp || (a.path.length <= 1 && d < 0.05)) {
+          if (a.seat) { a.mode = 'sit'; a.hop = now; a.x = a.seat.x; a.z = a.seat.z; a.yaw = a.seat.yaw } else a.mode = 'stand'
+          a.until = now + rnd(20000, 45000); a.v = 0
+        } else {
+          const diff = wrap(Math.atan2(wp.x - a.x, wp.z - a.z) - a.yaw)
+          a.yaw += diff * Math.min(1, dt * 4)
+          a.v += ((Math.abs(diff) > 1.2 ? 0 : 0.6) - a.v) * Math.min(1, dt * 3)
+          const st = Math.min(d, a.v * dt); a.x += ((wp.x - a.x) / d) * st; a.z += ((wp.z - a.z) / d) * st
+          a.gait += st * 8
+          const k = Math.min(1, a.v / 0.5), sn = Math.sin(a.gait)
+          Object.assign(tgt, { hLx: sn * 0.55 * k, hRx: -sn * 0.55 * k, kL: 0.08 + Math.max(0, -sn) * 0.75 * k, kR: 0.08 + Math.max(0, sn) * 0.75 * k, sLx: -sn * 0.45 * k, sRx: sn * 0.45 * k, eL: -0.45, eR: -0.45 })
+        }
+      } else {
+        if (now > a.until) {
+          // get up and go somewhere else
+          if (a.seat) { const ap = seatAp(a.seat); a.x = ap.x; a.z = ap.z }
+          guestGo(a)
+        }
+        const L = lookTarget(a)
+        if (L) {
+          const want = Math.atan2(L.x - a.x, L.z - a.z)
+          if (a.mode === 'stand') a.yaw += wrap(want - a.yaw) * Math.min(1, dt * 2)
+          tgt.ny = Math.max(-0.9, Math.min(0.9, wrap(want - a.yaw)))
+        }
+        tgt.spz = Math.sin(t / 2100 + a.x) * 0.03
+      }
+      // seated: hop up onto the seat
+      const top = a.mode === 'sit' && a.seat ? a.seat.h - HIP + 0.05 : 0
+      if (a.mode === 'sit') { const u = Math.min(1, (now - a.hop) / 900); a.y = lerp(0, top, ease(u)) + bell(u) * 0.3 } else a.y += (0 - a.y) * Math.min(1, dt * 8)
+      // talking: the mouth moves and the hands help
+      if (a.talking) Object.assign(tgt, { sRx: -0.6 + Math.sin(t / 260) * 0.25, eR: -1.1, sLx: -0.4 - Math.sin(t / 330) * 0.2, eL: -1.0, nx: Math.sin(t / 200) * 0.06 })
+      const k = 1 - Math.exp(-dt * (a.mode === 'walk' ? 12 : 6))
+      for (const key of JKEYS) a.cur[key] += (tgt[key] - a.cur[key]) * k
+      setJ(a.rig, a.cur)
+      a.rig.root.position.set(a.x, a.y, a.z); a.rig.root.rotation.y = a.yaw
+      for (const p of ALL_PROPS) a.rig.props[p].visible = false
+      let m: Mood = night() ? 'tired' : 'look'
+      if (t % 4300 < 140) m = 'blink'
+      if (a.talking && Math.floor(t / 130) % 2) m = 'talk'
+      else if (a.talking) m = 'happy'
+      if (a.rig.face.map !== faces[m]) { a.rig.face.map = faces[m]; a.rig.face.needsUpdate = true }
+      a.rig.heart.color.copy(a.hb).multiplyScalar(0.6 + 0.4 * Math.sin(t / 450))
+    }
+    const syncGuests = () => {
+      const want = live.current.guests || []
+      for (const id of [...agents.keys()]) if (!want.some((g) => g.id === id)) dropGuest(id)
+      for (const g of want) { const a = agents.get(g.id); if (!a) addGuest(g); else a.talking = g.talking }
     }
 
     // tests (and the curious) can peek at what the bot is up to
@@ -416,10 +629,13 @@ export default function BotRoomView(props: ViewProps) {
         tv: anyOn(['tv'], 'on') > 0, lamps: anyOn(LAMPS, 'on'), music: anyOn(['record_player'], 'playing') > 0,
         fed: Object.values(built).some((b) => (b.state.feedUntil || 0) > performance.now()), screen: anyOn(['desk', 'laptop_desk', 'retro_pc', 'gaming_rig', 'arcade'], 'on') > 0,
         path: bot.path.length, y: +bot.y.toFixed(2),
+        tvMode, console: Object.values(built).some((b) => b.item.type === 'game_console' && b.state.on), guests: [...agents.values()].map((a) => ({ id: a.id, mode: a.mode, sat: !!a.seat })),
+        grow: +(Object.values(built).find((b) => b.grow)?.grow?.scale.x ?? 0).toFixed(2), seats: seats.length,
       }),
       send: (type: string) => { const s = spotOf(type); if (!s) return false; reset(); const ap = approach(s); bot.x = ap.x; bot.z = ap.z + 0.01; go(s); return true },
       pos: () => ({ x: +bot.x.toFixed(2), z: +bot.z.toFixed(2), yaw: +bot.yaw.toFixed(2), v: +bot.v.toFixed(2), path: bot.path.map((p) => [+p.x.toFixed(2), +p.z.toFixed(2)]) }),
       tap: (type: string) => { const s = spotOf(type); if (s) interrupt(s, performance.now()); return !!s },
+      door: () => live.current.onDoor?.(),
       hour: (h: number) => { (window as unknown as { __zeetRoomHour?: number }).__zeetRoomHour = h; checkPhase(true) },
       focus: (on: boolean) => { orbit.follow = on; orbit.r = on ? 6.5 : 17; if (on) { orbit.az = bot.yaw; orbit.pol = 1.15 } if (!on) { orbit.tx = 0; orbit.tz = 0 } },
     }
@@ -462,6 +678,7 @@ export default function BotRoomView(props: ViewProps) {
           selBox.setFromObject(b.group)
         }
       } else {
+        orbit.azTo = null
         orbit.az -= (e.clientX - prev.x) * 0.008
         orbit.pol = Math.min(1.35, Math.max(0.35, orbit.pol - (e.clientY - prev.y) * 0.006))
       }
@@ -480,6 +697,7 @@ export default function BotRoomView(props: ViewProps) {
         if (live.current.decorating) live.current.onSelect(itemAt())
         else {
           const id = itemAt()
+          if (id && built[id]?.item.type === 'door' && live.current.onDoor) { live.current.onDoor(); return }
           const sp = id && (spots.find((p) => p.item === id) || (built[id]?.item.type === 'tv' ? spots.find((p) => p.act === 'tv') : undefined))
           if (sp) { interrupt(night() && (sp.act === 'nap' || sp.lie) ? { ...sp, act: 'sleep' } : sp, performance.now()); say('go') }
         }
@@ -497,12 +715,12 @@ export default function BotRoomView(props: ViewProps) {
     // ---------- the loop
     let raf = 0, last = performance.now()
     const headPos = new THREE.Vector3()
-    const ALL_PROPS = Object.keys(rig.props) as Prop[]
-    const tick = (now: number) => {
+        const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
       const dt = Math.min(0.25, (now - last) / 1000) // slow phones still walk at full speed; last = now
       const t = now
       if (orbit.follow) { orbit.tx += (bot.x - orbit.tx) * 0.08; orbit.tz += (bot.z - orbit.tz) * 0.08 }
+      if (orbit.azTo !== null) { const d = wrap(orbit.azTo - orbit.az); orbit.az += d * Math.min(1, dt * 3); if (Math.abs(d) < 0.01) orbit.azTo = null }
       placeCam()
       // cutaway: hide the walls between you and the room (and anything hanging on them)
       if (shell) {
@@ -540,13 +758,13 @@ export default function BotRoomView(props: ViewProps) {
           else {
             const diff = wrap(Math.atan2(dx, dz) - bot.yaw)
             const turning = Math.abs(diff) > 1.3 && bot.v < 0.25 // turn on the spot before setting off
-            bot.yaw += diff * Math.min(1, dt * (turning ? 5 : 7))
-            const vmax = night() ? 0.8 : 1.3
-            const vt = turning ? 0 : Math.min(vmax, rest * 1.8 + 0.2) * (Math.abs(diff) > 0.7 ? 0.45 : 1)
-            bot.v += (vt - bot.v) * Math.min(1, dt * 5)
+            bot.yaw += diff * Math.min(1, dt * (turning ? 3 : 4))
+            const vmax = night() ? 0.45 : 0.7
+            const vt = turning ? 0 : Math.min(vmax, rest * 1.2 + 0.15) * (Math.abs(diff) > 0.7 ? 0.45 : 1)
+            bot.v += (vt - bot.v) * Math.min(1, dt * 3)
             const step = Math.min(d, bot.v * dt); bot.x += (dx / d) * step; bot.z += (dz / d) * step
-            bot.gait += step * 6.5 + (turning ? dt * 7 : 0)
-            const a = Math.min(1, (bot.v + (turning ? 0.35 : 0)) / 0.7), s = Math.sin(bot.gait)
+            bot.gait += step * 8 + (turning ? dt * 5 : 0)
+            const a = Math.min(1, (bot.v + (turning ? 0.3 : 0)) / 0.55), s = Math.sin(bot.gait)
             Object.assign(tgt, {
               hLx: s * 0.55 * a, hRx: -s * 0.55 * a, kL: 0.08 + Math.max(0, -s) * 0.75 * a, kR: 0.08 + Math.max(0, s) * 0.75 * a,
               sLx: -s * 0.45 * a, sRx: s * 0.45 * a, eL: -0.45, eR: -0.45, bob: -Math.abs(Math.cos(bot.gait)) * 0.03 * a,
@@ -561,14 +779,14 @@ export default function BotRoomView(props: ViewProps) {
         step = bot.steps[bot.si]
         if (!step) finish(now)
         else {
-          const u = Math.min(1, (now - bot.st) / (step.d * 1000))
+          const u = Math.min(1, (now - bot.st) / (step.d * (step.moving ? 1000 : 1350)))
           Object.assign(tgt, step.pose?.(u, t) || {})
           step.at?.(u, t)
           mood = step.mood; held = step.props || []; tilt = step.tilt?.(u, t) ?? 0
           fast = !!step.moving
           if (u >= 1) { step.end?.(); bot.si++; if (bot.si >= bot.steps.length) finish(now); else startStep(now) }
         }
-        bot.yaw += wrap(bot.yawTo - bot.yaw) * Math.min(1, dt * 6)
+        bot.yaw += wrap(bot.yawTo - bot.yaw) * Math.min(1, dt * 3.5)
         if (!step?.moving) bot.y += (bot.yTo - bot.y) * Math.min(1, dt * 6)
       }
       bot.lie += (bot.lieTo - bot.lie) * Math.min(1, dt * 3)
@@ -581,7 +799,7 @@ export default function BotRoomView(props: ViewProps) {
       // tapped: wave back
       if (now < bot.wave) { tgt.sRz = 2.7; tgt.sRx = -0.2; tgt.eR = -0.4 + Math.sin(t / 90) * 0.5; mood = 'love' }
       // ease every joint toward where it wants to be
-      const k = 1 - Math.exp(-dt * (fast ? 22 : 9))
+      const k = 1 - Math.exp(-dt * (fast ? 14 : 5))
       for (const key of JKEYS) cur[key] += (tgt[key] - cur[key]) * k
       setJ(rig, cur)
       rig.root.position.set(bot.x, bot.y, bot.z); rig.root.rotation.y = bot.yaw; rig.root.rotation.x = -bot.lie * Math.PI / 2
@@ -596,7 +814,14 @@ export default function BotRoomView(props: ViewProps) {
       rig.heart.color.copy(heartBase).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t / (m === 'happy' || m === 'love' ? 180 : 450))))
       rig.tip.color.copy(heartBase).multiplyScalar(t % 2400 < 200 ? 1.6 : 0.8)
 
+      // ----- the gang's bots
+      syncGuests()
+      for (const a of agents.values()) guestTick(a, now, dt, t)
+      // the main bot looks at whoever's talking
+      if (bot.mode === 'idle' && now > bot.lookAt - 1500) { const talker = [...agents.values()].find((o) => o.talking); if (talker) { bot.look = { x: -0.05, y: Math.max(-0.9, Math.min(0.9, wrap(Math.atan2(talker.x - bot.x, talker.z - bot.z) - bot.yaw))) }; bot.lookAt = now + 1500 } }
+
       // ----- the things in the room
+      sky(t)
       const playing = Object.values(built).some((b) => b.item.type === 'record_player' && b.state.playing)
       for (const b of Object.values(built)) if (b.item.type === 'speaker') b.state.on = playing
       screens(t)
@@ -610,6 +835,16 @@ export default function BotRoomView(props: ViewProps) {
         const r = cv.getBoundingClientRect()
         bub.style.transform = `translate(${((headPos.x + 1) / 2) * r.width}px, ${((1 - headPos.y) / 2) * r.height}px) translate(-50%, -100%)`
       }
+      const els = live.current.guestEls?.current
+      if (els) {
+        const r = cv.getBoundingClientRect()
+        for (const a of agents.values()) {
+          const gb = els[a.id]; if (!gb) continue
+          a.rig.head.getWorldPosition(headPos); headPos.y += 0.85; headPos.project(camera)
+          gb.style.transform = `translate(${((headPos.x + 1) / 2) * r.width}px, ${((1 - headPos.y) / 2) * r.height}px) translate(-50%, -100%)`
+        }
+      }
+      placeVideo()
       renderer.render(scene, camera)
     }
     raf = requestAnimationFrame(tick)
@@ -617,6 +852,7 @@ export default function BotRoomView(props: ViewProps) {
     document.addEventListener('visibilitychange', vis)
 
     return () => {
+      for (const id of [...agents.keys()]) dropGuest(id)
       cancelAnimationFrame(raf); clearInterval(phaseTimer); ro.disconnect(); document.removeEventListener('visibilitychange', vis)
       cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); cv.removeEventListener('wheel', wheel)
       scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.() })

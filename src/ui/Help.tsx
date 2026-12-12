@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useBack } from '../lib/back'
 import { motion, AnimatePresence } from 'motion/react'
 import { createStore } from '../lib/store'
 import { helpFor, HELP, type HelpEntry } from '../lib/help'
@@ -36,6 +37,7 @@ export function HelpButton({ inCall }: { inCall?: boolean }) {
 /** listens for taps while help mode is on and explains what was tapped */
 export function HelpBubble() {
   const { on, bubble } = help.use()
+  useBack(on, () => setHelp(false))
   useEffect(() => {
     if (!on) return
     const eat = (e: Event) => {

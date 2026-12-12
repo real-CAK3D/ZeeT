@@ -15,7 +15,7 @@ export const TUCK: J = { ...STAND, hLx: -1.0, hRx: -1.0, kL: 1.4, kR: 1.4, sLx: 
 export const CROUCH: J = { ...STAND, hLx: -0.55, hRx: -0.55, kL: 1.0, kR: 1.0, bob: -0.1, sLx: 0.4, sRx: 0.4, spx: 0.2 }
 export const mix = (a: J, b: J, u: number): J => { const o = { ...a }; for (const k of JKEYS) o[k] = a[k] + (b[k] - a[k]) * u; return o }
 
-export type Prop = 'mug' | 'remote' | 'guitar' | 'book' | 'can' | 'food' | 'snack'
+export type Prop = 'mug' | 'remote' | 'guitar' | 'book' | 'can' | 'food' | 'snack' | 'pad'
 export type Mood = 'look' | 'blink' | 'happy' | 'sleep' | 'love' | 'tired' | 'talk' | 'wow'
 export type Rig = {
   root: THREE.Group; hips: THREE.Group; torso: THREE.Group; head: THREE.Group
@@ -128,6 +128,14 @@ export function buildBot(color: string, accent: string): Rig {
   const book = grp(torso, 0, 0.32, 0.34); book.rotation.x = -0.6
   for (const sx of [-1, 1]) { const pg = rb(book, 0.2, 0.26, 0.02, std(sx < 0 ? accent : '#3a6ee8', 0.7), sx * 0.1, 0, 0, 0.01); pg.rotation.y = sx * -0.3 }
   props.book = book
+  // a game controller, held in both hands in front of it
+  const pad = grp(torso, 0, 0.05, 0.36); pad.rotation.x = -0.5
+  const padM = std('#f3f0ff', 0.4)
+  rb(pad, 0.26, 0.05, 0.12, padM, 0, 0, 0, 0.025)
+  for (const sx of [-1, 1]) { const grip = rb(pad, 0.07, 0.05, 0.12, padM, sx * 0.1, -0.005, 0.06, 0.025); grip.rotation.y = sx * 0.3 }
+  for (const sx of [-1, 1]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 10), dark); st.position.set(sx * 0.05, 0.03, 0.02); pad.add(st) }
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.008), glow(accent)); pl.rotation.x = -Math.PI / 2; pl.position.set(0, 0.026, -0.03); pad.add(pl)
+  props.pad = pad
   for (const p of Object.values(props)) p.visible = false
 
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o as THREE.Mesh).castShadow) (o as THREE.Mesh).castShadow = !((o as THREE.Mesh).material instanceof THREE.MeshBasicMaterial) })

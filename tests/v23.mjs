@@ -1,4 +1,4 @@
-// v0.23/v0.24: bot brains, the 3D Bot Room, its key in the Swag shop, your own bot locked until then, ZeeT Bot's open room.
+// v0.23/v0.24: bot brains, the 3D Bot Room, its key in the Swag shop, your own bot locked until then, ZeeT Bot is the app helper (no room since v0.27).
 // Run: node tests/v23.mjs
 //  - it prints AGE_ME=<uid>: in SQL make that t_ user 2 days old with 5000 aura, then create G:/ZeeT-work/go-v23.txt
 import { chromium } from 'playwright'
@@ -88,12 +88,8 @@ try {
   await P.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:bot-room')))
   ok('locked door shows the key countdown', await vis(P.getByText(/Key shows up in \d+h/)))
   await P.screenshot({ path: SHOTS + '/2-locked.png' })
-  await P.getByRole('button', { name: 'Visit ZeeT Bot’s room' }).click()
-  ok('ZeeT Bot has his own room, no key', await vis(P.getByText('ZeeT Bot’s room')) && await vis(P.locator('.botroom-canvas canvas'), 20000))
-  ok('nobody can redecorate ZeeT Bot’s room', !(await vis(P.getByRole('button', { name: 'Decorate' }), 1500)))
-  await P.waitForTimeout(2500)
-  await P.screenshot({ path: SHOTS + '/2b-zeet-room.png' })
-  await P.getByRole('button', { name: 'Leave the Bot Room' }).click()
+  ok('ZeeT Bot is just the helper now: no room of his own', !(await vis(P.getByRole('button', { name: 'Visit ZeeT Bot’s room' }), 1500)))
+  await P.keyboard.press('Escape')
   const set = await rpc(P, 'zt_bot_set', { p_name: 'Bloop', p_face: null, p_vibe: null })
   ok('your own bot is locked before the key', /Unlock your own bot/.test(set.error || ''), set.error)
   const cmd = await rpc(P, 'zt_cmd_save', { p_name: 'slap', p_kind: 'reply', p_template: '{me} slapped {target}' })
@@ -140,7 +136,7 @@ try {
   await P.screenshot({ path: SHOTS + '/3-room.png' })
 
   // ---------- chat with your own bot in its room ----------
-  await P.getByRole('button', { name: 'Chat', exact: true }).click()
+  await P.getByRole('button', { name: /^Talk to / }).click()
   await tell(P, 'Message Bloop', 'my favorite game is Minecraft')
   await tell(P, 'Message Bloop', 'remember that I have a math test Friday')
   const mine = await brainRows(P, 'mine')

@@ -1,4 +1,5 @@
 // The Bot Studio: edit your bot's ZeeTScript files, test them right here, import templates, send them for a check.
+import { useBack } from '../lib/back'
 // Creators also get the Review tab for versions waiting to go live.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X, FilePlus2, Save, Play, Trash2, Send, BookOpen, FolderOpen, Package, Database, ShieldCheck, FileCode2, ChevronRight, Power, RotateCcw, Copy, DoorOpen } from 'lucide-react'
@@ -87,6 +88,7 @@ export function ZtsStudio() {
     if (dirty && !confirm('You have changes that aren\'t saved. Close anyway?')) return
     setOpen(false)
   }
+  useBack(open, () => { if (!document.querySelector('.zts-docs')) close() })
   // Esc / phone Back closes the Studio like every other screen (the docs close first if they're on top)
   useEffect(() => {
     if (!open) return

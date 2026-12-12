@@ -1,5 +1,6 @@
 // ZeeTScript docs viewer: page list, search, examples you can try, and the full block reference.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useBack } from '../lib/back'
 import { X, Search, Play, Copy, ChevronLeft, ChevronRight, Menu, FileCode2 } from 'lucide-react'
 import { DOCS, DOC_GROUPS, type DocPage } from '../lib/zts/docs'
 import { BLOCKS, run, type ZtsOut } from '../lib/zts/engine'
@@ -15,6 +16,7 @@ function findPage(q?: string): DocPage {
 
 export function ZtsDocs() {
   const [open, setOpen] = useState(false)
+  useBack(open, () => setOpen(false))
   const [page, setPage] = useState<DocPage>(DOCS[0])
   const [q, setQ] = useState('')
   const [nav, setNav] = useState(false)

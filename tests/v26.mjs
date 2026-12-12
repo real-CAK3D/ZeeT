@@ -1,10 +1,14 @@
 // v0.26: the bot moves like it means it. A face and accents, jointed arms and legs, hopping up onto seats,
 // the TV remote, lamps on and off, feeding the fish, mouse + keyboard, the record player, walking around furniture.
-// Runs in ZeeT Bot's room (no key needed), so no SQL handshake. Run: node tests/v26.mjs
+// Runs in your own room, furnished like ZeeT Bot's old one. SQL handshake:
+//  - ROOM_ME=<uid>: give that t_ user its Bot Room (zt_bot_home) and 60000 aura, then create G:/ZeeT-work/go-v26.txt
+// Run: node tests/v26.mjs
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
 import { passSignup } from './signup.mjs'
+import { waitGo, refresh, furnish } from './roomkit.mjs'
+const GO = 'G:/ZeeT-work/go-v26.txt'
 
 const PORT = 5208
 const SHOTS = 'G:/ZeeT-work/v26'
@@ -43,7 +47,12 @@ const J = (s) => JSON.stringify(s)
 
 try {
   const P = await user('Bot Mover')
-  await P.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { who: 'zeet' } })))
+  console.log('ROOM_ME=' + await P.evaluate(async () => (await import('/src/lib/app.ts')).app.get().userId))
+  await waitGo(GO)
+  await refresh(P)
+  const bad = await furnish(P)
+  ok('furnished the room', bad.length === 0, bad.join(' '))
+  await P.evaluate(() => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: {} })))
   await P.locator('.botroom-canvas canvas').waitFor({ timeout: 30000 })
   await P.waitForTimeout(1500)
   await B(P, 'hour', 14)

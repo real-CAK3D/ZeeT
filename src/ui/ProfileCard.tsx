@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useBack } from '../lib/back'
 import { SocialPreviews } from './SocialPreview'
 import { AnimatePresence, motion } from 'motion/react'
 import { sb, type Profile } from '../lib/supabase'
@@ -72,6 +73,7 @@ export function ProfileCardHost() {
 }
 
 function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
+  useBack(true, onClose)
   const s = app.use()
   const isMe = uid === s.userId
   const cached = isMe ? s.me : s.friends.find((f) => f.profile.id === uid)?.profile
