@@ -1,5 +1,5 @@
 // zt-daily: today's quote and joke for the bots to say. Fetched once a day (UTC) from ZenQuotes and icanhazdadjoke
-// (no user data is sent to either), checked against a word filter, and cached in zt_daily. Signed-in users only.
+// (no user data is sent to either), checked against a word filter, and cached in zt_daily_lines. Signed-in users only.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser(jwt)
   if (!u?.user) return json({ error: 'sign in' }, 401)
   const day = new Date().toISOString().slice(0, 10)
-  const { data: have } = await sb.from('zt_daily').select('day, quote, author, joke').eq('day', day).maybeSingle()
+  const { data: have } = await sb.from('zt_daily_lines').select('day, quote, author, joke').eq('day', day).maybeSingle()
   if (have) return json(have)
   const zq = await fetchJson('https://zenquotes.io/api/today')
   let quote = clean(zq?.[0]?.q), author = quote ? clean(zq?.[0]?.a, 60) : null
@@ -26,6 +26,6 @@ Deno.serve(async (req) => {
   for (let i = 0; i < 4 && !joke; i++) joke = clean((await fetchJson('https://icanhazdadjoke.com/', { accept: 'application/json' }))?.joke)
   if (!quote) author = null
   const row = { day, quote, author, joke }
-  await sb.from('zt_daily').upsert(row, { onConflict: 'day', ignoreDuplicates: true })
+  await sb.from('zt_daily_lines').upsert(row, { onConflict: 'day', ignoreDuplicates: true })
   return json(row)
 })
