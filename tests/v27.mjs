@@ -197,7 +197,7 @@ try {
   await Q.getByRole('button', { name: /Host/ }).click()
   ok('you’re in their room', await vis(Q.getByText('Host’s Bot Room'), 20000))
   await Q.locator('.botroom-canvas canvas').waitFor({ timeout: 30000 })
-  ok('no decorating someone else’s room', !(await vis(Q.getByRole('button', { name: 'Decorate' }), 1500)))
+  ok('no decorating someone else’s room', !(await vis(Q.getByRole('button', { name: /^Decorate/ }), 1500)))
   await B_(P, 'hour', 14)
   s = await until(P, (x) => x.guests.length === 1, 20000)
   ok('your gang’s bot walks into your room', s.guests.length === 1, J(s))

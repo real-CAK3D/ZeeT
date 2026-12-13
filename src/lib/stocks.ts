@@ -48,8 +48,9 @@ export async function loadHoldings(uid: string) {
   const { data } = await sb.from('zt_holdings').select('ticker,shares,cost').eq('user_id', uid)
   return (data as Holding[]) || []
 }
-export async function loadHistory(ticker: string) {
-  const { data } = await sb.rpc('zt_stock_history', { p_ticker: ticker })
+export type Range = 1 | 7 | 30 | 3650
+export async function loadHistory(ticker: string, days: Range = 30) {
+  const { data } = await sb.rpc('zt_stock_history', { p_ticker: ticker, p_days: days })
   return ((data as PricePoint[]) || []).map((p) => ({ at: p.at, price: +p.price }))
 }
 export async function loadMyTrades(uid: string) {
@@ -74,4 +75,36 @@ export async function trade(ticker: string, side: 'buy' | 'sell', shares: number
 export async function nameIsClean(t: string) {
   const { data } = await sb.rpc('zt_clean_name', { t })
   return data !== false
+}
+export type StockInfo = { ath: number | null; atl: number | null; week_ago: number | null; month_ago: number | null; trades: number; trades_today: number; holders: number; fees_earned: number | null }
+export async function loadInfo(ticker: string) {
+  const { data } = await sb.rpc('zt_stock_info', { p_ticker: ticker })
+  const d = (data || {}) as Record<string, unknown>
+  const n = (v: unknown) => (v == null ? null : +v)
+  return { ath: n(d.ath), atl: n(d.atl), week_ago: n(d.week_ago), month_ago: n(d.month_ago), trades: +(d.trades as number || 0), trades_today: +(d.trades_today as number || 0), holders: +(d.holders as number || 0), fees_earned: n(d.fees_earned) } as StockInfo
+}
+/** 7-day mini lines for the board, by ticker */
+export async function loadSparks() {
+  const { data } = await sb.rpc('zt_stock_sparks')
+  return new Map(((data as { ticker: string; pts: (number | string)[] }[]) || []).map((r) => [r.ticker, (r.pts || []).map(Number)]))
+}
+export type Tape = { ticker: string; side: 'buy' | 'sell' | 'ipo'; shares: number; price: number; at: string }
+/** the latest trades on the whole exchange, anonymous */
+export async function loadTape(limit = 15) {
+  const { data } = await sb.rpc('zt_stock_tape', { p_limit: limit })
+  return ((data as Tape[]) || []).map((t) => ({ ...t, price: +t.price, shares: +t.shares }))
+}
+/** the tickers you're watching (on this device) */
+const WATCH = 'zeet:zsx-watch'
+export const watchList = (): string[] => { try { return JSON.parse(localStorage.getItem(WATCH) || '[]') } catch { return [] } }
+export function toggleWatch(t: string) {
+  const l = watchList(), on = l.includes(t)
+  localStorage.setItem(WATCH, JSON.stringify(on ? l.filter((x) => x !== t) : [...l, t].slice(-50)))
+  return !on
+}
+/** how many shares you can afford right now (fee included), up to the 100-share limit */
+export function maxBuy(price: number, points: number) {
+  let lo = 0, hi = 100
+  while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (quote(price, 'buy', m).total <= points) lo = m; else hi = m - 1 }
+  return lo
 }

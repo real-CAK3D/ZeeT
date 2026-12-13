@@ -1788,3 +1788,42 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .holoed-face { aspect-ratio: 5 / 7; height: auto; min-height: 100%; }
 .holoed-banner { height: 96px; }
 .holo-flip__face--front > .holoed-face { position: relative; z-index: 1; background: transparent; }
+.pcard-outer, .pcard-outer * { touch-action: pan-y; }
+.pcard-outer button { touch-action: manipulation; }
+/* Bot Room: the bottom bar holds the room's actions (the top bar only has back, sound and Decorate & shop) */
+.botroom-top .btn .keep { white-space: nowrap; }
+.botroom-dock { display: flex; gap: 4px; padding: 6px 8px; background: var(--bg2); border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; justify-content: safe center; }
+.botroom-dock::-webkit-scrollbar { display: none; }
+.dock-btn { position: relative; flex: 0 0 auto; min-width: 58px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 8px; border-radius: 12px; border: 0; background: transparent; color: var(--sub, #b9b2cf); font: inherit; font-size: .7em; font-weight: 600; cursor: pointer; }
+.dock-btn svg { width: 20px; height: 20px; }
+.dock-btn.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text, #fff); }
+.dock-btn.live svg { color: #3ddc84; animation: mic-live 1.6s ease-in-out infinite; }
+@keyframes mic-live { 50% { transform: scale(1.15); } }
+.dock-btn .botroom-dot { position: absolute; top: 2px; right: 8px; }
+.dock-btn .botcare-dot { position: absolute; top: 6px; left: 50%; margin-left: 6px; }
+/* Gang page: the add options are big tappable cards */
+.gang-opt { width: 100%; text-align: left; gap: 12px; cursor: pointer; font: inherit; color: inherit; }
+.gang-opt .sub { display: block; }
+.gang-opt-ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 16%, transparent); flex: 0 0 auto; }
+.seg-dot { margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff4d6d; color: #fff; font-size: .72em; display: inline-grid; place-items: center; }
+/* ZSX extras: movers, search, sparklines, allocation bar, live tape, chart ranges */
+.zsx-movers { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.zsx-mover { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: inherit; cursor: pointer; border-left: 3px solid var(--zsx-up); }
+.zsx-mover.down { border-left-color: var(--zsx-down); }
+.zsx-mover b { font-size: 1.2em; letter-spacing: .04em; }
+.zsx-search { display: flex; align-items: center; gap: 8px; }
+.zsx-search .in { flex: 1; }
+.zsx-spark { width: 56px; height: 20px; flex: 0 0 auto; }
+.zsx-alloc { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; }
+.zsx-alloc span { min-width: 3px; }
+.zsx-tape { display: flex; flex-direction: column; gap: 2px; }
+.zsx-tape-row { display: flex; align-items: center; gap: 8px; padding: 5px 2px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-bottom: 1px solid var(--line); }
+.zsx-side { font-size: .66em; font-weight: 800; padding: 2px 6px; border-radius: 6px; min-width: 44px; text-align: center; }
+.zsx-side.buy { background: color-mix(in srgb, var(--zsx-up) 22%, transparent); color: var(--zsx-up); }
+.zsx-side.sell { background: color-mix(in srgb, var(--zsx-down) 22%, transparent); color: var(--zsx-down); }
+.zsx-side.ipo { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.zsx-range { align-self: flex-start; }
+.zsx-chartbox { position: relative; }
+.zsx-hilo { position: absolute; right: 4px; font-size: .66em; opacity: .6; pointer-events: none; }
+.zsx-hilo.hi { top: 2px; } .zsx-hilo.lo { bottom: 2px; }
+.iconbtn.on svg { fill: #facc15; color: #facc15; }

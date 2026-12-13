@@ -124,6 +124,38 @@ function ball(g: THREE.Object3D, r: number, m: THREE.Material, x: number, y: num
   const s = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(8, Math.round(seg * 0.75))), m); s.position.set(x, y, z); s.scale.set(sx, sy, sz); s.castShadow = true; g.add(s); return s
 }
 /** a leaf along +y with its face toward +z, arched back and folded a little along the middle */
+/** where a sweep's spine is at u: the point, the direction it runs, how thick it is */
+function spineAt(ctrl: number[][], u: number) {
+  const curve = new THREE.CatmullRomCurve3(ctrl.map((p) => V(p[0], p[1], p[2])), false, 'centripetal')
+  return { p: curve.getPoint(u), t: curve.getTangent(u).normalize(), r: radAt(ctrl, u) }
+}
+/** a real collar: a band with rounded edges that hugs the neck (axis = the neck's direction), plus a hanging charm.
+ *  side = how squashed the neck is sideways (same as the body sweep's side). Returns the charm's pivot so it can swing. */
+function collarBand(g: THREE.Object3D, at: THREE.Vector3, axis: THREE.Vector3, R: number, side: number, color: string, charm: 'tag' | 'bell', accent: string) {
+  const h = 0.013, t = 0.006
+  const prof = [V(R - 0.002, -h), V(R + t * 0.7, -h), V(R + t, -h * 0.55), V(R + t, h * 0.55), V(R + t * 0.7, h), V(R - 0.002, h)].map((v) => new THREE.Vector2(v.x, v.y))
+  const band = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), std(color, 0.45))
+  const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), axis.clone().normalize())
+  band.scale.set(side, 1, 1); band.quaternion.copy(q); band.position.copy(at); band.castShadow = true; g.add(band)
+  // stitched edge lines so it reads as a strap, not a tube
+  for (const y of [-h * 0.62, h * 0.62]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R + t * 1.02, 0.0012, 4, 48), std(new THREE.Color(color).multiplyScalar(0.6).getStyle(), 0.6))
+    ring.rotation.x = P / 2; ring.position.y = y; band.add(ring)
+  }
+  // the charm hangs from the front-bottom of the band, in the neck's front direction
+  const ax = axis.clone().normalize(), front = V(0, -ax.z, ax.y).normalize()
+  const pivot = new THREE.Group(); pivot.position.copy(at).addScaledVector(front, R + t); g.add(pivot)
+  const gold = std('#e9c46a', 0.25, { metalness: 0.85 })
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.007, 0.0016, 6, 16), gold); loop.position.y = -0.006; pivot.add(loop)
+  if (charm === 'bell') {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.014, 20, 14), gold); b.position.y = -0.02; pivot.add(b)
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.002, 0.004), std('#3a2a10', 0.6)); slot.position.set(0, -0.024, 0.012); pivot.add(slot)
+  } else {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 28), glow(accent)); disc.rotation.x = P / 2; disc.position.y = -0.026; pivot.add(disc)
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0018, 6, 28), gold); rim.position.y = -0.026; pivot.add(rim)
+  }
+  return pivot
+}
 function leafGeo(len: number, wid: number, curl = 0.25, heart = false) {
   const s = new THREE.Shape(); s.moveTo(0, 0)
   if (heart) { s.bezierCurveTo(wid * 1.25, -0.08 * len, wid * 1.0, len * 0.65, 0, len); s.bezierCurveTo(-wid * 1.0, len * 0.65, -wid * 1.25, -0.08 * len, 0, 0) }
@@ -739,14 +771,13 @@ function catBed(g: THREE.Group, x: PetCtx) {
     if (p.y > 0.2 && p.y < 0.25 && p.z > 0.25) cr = Math.max(cr, (p.z - 0.25) * 40)
     return blend(out3, cream, cr)
   })
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.083, 0.011, 12, 40), std('#ff4fa3', 0.5)); collar.position.set(0, 0.195, 0.155); collar.rotation.x = P / 2 - 0.55; cat.add(collar)
-  const bell = ball(cat, 0.016, std('#ffd36e', 0.2, { metalness: 0.9 }), 0, 0.155, 0.215, 1, 1, 1, 16)
+  const bell = collarBand(cat, V(0, 0.19, 0.172), V(0, 0.82, 0.57), 0.074, 1.1, '#ff4fa3', 'bell', x.accent)
   out.anim = (t) => {
     const pet = !!st.on, eat = bowl.anim(t, st.feedUntil || 0, 9000)
     const flick = pet ? Math.sin(t / 130) : eat ? Math.sin(t / 200) : Math.sin(t / 700) * (Math.sin(t / 3700) > 0.3 ? 1 : 0.3)
     for (let i = 0; i < TN; i++) { const k = Math.max(0, (i - 11) / (TN - 12)); tp[i].copy(base[i]); tp[i].y += k * k * (0.05 + (pet ? 0.03 : 0)) + k * k * Math.abs(flick) * 0.02; tp[i].x += k * k * flick * 0.05 }
     tail.update(tp)
-    bell.position.x = Math.sin(t / (pet ? 90 : 700)) * (pet ? 0.008 : 0.002)
+    bell.rotation.z = Math.sin(t / (pet ? 90 : 700)) * (pet ? 0.35 : 0.08)
     head.rotation.z = pet ? Math.sin(t / 400) * 0.15 : 0
     head.rotation.x = eat ? 0.5 + Math.max(0, Math.sin(t / 140)) * 0.2 : pet ? -0.28 + Math.sin(t / 150) * 0.04 : Math.sin(t / 2200) * 0.08
     head.rotation.y = eat ? 0.9 : pet ? 0 : Math.sin(t / 3100) * 0.5
@@ -776,25 +807,37 @@ function dogPet(g: THREE.Group, x: PetCtx) {
   const dog = new THREE.Group(); g.add(dog)
   const fur = vmat(0.72)
   const fm: THREE.Mesh[] = []
-  const body = sweep([[0, 0.37, -0.23, 0.05], [0, 0.375, -0.19, 0.09], [0, 0.37, -0.08, 0.1], [0, 0.36, 0.04, 0.105], [0, 0.37, 0.13, 0.115], [0, 0.4, 0.2, 0.095], [0, 0.45, 0.235, 0.07], [0, 0.5, 0.25, 0.06]], fur, { side: 0.8, n: 48, radial: 36 })
+  // body: deep chest, tucked waist, a neck that rises into the head
+  const spine = [[0, 0.355, -0.245, 0.045], [0, 0.365, -0.205, 0.088], [0, 0.37, -0.11, 0.094], [0, 0.365, -0.01, 0.092], [0, 0.37, 0.09, 0.108], [0, 0.385, 0.165, 0.106], [0, 0.43, 0.215, 0.082], [0, 0.49, 0.245, 0.066], [0, 0.535, 0.262, 0.058]]
+  const body = sweep(spine, fur, { side: 0.78, up: 1.04, n: 56, radial: 40 })
   dog.add(body); fm.push(body)
+  // legs: a shoulder or a thick thigh that grows out of the body, the right bends, and a rounded paw
+  const FRONT = [[0, 0.05, -0.012, 0.014], [0, 0.03, -0.004, 0.05], [0, -0.03, 0.006, 0.046], [0, -0.1, 0.004, 0.034], [0, -0.19, 0.004, 0.027], [0, -0.27, 0.01, 0.024], [0, -0.3, 0.02, 0.023], [0, -0.318, 0.03, 0.021]]
+  const REAR = [[0, 0.05, -0.01, 0.016], [0, 0.02, 0.0, 0.066], [0, -0.05, 0.03, 0.058], [0, -0.12, 0.034, 0.04], [0, -0.18, 0.0, 0.031], [0, -0.235, -0.03, 0.026], [0, -0.28, -0.02, 0.024], [0, -0.318, 0.004, 0.021]]
+  const PAW = (z0: number) => [[0, -0.318, z0 - 0.02, 0.014], [0, -0.322, z0 + 0.0, 0.028], [0, -0.323, z0 + 0.03, 0.031], [0, -0.322, z0 + 0.055, 0.024], [0, -0.32, z0 + 0.066, 0.008]]
+  const nail = std('#2a2026', 0.4)
   const legs = ([[-1, 1], [1, 1], [-1, -1], [1, -1]] as const).map(([sx, sz]) => {
-    const front = sz > 0, lg = new THREE.Group(); lg.position.set(sx * 0.052, 0.35, front ? 0.15 : -0.15); dog.add(lg)
-    // one smooth tapered leg each (no joint balls showing)
-    // the top tapers to a dome tucked inside the body, so no flat edge pokes out of the side
-    const pts = front ? [[0, 0.06, 0, 0.012], [0, 0.045, 0, 0.034], [0, 0.01, 0, 0.045], [0, -0.06, 0.004, 0.038], [0.004, -0.17, 0.01, 0.029], [0.006, -0.3, 0.014, 0.024], [0.006, -0.33, 0.02, 0.022]]
-      : [[0, 0.06, 0, 0.014], [0, 0.04, 0, 0.042], [0, 0.0, 0, 0.056], [0, -0.07, 0.02, 0.047], [0.005, -0.17, 0.05, 0.031], [0.006, -0.25, -0.01, 0.026], [0.006, -0.32, 0.004, 0.023]]
-    const leg = sweep(pts, fur, { n: 28, radial: 24, ref: V(0, 0, 1) }); lg.add(leg); fm.push(leg)
-    const pz = front ? 0.03 : 0.025
-    fm.push(ball(lg, 0.034, fur, 0.006, -0.328, pz, 0.95, 0.55, 1.35, 24))
-    for (const tx of [-0.014, 0, 0.014]) ball(lg, 0.008, std('#3a2a22', 0.6), 0.006 + tx, -0.335, pz + 0.042, 1, 0.8, 1, 10)
+    const front = sz > 0, lg = new THREE.Group(); lg.position.set(sx * (front ? 0.048 : 0.052), 0.34, front ? 0.13 : -0.155); dog.add(lg)
+    const leg = sweep(front ? FRONT : REAR, fur, { n: 36, radial: 28, side: front ? 0.86 : 0.74, ref: V(0, 0, 1) }); lg.add(leg); fm.push(leg)
+    const z0 = front ? 0.018 : -0.012
+    const paw = sweep(PAW(z0), fur, { n: 20, radial: 24, up: 0.55, side: 1.08 }); lg.add(paw); fm.push(paw)
+    for (const tx of [-0.016, -0.0055, 0.0055, 0.016]) { const n = ball(lg, 0.0045, nail, tx, -0.33, z0 + 0.06 - Math.abs(tx) * 0.5, 1, 0.7, 1.4, 8); n.castShadow = false }
     return lg
   })
-  const head = new THREE.Group(); head.position.set(0, 0.55, 0.27); dog.add(head)
+  // head: skull, a long muzzle, a lower jaw that opens when it pants (the tongue lives on the jaw)
+  const head = new THREE.Group(); head.position.set(0, 0.565, 0.29); dog.add(head)
   fm.push(ball(head, 0.08, fur, 0, 0, 0, 1.02, 0.95, 1.05, 40))
-  const muzzle = sweep([[0, -0.018, 0.035, 0.05], [0, -0.028, 0.09, 0.042], [0, -0.034, 0.135, 0.034], [0, -0.034, 0.152, 0.012]], fur, { side: 1.05, up: 0.85, n: 22, radial: 28 }); head.add(muzzle); fm.push(muzzle)
-  for (const sx of [-1, 1]) fm.push(ball(head, 0.03, fur, sx * 0.022, -0.05, 0.11, 1, 0.75, 1.3, 24))
-  ball(head, 0.016, std('#1a1418', 0.25), 0, -0.018, 0.152, 1.35, 0.9, 0.95, 20)
+  const muzzle = sweep([[0, -0.006, 0.03, 0.052], [0, -0.016, 0.085, 0.041], [0, -0.02, 0.128, 0.033], [0, -0.02, 0.148, 0.012]], fur, { side: 1.08, up: 0.78, n: 24, radial: 32 }); head.add(muzzle); fm.push(muzzle)
+  for (const sx of [-1, 1]) fm.push(ball(head, 0.024, fur, sx * 0.024, -0.036, 0.1, 1, 0.7, 1.4, 22)) // jowls
+  ball(head, 0.017, std('#1a1418', 0.22), 0, -0.012, 0.148, 1.3, 0.85, 0.9, 20)
+  for (const sx of [-1, 1]) ball(head, 0.004, std('#05040a', 0.5), sx * 0.007, -0.014, 0.163, 1, 0.7, 0.6, 8) // nostrils
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.046, 0.04); head.add(jaw)
+  const jawM = sweep([[0, 0.002, -0.01, 0.026], [0, -0.004, 0.035, 0.026], [0, -0.006, 0.075, 0.019], [0, -0.004, 0.096, 0.007]], fur, { side: 1.12, up: 0.5, n: 20, radial: 24 }); jaw.add(jawM); fm.push(jawM)
+  const mouthIn = ball(jaw, 0.024, std('#4a1626', 0.8), 0, 0.012, 0.055, 1.05, 0.45, 1.5, 20)
+  const tongueM = std('#f2709a', 0.45)
+  const tongue = sweep([[0, 0.012, 0.02, 0.011], [0, 0.014, 0.06, 0.015], [0, 0.012, 0.092, 0.016], [0, -0.006, 0.106, 0.016], [0, -0.024, 0.108, 0.014], [0, -0.034, 0.104, 0.008]], tongueM, { side: 1.0, up: 0.32, n: 26, radial: 20 })
+  jaw.add(tongue)
+  const groove = sweep([[0, 0.0142, 0.05, 0.0016], [0, 0.0132, 0.09, 0.0018], [0, -0.006, 0.109, 0.0018], [0, -0.024, 0.111, 0.0014]], std('#c84a74', 0.5), { n: 16, radial: 6 }); jaw.add(groove)
   const eyes = [-1, 1].map((sx) => {
     const e = new THREE.Group(); e.position.set(sx * 0.036, 0.018, 0.07); head.add(e)
     ball(e, 0.016, std(look.eye, 0.15), 0, 0, 0, 1, 1, 0.7, 20)
@@ -803,11 +846,15 @@ function dogPet(g: THREE.Group, x: PetCtx) {
     return e
   })
   for (const sx of [-1, 1]) fm.push(ball(head, 0.012, fur, sx * 0.034, 0.037, 0.066, 1.4, 0.45, 0.7, 16))
-  const tongue = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.04, 6, 16), std('#ff6f9a', 0.5)); tongue.scale.z = 0.35; tongue.position.set(0.008, -0.08, 0.115); tongue.rotation.x = 0.25; head.add(tongue)
-  const earM = std(look.ear ?? new THREE.Color(c).multiplyScalar(0.62).getStyle(), 0.8)
+  // floppy ears: thin, rounded leaves that hang from the top of the head
+  const earM = vmat(0.8)
+  const earC = C(look.ear ?? new THREE.Color(c).multiplyScalar(0.62).getStyle())
   const ears = [-1, 1].map((sx) => {
-    const ep = new THREE.Group(); ep.position.set(sx * 0.07, 0.045, -0.015); head.add(ep)
-    const e = ball(ep, 0.055, earM, sx * 0.012, -0.055, 0, 0.32, 1, 0.68, 28); e.rotation.z = sx * 0.12
+    const ep = new THREE.Group(); ep.position.set(sx * 0.07, 0.055, -0.01); ep.rotation.z = sx * 0.3; head.add(ep)
+    const e = sweep([[0, 0.006, 0, 0.018], [sx * 0.016, -0.018, 0.004, 0.036], [sx * 0.022, -0.055, 0.006, 0.04], [sx * 0.02, -0.092, 0.002, 0.03], [sx * 0.016, -0.108, 0, 0.01]], earM, { side: 0.3, n: 24, radial: 22, ref: V(0, 0, 1) })
+    ep.add(e)
+    const cols = new Float32Array(e.geometry.attributes.position.count * 3); for (let i = 0; i < cols.length; i += 3) cols.set([earC.r, earC.g, earC.b], i)
+    e.geometry.setAttribute('color', new THREE.BufferAttribute(cols, 3))
     return ep
   })
   const TN = 18
@@ -815,7 +862,7 @@ function dogPet(g: THREE.Group, x: PetCtx) {
   dog.add(tail.mesh); fm.push(tail.mesh)
   const tp = Array.from({ length: TN }, () => V())
   const setTail = (wag: number, up: number) => {
-    for (let i = 0; i < TN; i++) { const u = i / (TN - 1); tp[i].set(Math.sin(wag) * u * u * 0.12, 0.4 + u * 0.13 * up + u * u * 0.03, -0.23 - u * 0.1 + u * u * 0.04) }
+    for (let i = 0; i < TN; i++) { const u = i / (TN - 1); tp[i].set(Math.sin(wag) * u * u * 0.12, 0.39 + u * 0.13 * up + u * u * 0.03, -0.235 - u * 0.1 + u * u * 0.04) }
     tail.update(tp)
   }
   setTail(0, 1)
@@ -824,24 +871,22 @@ function dogPet(g: THREE.Group, x: PetCtx) {
     if (look.pat === 'spots') { const k = Math.sin(p.x * 61 + p.z * 23) * Math.sin(p.z * 47 - p.y * 37) + Math.sin(p.y * 29 + p.x * 41) * 0.4; return blend(B, spot, (k - 0.55) * 6) }
     let w = 0
     if (look.pat !== 'solid') {
-      if (p.z > 0.16 && p.y < 0.47 && p.y > 0.33 && Math.abs(p.x) < 0.07) w = Math.max(w, (n.z + 0.2) * 2)
-      if (p.y < 0.05) w = Math.max(w, (0.05 - p.y) * 60)
-      if (p.z > 0.36 && p.y < 0.53) w = Math.max(w, (0.53 - p.y) * 60)
+      if (p.z > 0.15 && p.y < 0.47 && p.y > 0.3 && Math.abs(p.x) < 0.07) w = Math.max(w, (n.z + 0.2) * 2)
+      if (p.y < 0.1) w = Math.max(w, smooth((0.1 - p.y) / 0.06))
+      if (p.z > 0.36 && p.y < 0.55) w = Math.max(w, (0.55 - p.y) * 50)
     }
     if (look.pat === 'husky') {
       if (n.y < -0.2) w = Math.max(w, (-0.2 - n.y) * 4)
       if (p.y < 0.2) w = Math.max(w, (0.2 - p.y) * 12)
-      if (p.z > 0.3 && p.y > 0.5 && p.y < 0.58 && n.z > 0.3) w = 1
+      if (p.z > 0.3 && p.y > 0.5 && p.y < 0.6 && n.z > 0.3) w = 1
     }
     let col = B
     if (look.pat === 'chest' && p.y > 0.42 && p.z < 0.15 && p.z > -0.18) col = blend(B, saddle, (n.y - 0.45) * 4)
     return blend(col, white, w)
   })
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.013, 12, 40), std('#ff4fa3', 0.5)); collar.position.set(0, 0.47, 0.235); collar.rotation.x = P / 2 - 0.35; dog.add(collar)
-  const tag = new THREE.Group(); tag.position.set(0, 0.41, 0.3); dog.add(tag)
-  const tagM = glow(accent)
-  cyl(tag, 0.017, 0.017, 0.006, tagM, 0, -0.012, 0, 20).rotation.x = P / 2
-  ball(tag, 0.006, std('#ffd36e', 0.25, { metalness: 0.9 }), 0, 0.006, 0, 1, 1, 1, 10)
+  // the collar sits round the base of the neck, the tag hangs off the front
+  const nk = spineAt(spine, 0.77)
+  const tag = collarBand(dog, nk.p, nk.t, radAt(spine, 0.77) * 1.02, 0.78, '#e8457f', 'tag', accent)
   out.anim = (t) => {
     const pet = !!st.on, eat = bowl.anim(t, st.feedUntil || 0, 9000)
     setTail(Math.sin(t / (pet || eat ? 70 : 240)) * (pet || eat ? 1 : 0.5), pet ? 1.2 : 1)
@@ -849,12 +894,16 @@ function dogPet(g: THREE.Group, x: PetCtx) {
     head.rotation.y = pet || eat ? 0 : Math.sin(t / 2600) * 0.6
     head.rotation.x = eat ? 0.8 + Math.max(0, Math.sin(t / 120)) * 0.15 : pet ? -0.25 : Math.sin(t / 1900) * 0.08
     dog.position.y = pet ? Math.abs(Math.sin(t / 160)) * 0.035 : 0
-    ears.forEach((e, k) => (e.rotation.z = (k ? -1 : 1) * (pet ? 0.3 + Math.sin(t / 120) * 0.18 : 0.04 + Math.sin(t / 1300 + k) * 0.04)))
-    const pant = pet || eat || Math.sin(t / 5000) > 0.6
-    tongue.visible = pant && !eat; tongue.scale.y = 1 + Math.sin(t / 110) * 0.2
-    body.scale.y = 1 + (pant ? Math.sin(t / 110) * 0.02 : Math.sin(t / 1100) * 0.01)
-    tag.rotation.x = Math.sin(t / (pet ? 100 : 900)) * (pet ? 0.4 : 0.08)
-    legs.forEach((lg, k) => (lg.rotation.x = pet ? Math.sin(t / 160 + k * P) * 0.1 : 0))
+    ears.forEach((e, k) => (e.rotation.z = (k ? -1 : 1) * (pet ? 0.32 + Math.sin(t / 120) * 0.16 : 0.18 + Math.sin(t / 1300 + k) * 0.04)))
+    // panting: the jaw drops, the tongue rides out with it; mouth shut otherwise
+    const pant = pet || Math.sin(t / 5000) > 0.4
+    const open = eat ? 0.22 + Math.max(0, Math.sin(t / 140)) * 0.18 : pant ? 0.26 + Math.sin(t / 105) * 0.05 : 0.02
+    jaw.rotation.x += (open - jaw.rotation.x) * 0.2
+    tongue.visible = pant && !eat; groove.visible = tongue.visible; mouthIn.visible = jaw.rotation.x > 0.08
+    tongue.scale.set(1, 1, 1 + (pant ? Math.sin(t / 105) * 0.05 : 0))
+    body.scale.y = 1 + (pant ? Math.sin(t / 105) * 0.015 : Math.sin(t / 1100) * 0.01)
+    tag.rotation.x = Math.sin(t / (pet ? 100 : 900)) * (pet ? 0.45 : 0.08) + (eat ? 0.6 : 0)
+    legs.forEach((lg, k) => (lg.rotation.x = pet ? Math.sin(t / 160 + k * P) * 0.08 : 0))
     eyes.forEach((e) => e.scale.set(1, Math.sin(t / 3100) > 0.97 ? 0.12 : pet ? 0.45 : 1, 1))
   }
 }

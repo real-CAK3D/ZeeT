@@ -4,10 +4,12 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-13.2'
+export const LEGAL_VERSION = '2026-12-13.3'
 export const LEGAL_UPDATED = 'December 13, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Voice in Bot Rooms: if you tap Talk, your mic goes directly to the people in that room (peer-to-peer, like calls). It is never sent to or recorded by our servers, and you can mute or leave voice any time.',
+  'Stonks live trades: the exchange now shows the latest trades (ticker, buy or sell, how many shares, price and when) without ever saying who traded, plus how many people hold each stock. A company owner can see the fees their company has earned them.',
   'The ZeeT Stock Exchange (Stonks): pretend companies and shares traded with aura only. Your company name, ticker and blurb, and each stock’s price and volume are visible to other users; your shares and trades are private to you. It is not real investing and nothing can be cashed out.',
   'Drip market prices now have to sit between half and double a badge’s market value (the average of its last 10 sales).',
   'Bot care side quests: we save which care jobs you did for your bot each day and which rewards you claimed, so we can give you the right aura.',
@@ -162,7 +164,7 @@ export function Privacy() {
           <b>Account:</b> a private sign-in ID, and if you set one, a scrambled (hashed) version of your password. We never see your actual password.
         </li>
         <li>
-          <b>Your activity in the app:</b> friends, blocks, rooms and groups you're in, board posts and reactions, event RSVPs, aura, XP, streaks, drip you own, gifts, roles and badges, badge votes you cast, scratch-off tickets and what they won, what you put into the pot (monthly pool), your Stonks company (its name, ticker and blurb, shown to everyone), and your shares and trades (only you can see them; others just see each stock's price and how many shares traded), how many minutes you spend in calls, and how many minutes a day you have the app open (used for streaks, rewards and badges like Day One).
+          <b>Your activity in the app:</b> friends, blocks, rooms and groups you're in, board posts and reactions, event RSVPs, aura, XP, streaks, drip you own, gifts, roles and badges, badge votes you cast, scratch-off tickets and what they won, what you put into the pot (monthly pool), your Stonks company (its name, ticker and blurb, shown to everyone), and your shares and trades (only you can see them; others see each stock's price, how many shares traded, how many people hold it, and a list of recent trades that never says who made them), how many minutes you spend in calls, and how many minutes a day you have the app open (used for streaks, rewards and badges like Day One).
         </li>
         <li>
           <b>Saved messages (safety records):</b> a copy of every private message and every room chat message is saved on our servers for <b>90 days</b>, including disappearing messages. We save the text, who sent it, who it went to and when. Photos and voice notes are saved only as a note that one was sent, not the photo or audio itself. These records are put together into one file per day. Only staff with the "read transcripts" permission (admins and creators) can search or read them, only to check reports and stop abuse, and every search and download is logged so staff can't snoop without it showing. After 90 days they're deleted automatically.
@@ -177,7 +179,7 @@ export function Privacy() {
           <b>Now playing:</b> what you're playing or listening to (if you turn it on), your Steam ID and Discord user ID if you link them, and your own Steam key or Spotify app ID if you add them (only you can read those).
         </li>
         <li>
-          <b>Your bot and its Bot Room:</b> your bot's name, look and level, the commands you make or add from the command board, the ZeeTScript code you write, and what your bot remembers about you from its chat (you can see and delete those in its Memory tab). Also your room's layout and what you've bought for it, and room chat with your gang: those messages stay in the room for 3 days and are also kept in the 90-day safety record above. Bot care side quests save which care jobs you did each day (like oiling your bot or feeding a pet) and which rewards you claimed, so the right aura gets paid. Who's in a Bot Room right now is shown to the others there, not saved. In first person, your phone's motion sensor is only read on your device. The others in the room just get where your bot is standing and which way it's looking, live, and that isn't saved either.
+          <b>Your bot and its Bot Room:</b> your bot's name, look and level, the commands you make or add from the command board, the ZeeTScript code you write, and what your bot remembers about you from its chat (you can see and delete those in its Memory tab). Also your room's layout and what you've bought for it, and room chat with your gang: those messages stay in the room for 3 days and are also kept in the 90-day safety record above. Bot care side quests save which care jobs you did each day (like oiling your bot or feeding a pet) and which rewards you claimed, so the right aura gets paid. Who's in a Bot Room right now is shown to the others there, not saved. In first person, your phone's motion sensor is only read on your device. The others in the room just get where your bot is standing and which way it's looking, live, and that isn't saved either. If you tap Talk, your voice goes directly to the others in that room (peer-to-peer, like calls) and is never sent to or recorded by our servers.
         </li>
         <li>
           <b>The command board:</b> commands you share, their status, a note if staff turn one down, and which staff member checked it.

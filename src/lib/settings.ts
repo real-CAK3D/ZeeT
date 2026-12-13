@@ -61,6 +61,8 @@ export type Settings = {
   /** ZeeT Bot pops up in the corner with tips */
   buddy: boolean
   clickSparks: boolean
+  /** which tap animation plays: one look, or 'mix' for a different one each tap */
+  tapStyle?: 'sparks' | 'stars' | 'ring' | 'pop' | 'comet' | 'mix'
   /** the walking ZeeT Bot helper */
 }
 
@@ -117,6 +119,7 @@ export const defaultSettings: Settings = {
   showHelp: true,
   buddy: true,
   clickSparks: true,
+  tapStyle: 'mix',
 }
 
 const persisted = saved<Settings>('settings', defaultSettings)

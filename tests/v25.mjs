@@ -60,7 +60,7 @@ try {
 
   // ---------- the shop lives in Decorate ----------
   await openRoom(P)
-  await P.getByRole('button', { name: 'Decorate' }).click()
+  await P.getByRole('button', { name: /^Decorate/ }).click()
   ok('room shop shows', await vis(P.getByText('Room shop')))
   ok('shows your aura', await vis(P.locator('.botroom-aura', { hasText: '3,000' })))
   ok('starter stuff is free to add', await vis(P.getByRole('button', { name: 'Add Couch' })))

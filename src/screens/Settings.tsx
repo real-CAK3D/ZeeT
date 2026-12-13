@@ -25,6 +25,7 @@ import { NowPlayingEditor } from '../ui/NowPlaying'
 import { SupportCenter } from '../ui/Support'
 import { IdeasCenter } from '../ui/Ideas'
 import { Ico } from '../ui/icons'
+import { TAP_LOOKS } from '../fx/Sparks'
 import { HoloEditor } from '../ui/HoloEditor'
 import { ImageCropper } from '../ui/ImageCropper'
 import { StatusEditor, StatusLine } from '../ui/StatusEditor'
@@ -573,9 +574,16 @@ function LookSec() {
       <Row title="Holo shine" desc="The rainbow foil on profile cards. Turn it off if it's distracting">
         <Toggle on={s.holoShine !== false} onChange={(v) => settings.set({ holoShine: v })} />
       </Row>
-      <Row title="Tap sparks" desc="A little burst of sparks wherever you tap">
+      <Row title="Tap effects" desc="A little burst wherever you tap (not when you swipe or scroll)">
         <Toggle on={s.clickSparks !== false} onChange={(v) => settings.set({ clickSparks: v })} />
       </Row>
+      {s.clickSparks !== false && (
+        <div className="row wrap" role="radiogroup" aria-label="Tap effect look" style={{ gap: 6 }}>
+          {([['mix', 'Mix it up'], ...Object.entries(TAP_LOOKS).map(([k, v]) => [k, v.name])] as [string, string][]).map(([k, n]) => (
+            <button key={k} role="radio" aria-checked={(s.tapStyle || 'mix') === k} className={'chip small' + ((s.tapStyle || 'mix') === k ? ' on' : '')} onClick={() => settings.set({ tapStyle: k as never })}>{n}</button>
+          ))}
+        </div>
+      )}
       <Row title="Bug button" desc="Hold the help button in the dock (or use help mode) to report a problem. Also in Support">
         <Toggle on={s.showBug !== false} onChange={(v) => settings.set({ showBug: v })} />
       </Row>

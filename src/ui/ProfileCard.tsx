@@ -85,6 +85,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const [tab, setTab] = useState<'about' | 'badges' | 'gifts'>('about')
   const [flipped, setFlipped] = useState(false)
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
+  const swiped = useRef(0)
   const anim = settings.use((x) => x.animations)
 
   const load = () => {
@@ -461,14 +462,22 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         exit={{ y: 40, scale: 0.9, opacity: 0 }}
         transition={{ type: 'spring', damping: 20, stiffness: 260 }}
         onClick={(e) => e.stopPropagation()}
-        // swipe sideways to flip the card
+        // swipe sideways to flip the card. Flips as soon as the swipe is clear (during the move), because phones can
+        // cancel the touch before the finger lifts. CSS gives the card touch-action: pan-y so sideways drags reach us.
         onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY, t: performance.now() } }}
-        onPointerUp={(e) => {
-          const s0 = swipe.current; swipe.current = null
+        onPointerMove={(e) => {
+          const s0 = swipe.current
           if (!s0) return
           const dx = e.clientX - s0.x, dy = e.clientY - s0.y
-          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - s0.t < 700) { sfx('tick'); setFlipped((v) => !v) }
+          if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) { swipe.current = null; return }
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            swipe.current = null; swiped.current = performance.now(); sfx('whoosh'); setFlipped((v) => !v)
+          }
         }}
+        onPointerUp={() => { swipe.current = null }}
+        // a swipe that ends over a button shouldn't also press it
+        onClickCapture={(e) => { if (performance.now() - swiped.current < 500) { e.stopPropagation(); e.preventDefault() } }}
+        onPointerCancel={() => { swipe.current = null }}
       >
         <HoloFlip
           front={front}

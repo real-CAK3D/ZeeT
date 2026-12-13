@@ -71,7 +71,7 @@ try {
   ok('it starts with the door and 3 basics', types[0] === 'door' && types.length === 4 && !types.includes('game_console'), types.join(','))
 
   // ---------- the shop: holiday stuff only in season ----------
-  await P.getByRole('button', { name: 'Decorate' }).click()
+  await P.getByRole('button', { name: /^Decorate/ }).click()
   await P.getByRole('tab', { name: 'Holiday' }).click()
   ok('Christmas stuff is in the shop now', await vis(P.getByRole('button', { name: 'Buy Christmas tree' })))
   const pumpkin = P.locator('.botroom-tile', { hasText: 'Jack-o’-lantern' })

@@ -72,7 +72,7 @@ try {
 
   // ---------- the room, with the ZeeT Station from the shop ----------
   await openRoom()
-  await P.getByRole('button', { name: 'Decorate' }).click()
+  await P.getByRole('button', { name: /^Decorate/ }).click()
   await P.getByRole('tab', { name: 'Tech' }).click()
   ok('the ZeeT Station is in the shop for 1,500', await vis(P.getByRole('button', { name: 'Buy ZeeT Station' }).filter({ hasText: '1,500' })))
   await P.getByRole('button', { name: 'Cancel decorating' }).click()

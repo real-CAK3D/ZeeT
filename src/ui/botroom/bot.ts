@@ -353,8 +353,12 @@ export class LiveFace {
     this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4
   }
   /** t = ms clock, dt = seconds since last call, talking = the mouth moves with speech, look = where to look (-1..1) */
-  update(t: number, dt: number, mood: Mood, talking = false, look?: { x: number; y: number }) {
+  update(t: number, dt: number, mood: Mood, talking: boolean | number = false, look?: { x: number; y: number }) {
+    dt = Math.max(0, Math.min(0.1, dt || 0)) // a backwards or huge step would throw the easing off
     const rnd = (a: number, b: number) => a + Math.random() * (b - a)
+    // a number is a live voice level (0..1) from the mic: the mouth follows the real voice
+    const voice = typeof talking === 'number' ? talking : -1
+    talking = voice >= 0 ? voice > 0.04 : talking
     if (mood === 'talk') { talking = true; mood = 'look' }
     if (mood === 'blink') { if (this.blink <= 0) this.blinkAt = t; mood = 'look' }
     const tgt: FaceP = { ...FACE_BASE, ...FACE_T[mood] }
@@ -364,7 +368,13 @@ export class LiveFace {
     for (const k of ['mw', 'mc', 'ma'] as const) p[k] += (tgt[k] - p[k]) * km
     // speech: syllables of different sizes, with tiny pauses
     let mo = tgt.mo
-    if (talking && mood !== 'sleep') {
+    if (voice >= 0 && mood !== 'sleep') {
+      if (voice > 0.04) {
+        mo = 0.1 + Math.min(1, voice * 1.4) * 0.8
+        p.ma += (1 - p.ma) * km
+        p.mw += (0.5 + Math.min(1, voice) * 0.3 - p.mw) * km
+      }
+    } else if (talking && mood !== 'sleep') {
       const syl = Math.abs(Math.sin(t / 95) * 0.6 + Math.sin(t / 53 + 1.3) * 0.35 + Math.sin(t / 211) * 0.25)
       mo = Math.sin(t / 777) > 0.85 ? 0.05 : 0.15 + syl * 0.7
       p.ma += (1 - p.ma) * km

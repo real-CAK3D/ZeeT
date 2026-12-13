@@ -36,6 +36,8 @@ export type ViewProps = {
   onAct: (act: Say, byYou?: boolean) => void
   bubble: React.RefObject<HTMLDivElement | null>
   talking?: boolean
+  /** live voice levels (0..1) by user id, when the gang is talking out loud */
+  voice?: React.RefObject<Record<string, number>>
   /** 0..1: how grown the plants are (they grow a bit every day) */
   grow?: number
   /** the TV as you set it with the remote: which channel, and whether you turned it on yourself */
@@ -735,7 +737,7 @@ export default function BotRoomView(props: ViewProps) {
       const top = a.mode === 'sit' && a.seat ? a.seat.h - HIP + 0.05 : 0
       if (a.mode === 'sit') { const u = Math.min(1, (now - a.hop) / 900); a.y = lerp(0, top, ease(u)) + bell(u) * 0.3 } else a.y += (0 - a.y) * Math.min(1, dt * 8)
       // talking: the mouth moves and the hands help
-      if (a.talking) Object.assign(tgt, { sRx: -0.6 + Math.sin(t / 260) * 0.25, eR: -1.1, sLx: -0.4 - Math.sin(t / 330) * 0.2, eL: -1.0, nx: Math.sin(t / 200) * 0.06 })
+      if (a.talking || (live.current.voice?.current?.[a.id] ?? 0) > 0.08) Object.assign(tgt, { sRx: -0.6 + Math.sin(t / 260) * 0.25, eR: -1.1, sLx: -0.4 - Math.sin(t / 330) * 0.2, eL: -1.0, nx: Math.sin(t / 200) * 0.06 })
       // an emote: stand up (or stop) and do it
       const ge = emoteOf(a.id)
       let gm: Mood | null = null, gDy = 0, gYaw = 0
@@ -755,7 +757,8 @@ export default function BotRoomView(props: ViewProps) {
       for (const p of ALL_PROPS) a.rig.props[p].visible = false
       let m: Mood = night() ? 'tired' : 'look'
       if (gm) m = gm
-      a.face.update(t, dt, m, a.talking && !gm)
+      const al = live.current.voice?.current?.[a.id] ?? 0
+      a.face.update(t, dt, m, gm ? false : al > 0.04 ? al : a.talking)
       a.rig.heart.color.copy(a.hb).multiplyScalar(0.6 + 0.4 * Math.sin(t / 450))
     }
     const syncGuests = () => {
@@ -789,6 +792,8 @@ export default function BotRoomView(props: ViewProps) {
       send: (type: string) => { const s = spotOf(type); if (!s) return false; reset(); const ap = approach(s); bot.x = ap.x; bot.z = ap.z + 0.01; go(s); return true },
       pos: () => ({ x: +bot.x.toFixed(2), z: +bot.z.toFixed(2), yaw: +bot.yaw.toFixed(2), v: +bot.v.toFixed(2), path: bot.path.map((p) => [+p.x.toFixed(2), +p.z.toFixed(2)]) }),
       walkTo: (p: { x: number; z: number }) => walkTo(p.x, p.z),
+      /** live voice levels by user id (0..1) */
+      voice: () => ({ ...(live.current.voice?.current || {}) }),
       fpv: () => ({ on: fp.on, yaw: +fp.yaw.toFixed(2), pitch: +fp.pitch.toFixed(2), cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], headNy: +cur.ny.toFixed(2), bot: [+bot.x.toFixed(2), +bot.z.toFixed(2)], guests: [...agents.values()].map((a) => ({ id: a.id, x: +a.x.toFixed(2), z: +a.z.toFixed(2), ny: +a.cur.ny.toFixed(2), ctl: !!a.ctl })) }),
       /** where an item shows on screen (tests tap it) */
       screen: (type: string) => { const b = Object.values(built).find((x) => x.item.type === type); if (!b) return null; const v = new THREE.Box3().setFromObject(b.group).getCenter(new THREE.Vector3()).project(camera); const r = renderer.domElement.getBoundingClientRect(); if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) return null; return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } },
@@ -925,7 +930,7 @@ export default function BotRoomView(props: ViewProps) {
       if (on && mine) {
         const o = live.current.fpvOri?.current
         // a flick keeps gliding after you let go, then slows down
-        const fdt = Math.min(0.1, (now - (fp.last || now)) / 1000); fp.last = now
+        const fdt = Math.max(0, Math.min(0.1, (now - (fp.last || now)) / 1000)); fp.last = now
         if (!fp.dragging && (Math.abs(fp.vy) > 0.001 || Math.abs(fp.vp) > 0.001)) {
           const k = Math.exp(-fdt * 4), dy = fp.vy * fdt, dp = fp.vp * fdt
           if (o) { fp.cal = (fp.cal ?? 0) + dy; fp.pOff = Math.max(-1.2, Math.min(1.2, fp.pOff + dp)) } else { fp.yaw += dy; fp.pitch = Math.max(-1.1, Math.min(1.1, fp.pitch + dp)) }
@@ -1034,9 +1039,19 @@ export default function BotRoomView(props: ViewProps) {
     // ---------- the loop
     let raf = 0, last = performance.now()
     const headPos = new THREE.Vector3()
+    // put a speech bubble over a projected point. Measured against the bubble's own parent (not the canvas), so it stays
+    // put when the screen rotates or the header moves, and kept inside the room so it never runs off the edge.
+    const placeBubble = (el: HTMLElement, p: THREE.Vector3) => {
+      const r = cv.getBoundingClientRect(), par = (el.offsetParent as HTMLElement | null)?.getBoundingClientRect() ?? r
+      const bw = el.offsetWidth, bh = el.offsetHeight
+      let x = r.left - par.left + ((p.x + 1) / 2) * r.width, y = r.top - par.top + ((1 - p.y) / 2) * r.height
+      x = Math.min(Math.max(x, r.left - par.left + bw / 2 + 6), r.right - par.left - bw / 2 - 6)
+      y = Math.min(Math.max(y, r.top - par.top + bh + 8), r.bottom - par.top - 8)
+      el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`
+    }
         const tick = (now: number) => {
       raf = requestAnimationFrame(tick)
-      const dt = Math.min(0.1, (now - last) / 1000); last = now // (this used to sit inside the comment, so every frame counted as 0.25 s and the bot zoomed around)
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now // (this used to sit inside the comment, so every frame counted as 0.25 s and the bot zoomed around)
       const t = now
       if (orbit.follow) { orbit.tx += (bot.x - orbit.tx) * 0.08; orbit.tz += (bot.z - orbit.tz) * 0.08 }
       if (orbit.azTo !== null) { const d = wrap(orbit.azTo - orbit.az); orbit.az += d * Math.min(1, dt * 3); if (Math.abs(d) < 0.01) orbit.azTo = null }
@@ -1149,7 +1164,8 @@ export default function BotRoomView(props: ViewProps) {
       const bm = live.current.botMood
       const rest: Mood = bm === 'sad' ? 'sad' : bm === 'grumpy' || bm === 'creaky' ? 'grumpy' : bm === 'happy' && t % 9000 < 1800 ? 'happy' : 'look'
       let m: Mood = mood || (night() && rest === 'look' ? 'tired' : rest)
-      face.update(t, dt, m, m !== 'sleep' && !!live.current.talking)
+      const hl = live.current.voice?.current?.[live.current.hostId || ''] ?? 0
+      face.update(t, dt, m, m === 'sleep' ? false : hl > 0.04 ? hl : !!live.current.talking)
       rig.heart.color.copy(heartBase).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t / (m === 'happy' || m === 'love' ? 180 : 450))))
       rig.tip.color.copy(heartBase).multiplyScalar(t % 2400 < 200 ? 1.6 : 0.8)
 
@@ -1173,18 +1189,16 @@ export default function BotRoomView(props: ViewProps) {
       const bub = live.current.bubble.current
       if (bub) {
         rig.head.getWorldPosition(headPos); headPos.y += 0.85; headPos.project(camera)
-        const r = cv.getBoundingClientRect()
         bub.style.visibility = headPos.z > 1 || (live.current.fpv && isHost()) ? 'hidden' : ''
-        bub.style.transform = `translate(${((headPos.x + 1) / 2) * r.width}px, ${((1 - headPos.y) / 2) * r.height}px) translate(-50%, -100%)`
+        placeBubble(bub, headPos)
       }
       const els = live.current.guestEls?.current
       if (els) {
-        const r = cv.getBoundingClientRect()
         for (const a of agents.values()) {
           const gb = els[a.id]; if (!gb) continue
           a.rig.head.getWorldPosition(headPos); headPos.y += 0.85; headPos.project(camera)
           gb.style.visibility = headPos.z > 1 || (live.current.fpv && a.id === live.current.meId) ? 'hidden' : ''
-          gb.style.transform = `translate(${((headPos.x + 1) / 2) * r.width}px, ${((1 - headPos.y) / 2) * r.height}px) translate(-50%, -100%)`
+          placeBubble(gb, headPos)
         }
       }
       padTick(now, dt)

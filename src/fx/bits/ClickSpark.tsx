@@ -30,7 +30,8 @@ export interface ClickSparkProps {
 }
 
 export interface ClickSparkHandle {
-  spark: (x?: number, y?: number) => void;
+  /** fire a burst; `over` changes the look for this one burst only (ZeeT addition) */
+  spark: (x?: number, y?: number, over?: Partial<Pick<Settings, 'shape' | 'count' | 'radius' | 'size' | 'ring' | 'glow' | 'gravity' | 'colors'>>) => void;
 }
 
 interface Settings {
@@ -259,7 +260,7 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
             ctx.fill();
             ctx.fillStyle = spark.color;
             ctx.beginPath();
-            ctx.arc(hx, hy, width * 0.5 * spreadWidth, 0, Math.PI * 2);
+            ctx.arc(hx, hy, Math.max(0, width * 0.5 * spreadWidth), 0, Math.PI * 2);
             ctx.fill();
           };
           if (spark.glow > 0) paint(3.2, fade * 0.16 * spark.glow);
@@ -273,12 +274,12 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
           if (spark.glow > 0) {
             ctx.globalAlpha = fade * 0.18 * spark.glow;
             ctx.beginPath();
-            ctx.arc(x, y, radius * 2.6, 0, Math.PI * 2);
+            ctx.arc(x, y, Math.max(0, radius * 2.6), 0, Math.PI * 2);
             ctx.fill();
           }
           ctx.globalAlpha = fade;
           ctx.beginPath();
-          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.arc(x, y, Math.max(0, radius), 0, Math.PI * 2);
           ctx.fill();
           return true;
         }
@@ -291,7 +292,7 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
         if (spark.glow > 0) {
           ctx.globalAlpha = fade * 0.2 * spark.glow;
           ctx.beginPath();
-          ctx.arc(x, y, radius * 1.1, 0, Math.PI * 2);
+          ctx.arc(x, y, Math.max(0, radius * 1.1), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.globalAlpha = fade;
@@ -310,7 +311,7 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
         ctx.strokeStyle = burst.sparks[0]?.color ?? s.colors[0];
         ctx.lineWidth = Math.max(0.5, s.width * (1 - p) * 0.9);
         ctx.beginPath();
-        ctx.arc(burst.x, burst.y, radius, 0, Math.PI * 2);
+        ctx.arc(burst.x, burst.y, Math.max(0, radius), 0, Math.PI * 2);
         ctx.stroke();
         return true;
       };
@@ -340,8 +341,8 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
         if (bursts.length) raf = requestAnimationFrame(frame);
       };
 
-      const spawn = (clientX: number, clientY: number) => {
-        const s = settingsRef.current;
+      const spawn = (clientX: number, clientY: number, over?: Partial<Settings>) => {
+        const s = over ? { ...settingsRef.current, ...over } : settingsRef.current;
         if (s.disabled) return;
         const rect = root.getBoundingClientRect();
         const offset = Math.floor(Math.random() * s.colors.length);
@@ -442,9 +443,9 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
       root.addEventListener('click', onClick);
 
       engineRef.current = {
-        spark: (x?: number, y?: number) => {
+        spark: (x, y, over) => {
           const rect = root.getBoundingClientRect();
-          spawn(rect.left + (x ?? rect.width / 2), rect.top + (y ?? rect.height / 2));
+          spawn(rect.left + (x ?? rect.width / 2), rect.top + (y ?? rect.height / 2), over as Partial<Settings>);
         }
       };
 
@@ -460,7 +461,7 @@ const ClickSpark = forwardRef<ClickSparkHandle, ClickSparkProps>(
     useImperativeHandle(
       ref,
       () => ({
-        spark: (x?: number, y?: number) => engineRef.current?.spark(x, y)
+        spark: (x, y, over) => engineRef.current?.spark(x, y, over)
       }),
       []
     );
