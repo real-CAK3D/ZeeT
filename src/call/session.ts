@@ -5,6 +5,7 @@ import { settings } from '../lib/settings'
 import { uid, saveMsg, addMsg, type LocalMsg } from '../lib/db'
 import { playJoin, sfx, SOUNDBOARD, vibrate } from '../lib/sounds'
 import { P2PEngine, type CallEngine, type Signal } from './engine'
+import { loadIce } from './ice'
 import { getMic, getCam, voiceFx, backgroundFx, levelMeter, type VoicePipe, type VideoPipe } from './media'
 import { reduce, emptyShared, type Action, type Shared } from './shared'
 import { app, chatXp, refreshMe, cleanCard } from '../lib/app'
@@ -136,6 +137,7 @@ export class RoomSession {
   // ---------- lifecycle ----------
   async join(opts: { mic: boolean; cam: boolean }) {
     this.store.set({ status: 'joining' })
+    const ice = loadIce() // relay passwords, fetched while the camera starts
     const { data: mem } = await sb.from('zt_room_members').select('role, muted_until').eq('room_id', this.room.id).eq('user_id', this.meProfile.id).maybeSingle()
     const mutedUntil = mem?.muted_until ? Date.parse(mem.muted_until) : null
     this.store.set({ role: mem?.role || 'member', mutedUntil: mutedUntil && mutedUntil > Date.now() ? mutedUntil : null })
@@ -156,6 +158,7 @@ export class RoomSession {
     if (this.left) return this.releaseMedia()
     await this.applyAudioPipeline()
     await this.applyVideoPipeline()
+    await ice
     if (this.left) return this.releaseMedia()
     const micOn = opts.mic && !!this.rawMic && !this.store.get().mutedUntil && !settings.get().pushToTalk
     this.setTrackEnabled('audio', micOn)

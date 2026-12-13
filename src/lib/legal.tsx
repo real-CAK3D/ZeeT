@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-13.3'
-export const LEGAL_UPDATED = 'December 13, 2026'
+export const LEGAL_VERSION = '2026-12-14.1'
+export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Call relay: if your device can’t connect straight to the others in a call or Bot Room voice (common on mobile data), the audio and video go through Cloudflare’s relay instead. It only passes the encrypted stream along, can’t see or hear it, and records nothing.',
   'Voice in Bot Rooms: if you tap Talk, your mic goes directly to the people in that room (peer-to-peer, like calls). It is never sent to or recorded by our servers, and you can mute or leave voice any time.',
   'Stonks live trades: the exchange now shows the latest trades (ticker, buy or sell, how many shares, price and when) without ever saying who traded, plus how many people hold each stock. A company owner can see the fees their company has earned them.',
   'The ZeeT Stock Exchange (Stonks): pretend companies and shares traded with aura only. Your company name, ticker and blurb, and each stock’s price and volume are visible to other users; your shares and trades are private to you. It is not real investing and nothing can be cashed out.',
@@ -131,7 +132,7 @@ export function Terms() {
       </p>
       <H>7. No guarantees</H>
       <p>
-        ZeeT is a free hobby project provided "as is". It might have bugs, go down, lose data, or change or stop at any time. Calls connect directly between users, so call quality depends on your internet. As far as the law allows, we aren't liable for any loss or harm from using ZeeT.
+        ZeeT is a free hobby project provided "as is". It might have bugs, go down, lose data, or change or stop at any time. Calls connect directly between users, or through a relay when they can't, so call quality depends on your internet. As far as the law allows, we aren't liable for any loss or harm from using ZeeT.
       </p>
       <H>8. Leaving</H>
       <p>
@@ -179,7 +180,7 @@ export function Privacy() {
           <b>Now playing:</b> what you're playing or listening to (if you turn it on), your Steam ID and Discord user ID if you link them, and your own Steam key or Spotify app ID if you add them (only you can read those).
         </li>
         <li>
-          <b>Your bot and its Bot Room:</b> your bot's name, look and level, the commands you make or add from the command board, the ZeeTScript code you write, and what your bot remembers about you from its chat (you can see and delete those in its Memory tab). Also your room's layout and what you've bought for it, and room chat with your gang: those messages stay in the room for 3 days and are also kept in the 90-day safety record above. Bot care side quests save which care jobs you did each day (like oiling your bot or feeding a pet) and which rewards you claimed, so the right aura gets paid. Who's in a Bot Room right now is shown to the others there, not saved. In first person, your phone's motion sensor is only read on your device. The others in the room just get where your bot is standing and which way it's looking, live, and that isn't saved either. If you tap Talk, your voice goes directly to the others in that room (peer-to-peer, like calls) and is never sent to or recorded by our servers.
+          <b>Your bot and its Bot Room:</b> your bot's name, look and level, the commands you make or add from the command board, the ZeeTScript code you write, and what your bot remembers about you from its chat (you can see and delete those in its Memory tab). Also your room's layout and what you've bought for it, and room chat with your gang: those messages stay in the room for 3 days and are also kept in the 90-day safety record above. Bot care side quests save which care jobs you did each day (like oiling your bot or feeding a pet) and which rewards you claimed, so the right aura gets paid. Who's in a Bot Room right now is shown to the others there, not saved. In first person, your phone's motion sensor is only read on your device. The others in the room just get where your bot is standing and which way it's looking, live, and that isn't saved either. If you tap Talk, your voice goes directly to the others in that room (peer-to-peer, like calls, using the same relay when needed) and is never sent to or recorded by our servers.
         </li>
         <li>
           <b>The command board:</b> commands you share, their status, a note if staff turn one down, and which staff member checked it.
@@ -206,7 +207,7 @@ export function Privacy() {
       <H>What we don't store</H>
       <ul>
         <li>
-          <b>Calls.</b> Video, voice and screen sharing go directly between the people in the room (peer-to-peer). They are never sent to or recorded by our servers. Free public "STUN" helpers from Google and Cloudflare are used to help devices find each other.
+          <b>Calls.</b> Video, voice and screen sharing go directly between the people in the room (peer-to-peer). They are never sent to or recorded by our servers. Free public "STUN" helpers from Google and Cloudflare are used to help devices find each other. When two devices can't connect directly (common on mobile data), the call goes through Cloudflare's relay (TURN) instead. The relay only passes the encrypted audio and video along: it can't see or hear it, and nothing is recorded.
         </li>
         <li>
           <b>Your Spotify login.</b> It stays on your device.
@@ -219,7 +220,7 @@ export function Privacy() {
       <p>Your messages, settings, passcode and app preferences are stored in your browser so the app works fast and offline.</p>
       <H>Who helps run ZeeT</H>
       <p>
-        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Lanyard/Discord</b> and <b>YouTube</b> get the requests needed to show now-playing or videos. In the Bot Room, <b>Open-Meteo</b> gets your rough location if you share it for the weather, and the <b>Internet Archive</b> streams the TV channels to your device (like any website, both see your IP address).
+        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Lanyard/Discord</b> and <b>YouTube</b> get the requests needed to show now-playing or videos. In the Bot Room, <b>Open-Meteo</b> gets your rough location if you share it for the weather, and the <b>Internet Archive</b> streams the TV channels to your device (like any website, both see your IP address). In calls and Bot Room voice, <b>Cloudflare</b>'s relay passes the encrypted audio and video along when devices can't connect directly, and sees your IP address while it does.
       </p>
       <H>Who can see what</H>
       <p>

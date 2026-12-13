@@ -1,0 +1,3 @@
+insert into public.zt_updates (version, title, items) values
+('0.34.2', 'Video calls get through', '[{"k":"fix","t":"Video calls and Bot Room voice can now go through a relay when two phones can''t reach each other directly (mobile data, or two Android phones on the same Wi-Fi), so you see and hear the other side"},{"k":"better","t":"If a call still can''t connect, the tile says so instead of just staying blank"},{"k":"better","t":"Signing in with a username that doesn''t exist now tells you to check the spelling"},{"k":"better","t":"Creator codes are done: the Have a code box is gone from Settings"}]')
+on conflict (version) do nothing;

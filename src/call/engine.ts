@@ -23,14 +23,7 @@ export type EngineEvents = {
   sendSignal: (to: string, sig: Signal) => void
 }
 
-const ICE: RTCIceServer[] = [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-  { urls: 'stun:stun.cloudflare.com:3478' }
-]
-// Optional TURN relay (needed on some strict mobile / school networks)
-if (import.meta.env.VITE_TURN_URL) {
-  ICE.push({ urls: String(import.meta.env.VITE_TURN_URL).split(','), username: import.meta.env.VITE_TURN_USER, credential: import.meta.env.VITE_TURN_PASS })
-}
+import { iceServers } from './ice'
 
 /** Start calls sharp: Chrome/Android otherwise begin video at ~300 kbps and take a while to climb,
  *  which looks blurry and foggy. These hints in the remote description set the starting bitrate. */
@@ -62,7 +55,7 @@ class Peer {
   lastBytes = 0
   lastTs = 0
   constructor(public id: string, public polite: boolean, private ev: EngineEvents) {
-    this.pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' })
+    this.pc = new RTCPeerConnection({ iceServers: iceServers(), bundlePolicy: 'max-bundle' })
     this.pc.onnegotiationneeded = async () => {
       try {
         this.makingOffer = true

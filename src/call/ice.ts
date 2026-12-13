@@ -1,0 +1,50 @@
+// Which servers a call uses to find a path between phones.
+// STUN (free, public) finds a direct path when there is one. TURN is a relay for when there isn't: phones on
+// mobile data, and Android phones on the same home Wi-Fi, often need it, or each side only sees its own video.
+// The relay passwords come from our edge function zt-turn (the real key stays on the server) and last a day.
+import { sb } from '../lib/supabase'
+
+const STUN: RTCIceServer[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' }
+]
+let relay: RTCIceServer[] = []
+let until = 0
+let pending: Promise<void> | null = null
+/** false until a relay key has been added in Admin → Keys (calls then only work when a direct path exists) */
+export let hasRelay = false
+
+// an optional relay baked in at build time still works
+if (import.meta.env.VITE_TURN_URL) {
+  relay = [{ urls: String(import.meta.env.VITE_TURN_URL).split(','), username: import.meta.env.VITE_TURN_USER, credential: import.meta.env.VITE_TURN_PASS }]
+  until = Infinity
+  hasRelay = true
+}
+
+/** fetch relay passwords if we don't have fresh ones. Never throws; gives up after 4 s so a call still starts. */
+export function loadIce(): Promise<void> {
+  if (Date.now() < until - 60 * 60 * 1000) return Promise.resolve()
+  if (!pending) {
+    pending = (async () => {
+      try {
+        const r = await Promise.race([
+          sb.functions.invoke('zt-turn', { body: {} }),
+          new Promise<null>((res) => setTimeout(() => res(null), 4000))
+        ])
+        const list = (r && !r.error && Array.isArray(r.data?.iceServers) ? r.data.iceServers : []) as RTCIceServer[]
+        if (list.length) {
+          relay = list
+          hasRelay = true
+          until = Date.now() + (Number(r?.data?.ttl) || 86400) * 1000
+        }
+      } catch {
+        /* direct only */
+      } finally {
+        pending = null
+      }
+    })()
+  }
+  return pending
+}
+
+export const iceServers = (): RTCIceServer[] => [...STUN, ...relay]

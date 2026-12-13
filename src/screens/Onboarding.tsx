@@ -163,7 +163,7 @@ export function LoginForm({ onBack }: { onBack?: () => void }) {
     try {
       const { data: email, error } = await sb.rpc('zt_login_email', { p_username: user.replace(/^@/, '') })
       if (error) throw error
-      if (!email) throw new Error('No account with that username has a password yet')
+      if (!email) throw new Error(`No account called @${user.replace(/^@/, '').trim().toLowerCase()}. Check the spelling, or go back and make a new one.`)
       const r = await sb.auth.signInWithPassword({ email, password: pass })
       if (r.error) throw new Error('Wrong username or password')
       location.reload()

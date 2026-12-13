@@ -3,6 +3,7 @@
 // room's private presence channel, so only people allowed in the room can connect. Nothing is recorded or saved.
 // Each voice is measured (how loud, right now) so the speaker's bot can move its mouth.
 import { P2PEngine, type Signal } from '../../call/engine'
+import { loadIce } from '../../call/ice'
 
 type Chan = { send: (m: { type: 'broadcast'; event: string; payload: unknown }) => unknown }
 
@@ -30,11 +31,13 @@ export class RoomVoice {
   }
   /** turn your mic on and join voice. Throws if the browser or the person says no. */
   async start() {
+    const ice = loadIce()
     this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
     void this.ctx.resume()
     const tr = this.mic.getAudioTracks()[0]
     this.eng.setAudio(tr)
     this.meter(this.me, this.mic)
+    await ice
     this.ch.send({ type: 'broadcast', event: 'vjoin', payload: { id: this.me } })
     this.onChange()
   }

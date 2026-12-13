@@ -5,7 +5,7 @@ import { COPYRIGHT, OWNER } from '../lib/brand'
 import { motion } from 'motion/react'
 import { app, go, updateProfile, toast, unblockUser, refreshMe } from '../lib/app'
 import { APP_URL, sb, uploadImage, type Profile } from '../lib/supabase'
-import { roles, roleByKey, isStaff } from '../lib/roles'
+import { roles, isStaff } from '../lib/roles'
 import { startTour } from '../ui/Tour'
 import { setHelp } from '../ui/Help'
 import { LegalSheet } from '../ui/Legal'
@@ -897,7 +897,6 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
   const [cur, setCur] = useState('')
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
-  const [code, setCode] = useState('')
   const [busy, setBusy] = useState('')
   const u = uname.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)
   roles.use((s) => s.list)
@@ -929,17 +928,6 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
       setPw2('')
       await refreshMe()
       toast(me.has_login ? 'Password changed' : 'Password set! You can log in anywhere now', '🔑')
-    })
-  const redeem = () =>
-    run('code', async () => {
-      const { data, error } = await sb.rpc('zt_redeem_code', { p_code: code })
-      if (error) throw error
-      if (!data?.ok) throw new Error(data?.reason || 'That code did not work')
-      setCode('')
-      await refreshMe()
-      confetti()
-      const r = roleByKey(data.role)
-      toast(r ? `You're now ${r.name} ${r.icon}` : 'Code redeemed!', '🎉')
     })
   async function logout() {
     if (!me.has_login && !confirm("You haven't set a password, so you can't log back in to this account. Log out anyway?")) return
@@ -980,14 +968,6 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
         </button>
       </form>
       <div className="tiny sub">To log in somewhere else: open ZeeT, tap “I already have an account”, and use @{me.handle} with your password.</div>
-
-      <h3 style={{ margin: '10px 0 0' }}>Have a code?</h3>
-      <div className="row">
-        <input className="in grow" placeholder="ZEET-XXXX-XXXX-XXXX" value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" />
-        <button className="btn" disabled={!!busy || code.replace(/[^a-z0-9]/gi, '').length < 8} onClick={redeem}>
-          Redeem
-        </button>
-      </div>
 
       <DataExport />
 
