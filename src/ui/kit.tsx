@@ -12,6 +12,7 @@ import Counter from '../fx/bits/Counter'
 import { frameProps, item, nameProps, type Flair } from '../lib/shop'
 import { roles, roleByKey, badgesOf, config, type RoleDef } from '../lib/roles'
 import { iconize, Ico } from './icons'
+import { X } from 'lucide-react'
 
 /** open someone's profile card from anywhere */
 export const openProfile = (uid: string) => window.dispatchEvent(new CustomEvent('zeet:profile', { detail: uid }))
@@ -210,7 +211,7 @@ export function Sheet({ open, onClose, children, title, portal }: { open: boolea
             {title && (
               <div className="row between" style={{ marginBottom: 12 }}>
                 <h3 style={{ margin: 0, fontSize: '1.2em' }}>{iconize(title)}</h3>
-                <button className="iconbtn" onClick={onClose} aria-label="Close">✕</button>
+                <button className="iconbtn" onClick={onClose} aria-label="Close"><Ico i={X} /></button>
               </div>
             )}
             {children}

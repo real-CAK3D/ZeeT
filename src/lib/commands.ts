@@ -308,7 +308,7 @@ export async function runSlash(text: string, ctx: SlashCtx): Promise<boolean> {
       return true
     }
     case 'aura':
-      say({ title: 'Your aura', text: `${(me?.points || 0).toLocaleString()} aura (ZeeT coins)`, icon: 'coins' })
+      say({ title: 'Your aura', text: `${(me?.points || 0).toLocaleString()} aura`, icon: 'coins' })
       return true
     case 'remind': {
       const m = /^(\d{1,5})\s*(m|min|mins|h|hr|hrs|d)?\s+([\s\S]+)$/i.exec(p.rest)

@@ -139,7 +139,7 @@ function DoorEditor({ roomId, door, onClose, onSaved }: { roomId: string; door: 
       </div>
       <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
         {COLORS.map((c) => (
-          <button key={c} className={'am-bg' + (color === c ? ' on' : '')} aria-label={'Colour ' + c} style={{ background: c }} onClick={() => setColor(c)} />
+          <button key={c} className={'am-bg' + (color === c ? ' on' : '')} aria-label={'Color ' + c} style={{ background: c }} onClick={() => setColor(c)} />
         ))}
       </div>
       <div className="row" style={{ marginTop: 14 }}>

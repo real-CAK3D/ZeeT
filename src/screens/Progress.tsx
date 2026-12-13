@@ -5,7 +5,7 @@ import { sb, APP_URL, type Profile } from '../lib/supabase'
 import { app, toast, copyText, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, MODE_MULT, QUESTS, questSlots, STREAK_STEPS, TIER_COLOR, streakMult, titleFor } from '../lib/levels'
-import { Avatar, confetti, Name, TitleTag, PointsCounter } from '../ui/kit'
+import { Avatar, confetti, Name, PointsCounter } from '../ui/kit'
 import { GiftSheet } from '../ui/ProfileCard'
 import { StatsPanel } from '../ui/Stats'
 import { DailyReward } from '../ui/DailyReward'
@@ -137,7 +137,7 @@ export default function Progress() {
                   <span className="chip"><Ico e="✅" /></span>
                 ) : (
                   <button className={'btn sm' + (done ? ' primary' : '')} disabled={!done} onClick={() => claim(q.id)}>
-                    +{q.reward}
+                    Claim +{q.reward}
                   </button>
                 )}
               </div>
@@ -185,7 +185,7 @@ export default function Progress() {
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
           <div className="seg">
             {(['xp', 'streak', 'workout', 'study', 'flex'] as const).map((b) => (
-              <button key={b} className={board === b ? 'on' : ''} onClick={() => setBoard(b)}>
+              <button key={b} className={board === b ? 'on' : ''} aria-label={{ xp: 'XP', streak: 'Streak', workout: 'Workout', study: 'Study', flex: 'Drip value' }[b]} onClick={() => setBoard(b)}>
                 {b === 'xp' ? 'XP' : <Ico e={b === 'streak' ? '🔥' : b === 'workout' ? '💪' : b === 'study' ? '📚' : '💎'} />}
               </button>
             ))}

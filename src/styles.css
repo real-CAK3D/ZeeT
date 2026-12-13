@@ -1761,3 +1761,30 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .avapick-menu { margin-top: 6px; max-height: 260px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; padding: 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg2); }
 .avapick-menu button { font-size: 22px; height: 44px; border-radius: 12px; border: 1px solid transparent; background: var(--bg); }
 .avapick-menu button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 25%, var(--bg)); }
+
+/* ZeeT Stock Exchange (v0.33) */
+:root { --zsx-up: #22c55e; --zsx-down: #ff5c6c; }
+.zsx .up, .bmkt .up, .mcell .up { color: var(--zsx-up); } .zsx .down, .bmkt .down, .mcell .down { color: var(--zsx-down); }
+.zsx-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, var(--bg2)), var(--bg2)); }
+.zsx-hero > svg { width: 40px; height: 40px; opacity: .8; }
+.zsx-h { margin: 0; font-size: 1em; display: flex; align-items: center; gap: 8px; }
+.zsx-rows { display: flex; flex-direction: column; gap: 8px; }
+.zsx-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 14px; border-radius: 16px; color: inherit; font: inherit; border: 1px solid var(--line); background: var(--bg2); cursor: pointer; }
+.zsx-row:active { transform: scale(.99); }
+.zsx-tk { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-weight: 900; letter-spacing: .06em; padding: 6px 8px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 22%, transparent); min-width: 58px; text-align: center; }
+.zsx-tk.big { font-size: 1.15em; padding: 8px 10px; }
+.zsx-mine { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.zsx-chg { font-weight: 800; }
+.zsx-price { font-size: 1.8em; font-weight: 900; line-height: 1.1; }
+.zsx-chart { width: 100%; height: 130px; display: block; border-radius: 14px; background: color-mix(in srgb, var(--bg2) 70%, transparent); }
+.zsx-chart.empty { display: grid; place-items: center; height: 90px; }
+.zsx-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.zsx-stats span { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: var(--bg2); font-weight: 800; font-size: .9em; }
+.zsx-stats i { font-style: normal; font-weight: 600; font-size: .75em; color: var(--sub); }
+.zsx-trade { display: flex; flex-direction: column; gap: 10px; }
+.zsx-tkin { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-weight: 900; letter-spacing: .2em; font-size: 1.3em; text-transform: uppercase; }
+.bmkt { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+/* holo editor preview keeps the card's shape even if the holo wrapper sizes to its content */
+.holoed-face { aspect-ratio: 5 / 7; height: auto; min-height: 100%; }
+.holoed-banner { height: 96px; }
+.holo-flip__face--front > .holoed-face { position: relative; z-index: 1; background: transparent; }

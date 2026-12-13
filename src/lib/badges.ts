@@ -65,6 +65,14 @@ export async function buyBadge(seller: string, key: string, price: number) {
   if (error) throw error
   return data as { serial: number; balance: number }
 }
+/** what a badge is worth on the market: the average of its last 10 sales (1,000 aura before any sale), and the
+ *  price band a listing has to sit in (half to double that) */
+export type BadgeValue = { value: number; sales: number; last: number | null; low: number | null; high: number | null; week_avg: number | null; prev_week_avg: number | null; min: number; max: number }
+export async function badgeValues(keys: string[]) {
+  const out: Record<string, BadgeValue> = {}
+  await Promise.all([...new Set(keys)].map(async (k) => { const { data } = await sb.rpc('zt_badge_value', { p_key: k }); if (data) out[k] = data as BadgeValue }))
+  return out
+}
 export async function loadMarket() {
   const [{ data: ls }, { data: tr }] = await Promise.all([
     sb.from('zt_badge_listings').select('*').order('created_at', { ascending: false }).limit(200),

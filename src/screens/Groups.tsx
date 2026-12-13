@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { app, toast, copyText, loadGroups, loadRooms, joinGroup, sendToUserLive } from '../lib/app'
 import { sb, APP_URL, type Group, type Profile, type Room } from '../lib/supabase'
 import { MODE_THEMES } from '../lib/theme'
-import { Avatar, QR, Sheet, Toggle, confetti, Name, TitleTag, busyClick } from '../ui/kit'
+import { Avatar, QR, Sheet, Toggle, confetti, Name, busyClick } from '../ui/kit'
 import { Ico, iconize } from '../ui/icons'
 
 const GROUP_EMOJIS = ['👥', '🏫', '🏋️', '🎮', '🎓', '🏀', '⚽', '🎸', '🧪', '🍕', '🌙', '🔥', '👑', '🐺', '🦄', '💜']
@@ -50,7 +50,7 @@ export function GroupsList({ onOpen }: { onOpen: (id: string) => void }) {
       <CreateGroupSheet open={create} onClose={() => setCreate(false)} onMade={onOpen} />
       <Sheet open={join} onClose={() => setJoin(false)} title="Join a group">
         <div className="col">
-          <input className="in code" placeholder="GROUP CODE" maxLength={7} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+          <input className="in code" placeholder="Group code" aria-label="Group code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
           <button
             className="btn primary"
             disabled={code.length < 7}

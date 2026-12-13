@@ -12,7 +12,7 @@ async function rows(table: string, build: (q: any) => any, cols = '*') {
 
 export async function exportMyData(includeMessages: boolean) {
   const uid = app.get().userId
-  const [profile, friends, blocks, roomMembers, groupMembers, owned, badges, daily, attendance, gifts, tickets, stickers, pushDevices, rsvps, posts, modNote] = await Promise.all([
+  const [profile, friends, blocks, roomMembers, groupMembers, owned, badges, daily, attendance, gifts, tickets, stickers, pushDevices, rsvps, posts, modNote, care, company, holdings, stockTrades] = await Promise.all([
     rows('zt_profiles', (q) => q.eq('id', uid).maybeSingle()),
     rows('zt_friends', (q) => q.or(`from_id.eq.${uid},to_id.eq.${uid}`)),
     rows('zt_blocks', (q) => q.eq('user_id', uid)),
@@ -28,7 +28,11 @@ export async function exportMyData(includeMessages: boolean) {
     rows('zt_push_subs', (q) => q.eq('user_id', uid), 'created_at,dms,calls,events'),
     rows('zt_rsvps', (q) => q.eq('user_id', uid)),
     rows('zt_board_posts', (q) => q.eq('author_id', uid)),
-    rows('zt_mod_reasons', (q) => q.eq('user_id', uid))
+    rows('zt_mod_reasons', (q) => q.eq('user_id', uid)),
+    rows('zt_bot_care', (q) => q.eq('owner_id', uid).order('day')),
+    rows('zt_companies', (q) => q.eq('owner_id', uid)),
+    rows('zt_holdings', (q) => q.eq('user_id', uid)),
+    rows('zt_stock_trades', (q) => q.eq('user_id', uid).order('at'))
   ])
   const out: Record<string, unknown> = {
     exported_at: new Date().toISOString(),
@@ -50,6 +54,10 @@ export async function exportMyData(includeMessages: boolean) {
     event_rsvps: rsvps,
     board_posts: posts,
     restrictions: modNote,
+    bot_care: care,
+    stonks_company: company,
+    stonks_shares: holdings,
+    stonks_trades: stockTrades,
     settings_on_this_device: settings.get()
   }
   if (includeMessages) {

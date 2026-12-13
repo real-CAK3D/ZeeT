@@ -12,19 +12,19 @@ import { LegalSheet } from '../ui/Legal'
 import type { DocId } from '../lib/legal'
 import { BADGES, CARD_STYLES, SOCIALS, TAG_PLATFORMS, iconUrl } from '../lib/levels'
 import { settings, defaultSettings } from '../lib/settings'
-import { PALETTES, STYLES, BACKGROUNDS, HERO_STYLES, PARTICLE_COLORS, levelFor } from '../lib/theme'
+import { PALETTES, STYLES, HERO_STYLES, PARTICLE_COLORS, levelFor } from '../lib/theme'
 import { JOIN_SOUNDS, sfx } from '../lib/sounds'
 import { alerts, toggleAlert } from '../lib/alerts'
 import { db } from '../lib/db'
 import { pushSupported, enablePush, disablePush, syncPush, signOutDevice } from '../lib/push'
-import { VERSION, BUILD, COMMIT, updates, applyUpdate, checkForUpdate } from '../lib/updates'
+import { COMMIT, versionLabel, updates, applyUpdate, checkForUpdate } from '../lib/updates'
 import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
 import { listDevices, getCam, levelMeter } from '../call/media'
-import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, compressImage, openProfile, Name, TitleTag, RoleBadges } from '../ui/kit'
+import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, openProfile, Name, RoleBadges } from '../ui/kit'
 import { NowPlayingEditor } from '../ui/NowPlaying'
 import { SupportCenter } from '../ui/Support'
 import { IdeasCenter } from '../ui/Ideas'
-import { Ico, iconize } from '../ui/icons'
+import { Ico } from '../ui/icons'
 import { HoloEditor } from '../ui/HoloEditor'
 import { ImageCropper } from '../ui/ImageCropper'
 import { StatusEditor, StatusLine } from '../ui/StatusEditor'
@@ -143,7 +143,7 @@ function ProfileSec() {
       <label className="small sub">Display name (shown with @{me.handle})</label>
       <div className="row">
         <input className="in grow" value={name} maxLength={32} onChange={(e) => setName(e.target.value)} />
-        <button className="btn" onClick={() => updateProfile({ display_name: name.trim() || me.display_name })}>Save</button>
+        <button className="btn" onClick={() => updateProfile({ display_name: name.trim() || me.display_name }).then(() => toast('Name saved', '✅'))}>Save name</button>
       </div>
       <AboutEditor />
       <label className="small sub">Status</label>
@@ -284,7 +284,7 @@ function AboutEditor() {
       <textarea className="in" rows={3} maxLength={300} placeholder="What are you into? What are you working on?" value={about} onChange={(e) => setAbout(e.target.value)} />
       <div className="row">
         <input className="in grow" placeholder="Pronouns (optional)" maxLength={20} value={pron} onChange={(e) => setPron(e.target.value)} />
-        <button className="btn" onClick={() => updateProfile({ about: about.trim(), pronouns: pron.trim() }).then(() => toast('Bet, saved.', '✅'))}>Save</button>
+        <button className="btn" onClick={() => updateProfile({ about: about.trim(), pronouns: pron.trim() }).then(() => toast('Bet, saved.', '✅'))}>Save lore</button>
       </div>
       <div className="tiny sub right">{about.length}/300</div>
     </>
@@ -465,11 +465,11 @@ function LookSec() {
           )
         })}
       </div>
-      <h3 style={{ marginTop: 10 }}>My own colours</h3>
-      <Row title="App colours" desc="Pick your own two accent colours for buttons, glows and gradients across the app">
+      <h3 style={{ marginTop: 10 }}>My own colors</h3>
+      <Row title="App colors" desc="Pick your own two accent colors for buttons, glows and gradients across the app">
         <div className="colorpair">
-          <input type="color" aria-label="First accent colour" value={s.accentCustom?.[0] || '#b026ff'} onChange={(e) => settings.set({ accentCustom: [e.target.value, s.accentCustom?.[1] || '#ff2bd6'] })} />
-          <input type="color" aria-label="Second accent colour" value={s.accentCustom?.[1] || '#ff2bd6'} onChange={(e) => settings.set({ accentCustom: [s.accentCustom?.[0] || '#b026ff', e.target.value] })} />
+          <input type="color" aria-label="First accent color" value={s.accentCustom?.[0] || '#b026ff'} onChange={(e) => settings.set({ accentCustom: [e.target.value, s.accentCustom?.[1] || '#ff2bd6'] })} />
+          <input type="color" aria-label="Second accent color" value={s.accentCustom?.[1] || '#ff2bd6'} onChange={(e) => settings.set({ accentCustom: [s.accentCustom?.[0] || '#b026ff', e.target.value] })} />
           {(s.accentCustom?.[0] || s.accentCustom?.[1]) && <button className="chip" onClick={() => settings.set({ accentCustom: ['', ''] })}>Use palette</button>}
         </div>
       </Row>
@@ -481,17 +481,17 @@ function LookSec() {
         <button className={s.heroStyle === 'custom' ? 'on' : ''} style={{ background: `linear-gradient(135deg, ${s.heroCustom?.[0] || '#b026ff'}, ${s.heroCustom?.[1] || '#ff2bd6'})` }} onClick={() => settings.set({ heroStyle: 'custom' })}>Custom</button>
       </div>
       {s.heroStyle === 'custom' && (
-        <Row title="Custom home card" desc="Two colours, blended corner to corner">
+        <Row title="Custom home card" desc="Two colors, blended corner to corner">
           <div className="colorpair">
-            <input type="color" aria-label="Home card first colour" value={s.heroCustom?.[0] || '#b026ff'} onChange={(e) => settings.set({ heroCustom: [e.target.value, s.heroCustom?.[1] || '#ff2bd6'] })} />
-            <input type="color" aria-label="Home card second colour" value={s.heroCustom?.[1] || '#ff2bd6'} onChange={(e) => settings.set({ heroCustom: [s.heroCustom?.[0] || '#b026ff', e.target.value] })} />
+            <input type="color" aria-label="Home card first color" value={s.heroCustom?.[0] || '#b026ff'} onChange={(e) => settings.set({ heroCustom: [e.target.value, s.heroCustom?.[1] || '#ff2bd6'] })} />
+            <input type="color" aria-label="Home card second color" value={s.heroCustom?.[1] || '#ff2bd6'} onChange={(e) => settings.set({ heroCustom: [s.heroCustom?.[0] || '#b026ff', e.target.value] })} />
           </div>
         </Row>
       )}
-      <Row title="Moving home card" desc="The home card's colours slowly drift">
+      <Row title="Moving home card" desc="The home card's colors slowly drift">
         <Toggle on={s.heroFlow !== false} onChange={(v) => settings.set({ heroFlow: v })} />
       </Row>
-      <Row title="Particle colour" desc="The connected dots over the background">
+      <Row title="Particle color" desc="The connected dots over the background">
         <div className="row wrap" style={{ gap: 6, justifyContent: 'flex-end' }}>
           {PARTICLE_COLORS.map((c) => (
             <button
@@ -503,7 +503,7 @@ function LookSec() {
               onClick={() => settings.set({ particleColor: c })}
             />
           ))}
-          <input type="color" className="swatch-pick" aria-label="Pick any particle colour" value={/^#/.test(s.particleColor || '') ? s.particleColor : '#ffffff'} onChange={(e) => settings.set({ particleColor: e.target.value })} />
+          <input type="color" className="swatch-pick" aria-label="Pick any particle color" value={/^#/.test(s.particleColor || '') ? s.particleColor : '#ffffff'} onChange={(e) => settings.set({ particleColor: e.target.value })} />
         </div>
       </Row>
       <h3 style={{ marginTop: 10 }}>Style</h3>
@@ -517,14 +517,14 @@ function LookSec() {
       <Row title="Glow background" desc="The slow purple and pink glow behind the app. Animated headers for your profile (Lava blobs, Starfield, Waves, Synth grid, Bubbles and more) are in the Swag shop under Headers">
         <Toggle on={s.background !== 'none'} onChange={(v) => settings.set({ background: v ? 'blobs' : 'none' })} />
       </Row>
-      <Row title="Dock highlight" desc="The colour the open page lights up with in the dock">
+      <Row title="Dock highlight" desc="The color the open page lights up with in the dock">
         <div className="row wrap" style={{ gap: 6, justifyContent: 'flex-end' }}>
           {['', '#b44dff', '#ff4dd8', '#31d8ff', '#7dff3a', '#ffc531', '#ff7a2f', '#ff4d6d', '#ffffff'].map((c) => (
             <button
               key={c || 'theme'}
               className={'swatch' + ((s.dockColor || '') === c ? ' on' : '')}
               style={{ background: c || 'var(--grad)' }}
-              aria-label={c ? 'Dock colour ' + c : 'Dock colour: match my theme'}
+              aria-label={c ? 'Dock color ' + c : 'Dock color: match my theme'}
               title={c ? c : 'Match my theme'}
               onClick={() => settings.set({ dockColor: c })}
             />
@@ -576,7 +576,7 @@ function LookSec() {
       <Row title="Tap sparks" desc="A little burst of sparks wherever you tap">
         <Toggle on={s.clickSparks !== false} onChange={(v) => settings.set({ clickSparks: v })} />
       </Row>
-      <Row title="Report a bug" desc="Hold the help button in the dock (or use help mode) to report a problem. Also in Support">
+      <Row title="Bug button" desc="Hold the help button in the dock (or use help mode) to report a problem. Also in Support">
         <Toggle on={s.showBug !== false} onChange={(v) => settings.set({ showBug: v })} />
       </Row>
       <Row title="Help button" desc="The ? at the end of the dock: tap it, then tap anything to see what it does. Hold it for more">
@@ -725,7 +725,7 @@ function AlertsSec() {
   const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'denied')
   return (
     <div className="col">
-      <p className="small sub">Pick people and groups. ZeeT pings you when they come online or a group opens.</p>
+      <p className="small sub">Pick people and groups. ZeeT pings you when they come online or a room opens.</p>
       {perm !== 'granted' && typeof Notification !== 'undefined' && (
         <button className="btn primary" onClick={() => Notification.requestPermission().then(setPerm)}>Allow notifications</button>
       )}
@@ -740,7 +740,7 @@ function AlertsSec() {
           <Toggle on={a.people.includes(f.profile.id)} onChange={() => toggleAlert('people', f.profile.id)} />
         </Row>
       ))}
-      <h3>Groups</h3>
+      <h3>Rooms</h3>
       {s.rooms.map((r) => (
         <Row key={r.id} title={`${r.emoji} ${r.name}`} desc="Alert when someone opens it">
           <Toggle on={a.rooms.includes(r.id)} onChange={() => toggleAlert('rooms', r.id)} />
@@ -752,7 +752,7 @@ function AlertsSec() {
         <span>to</span>
         <input className="in" type="time" value={a.quietEnd} onChange={(e) => alerts.set({ quietEnd: e.target.value })} />
       </div>
-      <p className="tiny sub">Alerts arrive while ZeeT is open (or in the background on desktop). Lock-screen push alerts are coming in a later update.</p>
+      <p className="tiny sub">Alerts arrive while ZeeT is open (or in the background on desktop).</p>
     </div>
   )
 }
@@ -862,7 +862,7 @@ function DataSec() {
       <Row title="Data saver" desc="Lower video quality and bandwidth"><Toggle on={s.dataSaver} onChange={(v) => settings.set({ dataSaver: v })} /></Row>
       <Row title="Battery saver auto mode" desc="Switch on data saver when your battery drops below 20%"><Toggle on={s.batteryAuto} onChange={(v) => settings.set({ batteryAuto: v })} /></Row>
       <div className="sep" />
-      <Row title="Messages on this device" desc="Chats are stored here, not on a server">
+      <Row title="Messages on this device" desc="Your chat history lives here. A safety copy is kept on our servers for 90 days (see Privacy)">
         <b>{count}</b>
       </Row>
       <button
@@ -878,12 +878,7 @@ function DataSec() {
       >
         <Ico e="💾" /> Export my messages
       </button>
-      <button className="btn danger" onClick={async () => { if (confirm('Delete every message saved on this device?')) { await db.msgs.clear(); setCount(0); toast('Cleared', '🧹') } }}>
-        <Ico e="🧹" /> Clear all messages on this device
-      </button>
-      <button className="btn" onClick={() => { if (confirm('Reset all settings to default?')) settings.set(defaultSettings) }}>
-        ↺ Reset settings
-      </button>
+      <div className="tiny sub">Clearing messages and resetting settings are in Danger zone at the bottom of Settings.</div>
     </div>
   )
 }
@@ -956,7 +951,7 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
       <div className="row">
         <input className="in grow" value={uname} onChange={(e) => setUname(e.target.value)} autoCapitalize="none" />
         <button className="btn" disabled={!!busy || u.length < 3 || u === me.handle} onClick={saveName}>
-          Save
+          Change username
         </button>
       </div>
       <div className="tiny sub">@{u || '...'} · your gang adds you with this. Your display name is in Profile.</div>
@@ -970,9 +965,9 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
       <form className="col" onSubmit={(e) => (e.preventDefault(), savePw())}>
         <input type="text" autoComplete="username" value={u} readOnly hidden />
         {me.has_login && <input className="in" type="password" placeholder="Current password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />}
-        <input className="in" type="password" placeholder="New password (6+ characters)" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+        <input className="in" type="password" placeholder="New password (8+ characters)" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         <input className="in" type="password" placeholder="Type it again" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
-        <button className="btn primary" disabled={!!busy || pw.length < 6 || !pw2 || (me.has_login && !cur)}>
+        <button className="btn primary" disabled={!!busy || pw.length < 8 || !pw2 || (me.has_login && !cur)}>
           {busy === 'pw' ? 'Saving…' : me.has_login ? 'Change password' : 'Set password'}
         </button>
       </form>
@@ -1177,7 +1172,7 @@ function AboutSec() {
         <img src="/icon-192.png" alt="" style={{ width: 64, borderRadius: 16 }} />
         <div>
           <b style={{ fontSize: '1.2em' }}>ZeeT</b>
-          <div className="small sub">Version {VERSION} · build {BUILD} · made for the gang</div>
+          <div className="small sub">{versionLabel()} · made for the gang</div>
           <div className="tiny sub">Commit {COMMIT}</div>
         </div>
       </div>

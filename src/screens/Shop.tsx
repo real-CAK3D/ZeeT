@@ -8,7 +8,7 @@ import { Avatar, Name, TitleTag, confetti, PointsCounter } from '../ui/kit'
 import { CardFx, ProfileFx } from '../ui/ProfileCard'
 import { sfx } from '../lib/sounds'
 import { BadgeMarket } from '../ui/Badges'
-import { fmtPts as fmtP } from '../lib/shop'
+import { Exchange } from '../ui/Exchange'
 import { HeaderFx } from '../fx/HeaderFx'
 import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
 import { ScratchShop } from '../ui/ScratchCards'
@@ -38,9 +38,9 @@ const SLOT_GROUPS: { id: string; label: string; ids: string[] }[] = [
 
 export default function Shop() {
   const me = app.use((s) => s.me)!
-  const [mode, setMode] = useState<'flair' | 'badges' | 'scratch'>(() => {
+  const [mode, setMode] = useState<'flair' | 'badges' | 'scratch' | 'stocks'>(() => {
     const m = sessionStorage.getItem('zeet:shop-mode')
-    return m === 'badges' || m === 'scratch' ? m : 'flair'
+    return m === 'badges' || m === 'scratch' || m === 'stocks' ? m : 'flair'
   })
   useEffect(() => sessionStorage.removeItem('zeet:shop-mode'), [])
   return (
@@ -49,8 +49,17 @@ export default function Shop() {
         <button className={mode === 'flair' ? 'on' : ''} onClick={() => setMode('flair')}><Ico e="🛍" /> Drip</button>
         <button className={mode === 'badges' ? 'on' : ''} onClick={() => setMode('badges')}><Ico e="🏅" /> Drip market</button>
         <button className={mode === 'scratch' ? 'on' : ''} onClick={() => setMode('scratch')}><Ico e="🎟" /> Scratch-offs</button>
+        <button className={mode === 'stocks' ? 'on' : ''} onClick={() => setMode('stocks')}><Ico e="📈" /> Stonks</button>
       </div>
-      {mode === 'flair' ? (
+      {mode === 'stocks' ? (
+        <>
+          <div className="row between">
+            <h1 style={{ margin: 0 }}>Stonks</h1>
+            <b className="points" style={{ fontSize: '1.3em' }}><Ico e="🪙" /> <PointsCounter value={me.points} /></b>
+          </div>
+          <Exchange />
+        </>
+      ) : mode === 'flair' ? (
         <FlairShop />
       ) : mode === 'scratch' ? (
         <ScratchShop />

@@ -11,10 +11,10 @@ import { app, go, toast, sendToUserLive } from '../lib/app'
 import { sb, type Room } from '../lib/supabase'
 import { levelFor, xpForLevel, MODE_THEMES } from '../lib/theme'
 import { streakMult } from '../lib/levels'
-import { fmtPts } from '../lib/shop'
+
 import { settings } from '../lib/settings'
 import { config } from '../lib/roles'
-import { Avatar, Sheet, Scanner, useNow, Name, TitleTag, busyClick, PointsCounter } from '../ui/kit'
+import { Avatar, Sheet, Scanner, useNow, Name, busyClick, PointsCounter } from '../ui/kit'
 import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
 import { Ico } from '../ui/icons'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
@@ -278,7 +278,7 @@ export default function Home() {
       <CreateRoomSheet open={create} onClose={() => setCreate(false)} />
       <Sheet open={join} onClose={() => setJoin(false)} title="Join with a code">
         <div className="col">
-          <input className="in code center" style={{ fontSize: 26 }} maxLength={6} placeholder="ABC123" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoFocus />
+          <input className="in code center" style={{ fontSize: 26 }} maxLength={6} placeholder="ABC123" aria-label="Room code, like ABC123" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoFocus />
           <button
             className="btn primary"
             disabled={code.length < 6}

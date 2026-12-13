@@ -6,7 +6,7 @@ import { db, threadMsgs, saveMsg, type LocalMsg } from '../lib/db'
 import { runSlash, textCommand, cardMsg, type GameCard } from '../lib/commands'
 import { SlashMenu, GameCardView } from '../ui/Slash'
 import { settings } from '../lib/settings'
-import { Avatar, Sheet, timeAgo, useNow, Name, TitleTag, PollView } from '../ui/kit'
+import { Avatar, Sheet, timeAgo, useNow, Name, PollView } from '../ui/kit'
 import { NowPlayingLine } from '../ui/NowPlaying'
 import { Ico } from '../ui/icons'
 import { callFriend } from '../lib/calls'
@@ -98,7 +98,7 @@ export default function Chats() {
   return (
     <div className="col" style={{ gap: 12 }}>
       <h1>Chats</h1>
-      <div className="tiny sub"><Ico e="🔐" /> Messages are saved on your device only. ZeeT just passes them along.</div>
+      <div className="tiny sub"><Ico e="🔐" /> Messages live on your devices. A safety copy is kept for 90 days (see Privacy).</div>
       {sorted.length === 0 && (
         <div className="card empty">
           <div className="big"><Ico e="💬" size={40} /></div>

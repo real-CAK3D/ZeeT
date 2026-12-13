@@ -5,7 +5,7 @@ import { X, Search, Play, Copy, ChevronLeft, ChevronRight, Menu, FileCode2 } fro
 import { DOCS, DOC_GROUPS, type DocPage } from '../lib/zts/docs'
 import { BLOCKS, run, type ZtsOut } from '../lib/zts/engine'
 import { openStudio } from '../lib/zts/slash'
-import { app, toast, copyText } from '../lib/app'
+import { app, copyText } from '../lib/app'
 import { PreviewCard } from './ZtsStudio'
 
 function findPage(q?: string): DocPage {

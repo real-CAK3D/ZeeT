@@ -7,12 +7,12 @@ export const HELP: Record<string, HelpEntry> = {
   // navigation
   'nav-home': { title: 'Home', text: 'Your starting place: your level and streak, who is online, live rooms and what is coming up.' },
   'nav-rooms': { title: 'Rooms', text: 'Your hangout rooms and groups. A room is a place to video or voice chat. Make one for studying, working out, gaming or chilling.' },
-  'nav-chats': { title: 'Chats', text: 'Private messages with your gang. Messages are saved on your device.' },
+  'nav-chats': { title: 'Chats', text: 'Private messages with your gang. Your chats live on your devices, and a safety copy is kept for 90 days.' },
   'nav-board': { title: 'Board', text: 'A shared wall for posts, polls and plans that everyone in your groups can see.' },
   'nav-friends': { title: 'Gang', text: 'Add friends to your gang with their code or QR, see gang requests, and share your own code.' },
   'nav-progress': { title: 'Grind & side quests', text: 'Your level, badges, streak and the side quests that earn you XP and aura. Glow up here.' },
-  'nav-shop': { title: 'Swag shop', text: 'Spend aura on name colours, avatar frames, effects and titles so your drip stands out. The Drip market is in here too.' },
-  'shop-mode': { title: 'Drip or the market', text: 'Switch between the swag shop and the drip market, where limited numbered badges are bought and sold for aura.' },
+  'nav-shop': { title: 'Swag shop', text: 'Spend aura on name colors, avatar frames, effects and titles so your drip stands out. The Drip market is in here too.' },
+  'shop-mode': { title: 'Drip or the market', text: 'Switch between the Swag shop and the Drip market, where limited numbered badges are bought and sold for aura.' },
   'vote-badges': { title: 'Vote badges', text: 'Vote a fun badge (Goated, Certified Yapper…) onto this person. When enough people vote for the same one, they get it.' },
   report: { title: 'Report', text: 'Tell the ZeeT staff about harassment, racism, threats or anything else against the rules. They never see who reported them. Follow it in Settings → Support.' },
   'flip-card': { title: 'Flip the card', text: 'Turns the profile card over. The back has their stats, gamertags, socials, badges and gifts.' },
@@ -27,7 +27,7 @@ export const HELP: Record<string, HelpEntry> = {
   'new-room': { title: 'New room', text: 'Make a new hangout room. Pick a mode (study, workout, gaming or chill), then pull up with the gang by sharing the code or QR.' },
   'join-code': { title: 'Join with a code', text: 'Type the 6-letter room code a friend gave you to jump into their room.' },
   'scan-qr': { title: 'Scan a QR', text: 'Point your camera at a ZeeT QR code to join a room, add someone to your gang or join a group.' },
-  'add-friend': { title: 'Add to gang', text: 'Opens the Gang page where you can type a friend code or show your own.' },
+  'add-friend': { title: 'Add to gang', text: 'Opens the Gang page where you can type a gang code or show your own.' },
   around: { title: "Who's around", text: 'Your gang members who are online right now, and which room they are in. Tap 👉 to nudge someone, or Join to drop into their room.' },
 
   // help itself

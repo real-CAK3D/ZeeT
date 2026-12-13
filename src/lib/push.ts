@@ -2,7 +2,7 @@
 // The server (zt-push edge function) holds the keys; we only store this device's subscription.
 import { sb } from './supabase'
 import { settings } from './settings'
-import { app } from './app'
+
 
 export const pushSupported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 

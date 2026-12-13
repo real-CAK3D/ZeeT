@@ -507,13 +507,13 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
 
       {liveRoom.rules && <div className="banner"><Ico e="📋" /> <span className="grow" style={{ whiteSpace: 'pre-wrap' }}>{liveRoom.rules}</span></div>}
       {shared.focus && <div className="banner"><Ico e="🎯" /> Locked in mode is on: sounds and pings are muted. Do your thing.</div>}
-      {st.error && <div className="banner" style={{ borderColor: 'var(--warn)' }}><Ico e="⚠️" /> {st.error} <button className="chip" onClick={() => ses.store.set({ error: null })}>OK</button></div>}
+      {st.error && <div className="banner" style={{ borderColor: 'var(--warn)' }}><Ico e="⚠️" /> {st.error} <button className="chip" onClick={() => ses.store.set({ error: null })}>Dismiss</button></div>}
       {st.mutedUntil && <div className="banner"><Ico e="🔇" /> A mod muted you until {new Date(st.mutedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>}
       {knocks.map((k) => (
         <motion.div key={k.id} className="banner" initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} style={{ borderColor: 'var(--accent)' }}>
           <Ico e="🚪" /> <b>{k.avatar} {k.name}</b> <span className="grow">is knocking</span>
           <button className="btn primary sm" onClick={async () => { await sb.rpc('zt_answer_knock', { p_knock: k.id, p_approve: true }); setKnocks((x) => x.filter((y) => y.id !== k.id)) }}>Let in</button>
-          <button className="btn sm" onClick={async () => { await sb.rpc('zt_answer_knock', { p_knock: k.id, p_approve: false }); setKnocks((x) => x.filter((y) => y.id !== k.id)) }}>No</button>
+          <button className="btn sm" onClick={async () => { await sb.rpc('zt_answer_knock', { p_knock: k.id, p_approve: false }); setKnocks((x) => x.filter((y) => y.id !== k.id)) }}>Keep out</button>
         </motion.div>
       ))}
 
@@ -627,7 +627,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
               {panel === 'chat' ? (
                 <>
                   <div className="panel-body">
-                    {st.chat.length === 0 && <div className="empty">Room chat is saved on each device. Start yapping!</div>}
+                    {st.chat.length === 0 && <div className="empty">Room chat shows on everyone's device here. Start yapping!</div>}
                     {st.chat.map((m) => (
                       <div key={m.id} className={'msg' + (m.mine ? ' mine' : '')}>
                         {!m.mine && <span style={{ fontSize: 22 }}>{m.avatar}</span>}

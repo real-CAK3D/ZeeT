@@ -15,7 +15,7 @@ import {
   Megaphone, User, Undo2, Upload, Calendar, Brush, Store, Pause, Rocket, Timer, ThumbsUp, MapPin, LockOpen, Radio, GraduationCap,
   Clover, IdCard, UserSearch, SlidersHorizontal, Scale, NotebookPen, Search, FileText, LockKeyhole, Square, BellOff, FlaskConical,
   Package, Radar, Tv, Rewind, FastForward, ChevronDown, Puzzle, Speech, Flashlight, Swords, Tag, Award, Minus, Mailbox, HeartCrack,
-  Guitar, Scissors, TrendingUp, Mail, Repeat, Accessibility, Keyboard, Link, PhoneOff, Siren, Compass, Vote, Paperclip, ArrowDown,
+  Guitar, Scissors, TrendingUp, Mail, Repeat, Accessibility, Keyboard, Link, PhoneOff, Siren, Compass, Vote, Paperclip,
   Dumbbell, Inbox, Wand2, Ghost, Map, Anchor, Leaf, Activity, Shapes, Layers, Orbit, Glasses, BadgeCheck, MessageSquareWarning,
   Egg, Footprints, BookOpen, Mountain, Pickaxe, ChartPie, Worm,
   type LucideIcon, type LucideProps

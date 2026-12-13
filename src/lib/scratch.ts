@@ -13,7 +13,7 @@ export type Spot = { icon: string; text?: string; win?: boolean; small?: boolean
 const c = (x: number, y: number, w: number, h: number): Box => ({ x: x - w / 2, y: y - h / 2, w, h })
 
 type Def = {
-  theme: string // accent colour for overlays
+  theme: string // accent color for overlays
   price: Box
   win: Box
   spots: Box[]

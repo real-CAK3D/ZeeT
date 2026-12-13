@@ -1,7 +1,7 @@
 // The Bot Room: your bot's own little 3D place. Locked door -> key after day one -> buy with aura -> the room,
 // where the bot chills, does stuff, says things it remembers about you, and you can redecorate.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+
 import { AppWindow, Armchair, ArrowLeft, BedDouble, Brain, Check, ChevronDown, ChevronUp, Circle, Clock, Coffee, Computer, DoorClosed, DoorOpen, Disc3, Fish, Footprints, Gamepad2, Guitar, Home, Image, Joystick, KeyRound, Lamp, LampFloor, Laptop, LibraryBig, Lightbulb, Lock, MapPin, MessageCircle, MessagesSquare, Monitor, Paintbrush, PcCase, Plus, Power, Refrigerator, RotateCw, Send, Sofa, Speaker, Sprout, Square, Table, Trash2, Tv, Undo2, Volume2, VolumeX, X, Zap,
   Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, Bone, HandHeart, Eye, EyeOff, LocateFixed, Hand, ArrowUpFromLine, FaceGrinning, BicepsFlexed, HandsFolded, FaceSlightlySmiling, ListChecks, Trophy, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
 import { app, toast } from '../lib/app'
@@ -20,7 +20,7 @@ import { goShop, useCountdown } from './BotKey'
 import { Ico } from './icons'
 import { roomSfx, roomSound, sfx, type RoomSfx } from '../lib/sounds'
 import { busyClick, confetti } from './kit'
-import { helperSay } from './Helper'
+
 import { BrainPanel } from './BrainChat'
 import { BOT_COLORS, BOT_STYLES } from './botroom/bot'
 import { CATALOG, DEFAULT_LAYOUT, SEASONS, TABLE_TOP, besideTv, cat, inSeason, phaseOf, roomHour, seasonBack, seasonsNow, snapWall, starterLayout, type Group, type SeasonKey } from './botroom/scene'

@@ -63,7 +63,7 @@ const EXTRA: Knowledge[] = [
   { title: 'Review rooms', words: ['review', 'check', 'approve', 'sandbox'], text: 'While your bot waits for a check, tap Review room in the Studio. It’s a private room for you and the creators to try the waiting version together.' },
   { title: 'Streaks', words: ['streak', 'fire', 'days in a row'], text: 'Open ZeeT and do something every day to keep your streak. Longer streaks boost your Daily W and unlock some drip.' },
   { title: 'Making a room', words: ['make room', 'create room', 'new room', 'hangout'], text: 'Go to Rooms and tap the + button. Pick a name, a vibe (study, workout, gaming or chill) and who can get in. Share its code so your gang can pull up.' },
-  { title: 'Adding friends', words: ['add friend', 'gang', 'friend code', 'qr'], text: 'Open Gang, tap Add, and type their friend code or scan their QR. When they accept, they’re in your gang.' },
+  { title: 'Adding friends', words: ['add friend', 'gang', 'friend code', 'qr'], text: 'Open Gang, tap Add, and type their gang code or scan their QR. When they accept, they’re in your gang.' },
   { title: 'Staying safe', words: ['safe', 'report', 'block', 'bully', 'creepy', 'mean'], text: 'You can block or report anyone from their profile. Never share your address, school, phone number or passwords. If something feels wrong, tell a grown-up you trust.' },
 ]
 let kbCache: Knowledge[] | null = null

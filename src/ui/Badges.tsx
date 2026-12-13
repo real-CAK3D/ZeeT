@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { sfx } from '../lib/sounds'
 import { motion } from 'motion/react'
 import { app, toast, refreshMe } from '../lib/app'
-import { badgeCat, loadBadges, ownedBy, tallyFor, voteBadge, listBadge, buyBadge, loadMarket, rarity, howToEarn, type Badge, type OwnedBadge, type Tally, type Listing, type Trade } from '../lib/badges'
+import { badgeCat, loadBadges, ownedBy, tallyFor, voteBadge, listBadge, buyBadge, loadMarket, badgeValues, rarity, type BadgeValue, howToEarn, type Badge, type OwnedBadge, type Tally, type Listing, type Trade } from '../lib/badges'
 import { Sheet, confetti, timeAgo } from './kit'
 import { fmtPts } from '../lib/shop'
 import { Ico } from './icons'
@@ -88,7 +88,7 @@ export function BadgeShelf({ uid, isMe, onClose }: { uid: string; isMe: boolean;
           )}
         </div>
       </div>
-      {owned && !mine.length && <div className="tiny sub">{isMe ? 'No badges yet. Nothing here yet, no cap. Your gang can vote them onto you, and limited ones come from events and the drip market.' : 'No badges yet. Vote one onto them!'}</div>}
+      {owned && !mine.length && <div className="tiny sub">{isMe ? 'No badges yet, no cap. Your gang can vote them onto you, and limited ones come from events and the Drip market.' : 'No badges yet. Vote one onto them!'}</div>}
       <div className="bshelf">
         {mine.map(({ o, b }, i) => (
           <motion.button key={b.key} className="bcell" onClick={() => setInfo({ b, serial: o.serial })} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: i * 0.03 }}>
@@ -163,6 +163,23 @@ function VoteSheet({ uid, onClose, owned, onAwarded }: { uid: string; onClose: (
   )
 }
 
+/** listing price vs market value, like a deal tag */
+function ValueTag({ v, price }: { v: BadgeValue; price: number }) {
+  const d = (price - v.value) / v.value
+  return <div className="tiny sub">Worth ~{fmtPts(v.value)} · <b className={d <= 0 ? 'up' : 'down'}>{Math.abs(d) < 0.02 ? 'fair price' : (d < 0 ? Math.round(-d * 100) + '% under' : Math.round(d * 100) + '% over')}</b></div>
+}
+/** market stats for a badge you own: value, trend, last sale, range, and the price band you can list in */
+function MarketLine({ v }: { v: BadgeValue }) {
+  const trend = v.week_avg && v.prev_week_avg ? (v.week_avg - v.prev_week_avg) / v.prev_week_avg : null
+  return (
+    <div className="bmkt tiny">
+      <span>Market value <b>{fmtPts(v.value)}</b>{trend !== null && <b className={trend >= 0 ? 'up' : 'down'}> {trend >= 0 ? '▲' : '▼'} {Math.abs(Math.round(trend * 100))}% this week</b>}</span>
+      <span className="sub">{v.sales ? `Last sale ${fmtPts(v.last || 0)} · range ${fmtPts(v.low || 0)}–${fmtPts(v.high || 0)} over ${v.sales} sale${v.sales === 1 ? '' : 's'}` : 'No sales yet, so it starts at 1,000'}</span>
+      <span className="sub">You can list it for {fmtPts(v.min)}–{fmtPts(v.max)}</span>
+    </div>
+  )
+}
+
 /** the badge market: listings, my collection (sell), recent sales */
 export function BadgeMarket() {
   const me = app.use((s) => s.me)!
@@ -172,9 +189,9 @@ export function BadgeMarket() {
   const [mine, setMine] = useState<OwnedBadge[]>([])
   const [price, setPrice] = useState<Record<string, string>>({})
   const [info, setInfo] = useState<{ b: Badge; serial?: number } | null>(null)
+  const [vals, setVals] = useState<Record<string, BadgeValue>>({})
   const load = () => {
-    loadMarket().then(setM)
-    ownedBy(me.id).then(setMine)
+    loadMarket().then((mk) => { setM(mk); ownedBy(me.id).then((o) => { setMine(o); badgeValues([...mk.listings.map((l) => l.badge_key), ...o.map((x) => x.badge_key)]).then(setVals) }) })
     loadBadges()
   }
   useEffect(load, [me.id])
@@ -199,6 +216,8 @@ export function BadgeMarket() {
       if (listed) await listBadge(o.badge_key, null)
       else {
         const p = Math.round(+(price[o.badge_key] || '').replace(/[^\d]/g, ''))
+        const v = vals[o.badge_key]
+        if (v && (p < v.min || p > v.max)) return toast(`Price it between ${fmtPts(v.min)} and ${fmtPts(v.max)} aura (half to double the market value)`, '🤔')
         if (!(p >= 100)) return toast('Set a price of at least 100 aura', '🤔')
         await listBadge(o.badge_key, p)
       }
@@ -213,7 +232,7 @@ export function BadgeMarket() {
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="card small">
-        <Ico e="🏪" /> Limited badges are numbered (#1, #2…) and only a few exist, so they're worth a lot. Buy and sell them for aura. The drip market keeps {fee}% of each sale to keep aura from piling up.
+        <Ico e="🏪" /> Limited badges are numbered (#1, #2…) and only a few exist, so they're worth a lot. Buy and sell them for aura. Each badge has a market value (the average of its last 10 sales), and listings have to sit between half and double it. The Drip market keeps {fee}% of each sale to keep aura from piling up.
       </div>
       <div className="seg">
         {(
@@ -246,7 +265,7 @@ export function BadgeMarket() {
                 <b>{b.name}</b>
                 <span className={'chip rarity tiny ' + rarity(b).cls}>{rarity(b).label}</span>
                 <div className="tiny sub ellipsis">{own ? 'Your listing' : l.seller}</div>
-                {ls && <div className="tiny sub">Last sold <Ico e="🪙" /> {fmtPts(ls.price)}</div>}
+                {vals[l.badge_key] ? <ValueTag v={vals[l.badge_key]} price={l.price} /> : ls && <div className="tiny sub">Last sold <Ico e="🪙" /> {fmtPts(ls.price)}</div>}
                 <button className="btn primary sm" disabled={own || me.points < l.price} onClick={() => buy(l)}>
                   <Ico e="🪙" /> {fmtPts(l.price)}
                 </button>
@@ -273,6 +292,7 @@ export function BadgeMarket() {
                     {rarity(b).label} · got it {timeAgo(o.awarded_at)} ago{o.via === 'trade' ? ' (bought)' : ''}
                   </div>
                   {listed && <div className="tiny">Listed for <Ico e="🪙" /> {fmtPts(listed.price)}</div>}
+                  {b.tradable && vals[o.badge_key] && <MarketLine v={vals[o.badge_key]} />}
                 </div>
                 {!b.tradable ? (
                   <span className="tiny sub">Not tradable</span>
@@ -282,7 +302,7 @@ export function BadgeMarket() {
                   </button>
                 ) : (
                   <div className="row" style={{ gap: 6 }}>
-                    <input className="in" inputMode="numeric" placeholder="Price" style={{ width: 110 }} value={price[o.badge_key] || ''} onChange={(e) => setPrice({ ...price, [o.badge_key]: e.target.value })} />
+                    <input className="in" inputMode="numeric" placeholder={vals[o.badge_key] ? String(vals[o.badge_key].value) : 'Price'} aria-label={'Price for ' + b.name} style={{ width: 110 }} value={price[o.badge_key] || ''} onChange={(e) => setPrice({ ...price, [o.badge_key]: e.target.value })} />
                     <button className="btn sm primary" onClick={() => sell(o)}>
                       Sell
                     </button>

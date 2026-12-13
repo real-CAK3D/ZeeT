@@ -73,7 +73,7 @@ export default function Friends() {
                 Accept
               </button>
               <button className="btn sm" onClick={() => removeFriend(f.profile.id)}>
-                ✕
+                Decline
               </button>
             </motion.div>
           ))}
@@ -100,9 +100,11 @@ export default function Friends() {
                 <button
                   className="iconbtn"
                   title="Alert me when they come online"
+                  aria-label={(watched.includes(f.profile.id) ? 'Stop alerts for ' : 'Alert me when this person is on: ') + f.profile.display_name}
+                  aria-pressed={watched.includes(f.profile.id)}
                   onClick={() => {
                     toggleAlert('people', f.profile.id)
-                    toast(watched.includes(f.profile.id) ? 'Alerts off' : `Bet. You'll get an alert when ${f.profile.display_name} is on`, '🔔')
+                    toast(watched.includes(f.profile.id) ? `You won't get alerts for ${f.profile.display_name}` : `Bet. You'll get an alert when ${f.profile.display_name} is on`, '🔔')
                   }}
                 >
                   <Ico e={watched.includes(f.profile.id) ? '🔔' : '🔕'} />
@@ -121,7 +123,7 @@ export default function Friends() {
 
       {outgoing.length > 0 && (
         <section>
-          <h2><Ico e="⏳" /> Sent</h2>
+          <h2><Ico e="⏳" /> Gang requests you sent</h2>
           {outgoing.map((f) => (
             <div key={f.profile.id} className="row small" style={{ marginBottom: 6 }}>
               <Avatar emoji={f.profile.avatar} color={f.profile.color} size={28} url={f.profile.avatar_url} flair={f.profile.flair} />
@@ -166,7 +168,7 @@ export default function Friends() {
             <button className="btn" onClick={() => sendToUserLive(sel.id, 'nudge', {}).then(() => { toast('Nudged!', '👉'); setMenu(null) })}>
               <Ico e="👉" /> Nudge
             </button>
-            <button className="btn" onClick={async () => { await removeFriend(sel.id); setMenu(null) }}>
+            <button className="btn" onClick={async () => { if (!confirm(`Remove ${sel.display_name} from your gang?`)) return; await removeFriend(sel.id); setMenu(null) }}>
               <Ico e="💔" /> Remove from gang
             </button>
             <button className="btn" onClick={async () => { const r = prompt('What happened?'); if (r) await report(sel.id, r); setMenu(null) }}>

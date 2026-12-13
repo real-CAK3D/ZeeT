@@ -34,7 +34,7 @@ function steps(): Step[] {
     { target: 'nav-rooms', title: 'Rooms & groups', text: 'All your rooms and groups are here. Groups keep a few rooms together for the same crew.' },
     { target: 'nav-chats', title: 'Chats', text: 'Private messages with your gang: text, voice notes, photos.' },
     { target: 'nav-progress', title: 'Grind & side quests', text: 'Daily side quests, badges and your level. Finish side quests for bonus aura and glow up.' },
-    shop && { target: 'nav-shop', title: 'Swag shop', text: 'Spend aura on name colours, avatar frames, effects and titles. The fancy drip costs a lot, so save up!' },
+    shop && { target: 'nav-shop', title: 'Swag shop', text: 'Spend aura on name colors, avatar frames, effects and titles. The fancy drip costs a lot, so save up!' },
     { target: 'help', title: 'Stuck? Tap ❓', text: 'Turn on help mode and tap anything on screen to find out what it does. You can replay this tour from there too.' },
     { title: "You're all set, W! 🎉", text: 'Make a room or add someone to your gang to get started. Have fun!' }
   ]

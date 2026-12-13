@@ -9,7 +9,7 @@ import { ModPanel, restrictionOf } from '../ui/Moderation'
 import { Tickets, BadgesAdmin, Transcripts, AuditLog, ShopAdmin, ROLE_ART_EXTRA } from './AdminExtra'
 import { ScratchAdmin } from './AdminScratch'
 import { BetaAdmin } from './AdminBeta'
-import { Ico, iconize } from '../ui/icons'
+import { Ico } from '../ui/icons'
 import { SectionTabs } from '../ui/SectionTabs'
 
 const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`).concat(ROLE_ART_EXTRA)
@@ -423,7 +423,7 @@ function RoleEditor({ r, allp, onDone }: { r: RoleDef; allp: boolean; onDone: ()
           <input className="in" maxLength={4} value={f.icon} onChange={(e) => set({ icon: e.target.value })} style={{ textAlign: 'center', fontSize: 20 }} />
         </label>
         <label className="col" style={{ gap: 4 }}>
-          <span className="tiny sub">Colour</span>
+          <span className="tiny sub">Color</span>
           <input type="color" value={f.color} onChange={(e) => set({ color: e.target.value })} style={{ width: 60, height: 42, border: 'none', background: 'none' }} />
         </label>
         <label className="col grow" style={{ gap: 4 }}>
@@ -541,7 +541,7 @@ function AppSettings() {
         </div>
         <textarea className="in" rows={2} maxLength={240} placeholder="e.g. Movie night Friday at 8 in the Chill room!" value={f.announcement.text} onChange={(e) => setF({ ...f, announcement: { ...f.announcement, text: e.target.value } })} />
         <div className="row">
-          <input type="color" value={f.announcement.color} onChange={(e) => setF({ ...f, announcement: { ...f.announcement, color: e.target.value } })} style={{ width: 54, height: 40, border: 'none', background: 'none' }} aria-label="Banner colour" />
+          <input type="color" value={f.announcement.color} onChange={(e) => setF({ ...f, announcement: { ...f.announcement, color: e.target.value } })} style={{ width: 54, height: 40, border: 'none', background: 'none' }} aria-label="Banner color" />
           <input className="in grow" type="url" placeholder="Link (optional) https://…" value={f.announcement.link} onChange={(e) => setF({ ...f, announcement: { ...f.announcement, link: e.target.value } })} />
         </div>
       </div>

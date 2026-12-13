@@ -402,7 +402,7 @@ export async function runMore(cmd: string, rest: string, ctx: SlashCtx, h: Helpe
         : cmd === 'streak' ? `${name}: ${p.active_streak || 0} day streak (best ${p.best_streak || 0})`
         : cmd === 'time' ? `${name} hung out: gaming ${hrs(p.mins_gaming)}, chill ${hrs(p.mins_chill)}, study ${hrs(p.mins_study)}, workout ${hrs(p.mins_workout)}`
         : cmd === 'whois' ? `${name} (@${p.handle})${p.pronouns ? ' · ' + p.pronouns : ''}\nLevel ${lvl} · ${(p.points || 0).toLocaleString()} aura${p.about ? '\n' + p.about.slice(0, 120) : ''}\nOn ZeeT since ${new Date(p.created_at).toLocaleDateString()}`
-        : `${name}\nLevel ${lvl} · ${(p.xp || 0).toLocaleString()} XP\n${(p.points || 0).toLocaleString()} aura (ZeeT coins)\nStreak ${p.active_streak || 0} days (best ${p.best_streak || 0})\n${(p.msgs_sent || 0).toLocaleString()} messages sent`
+        : `${name}\nLevel ${lvl} · ${(p.xp || 0).toLocaleString()} XP\n${(p.points || 0).toLocaleString()} aura\nStreak ${p.active_streak || 0} days (best ${p.best_streak || 0})\n${(p.msgs_sent || 0).toLocaleString()} messages sent`
       await pub({ title: cmd === 'whois' ? 'Who is' : cmd === 'time' ? 'Hangout time' : cmd === 'level' ? 'Level' : cmd === 'streak' ? 'Streak' : 'Stats', text, icon: 'bar-chart' })
       return true
     }
@@ -411,7 +411,7 @@ export async function runMore(cmd: string, rest: string, ctx: SlashCtx, h: Helpe
       const ids = [s.userId, ...s.friends.filter((f) => f.status === 'accepted').map((f) => f.profile.id)]
       const { data } = await sb.from('zt_profiles').select('display_name, points').in('id', ids).order('points', { ascending: false }).limit(10)
       const rows = (data || []) as { display_name: string; points: number }[]
-      await pub({ title: 'Gang leaderboard', text: rows.map((r, i) => `${i + 1}. ${r.display_name}: ${(r.points || 0).toLocaleString()} aura`).join('\n') || 'Add your gang first', icon: 'trophy' })
+      await pub({ title: 'Gang GOATs', text: rows.map((r, i) => `${i + 1}. ${r.display_name}: ${(r.points || 0).toLocaleString()} aura`).join('\n') || 'Add your gang first', icon: 'trophy' })
       return true
     }
     case 'gang': {

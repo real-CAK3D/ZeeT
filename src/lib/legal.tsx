@@ -4,10 +4,12 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-13.1'
+export const LEGAL_VERSION = '2026-12-13.2'
 export const LEGAL_UPDATED = 'December 13, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'The ZeeT Stock Exchange (Stonks): pretend companies and shares traded with aura only. Your company name, ticker and blurb, and each stock’s price and volume are visible to other users; your shares and trades are private to you. It is not real investing and nothing can be cashed out.',
+  'Drip market prices now have to sit between half and double a badge’s market value (the average of its last 10 sales).',
   'Bot care side quests: we save which care jobs you did for your bot each day and which rewards you claimed, so we can give you the right aura.',
   'First person in Bot Rooms: if you turn it on, your phone’s motion sensor is read on your device to turn your bot’s head. Only where your bot stands and which way it looks is sent live to the people in that room. Nothing is saved.',
   'Your bot and its Bot Room: we save your bot (name, look, level, the commands you make and the ZeeTScript you write), what it remembers about you, your room layout, and room chat with your gang (kept 3 days in the room, plus the 90-day safety record).',
@@ -15,7 +17,7 @@ export const LEGAL_CHANGES = [
   'Bot Room weather is optional. If you tap "Use my location", your rough location stays on your device and goes straight to Open-Meteo for the forecast. We never see it.',
   'The Bot Room TV plays public-domain films straight from the Internet Archive, which sees your IP address like any website.',
   'New names: points are now called aura (aura points), the flair shop is the Swag shop, flair is drip, the badge market is the Drip market and the monthly pool is the pot. How they work has not changed.',
-  'New points games: scratch-off tickets, the ZeeT Lotto and a monthly pool. They use points only, which have no money value.',
+  'New aura games: scratch-off tickets, the ZeeT Lotto and the pot (a monthly pool). They use aura only, which has no money value.',
   'ZeeT is owned and run by ZayneCreations, who is named in these documents.',
   "Phone notifications: if you turn them on, we keep your device's notification address so we can tell you about messages, calls and events.",
   'Bug reports attach the app version, the screen you were on, your device type and recent errors, plus a screenshot if you add one.',
@@ -113,6 +115,10 @@ export function Terms() {
       <p>
         These are games played with aura only. You can't pay real money for aura, tickets or entries, and nothing you win can be cashed out. Results are random and decided by our server when you buy a ticket. There's a daily limit on tickets. The pot (our monthly pool) is drawn on the 1st of each month: one ticket wins the whole pot. We may change prices, prizes, chances and limits at any time, and we can cancel wins that came from cheating, extra accounts or bugs.
       </p>
+      <H>4b. The ZeeT Stock Exchange (Stonks)</H>
+      <p>
+        Stonks is a pretend stock market played with aura only. It is not real investing, the companies are not real businesses, and shares can never be sold for real money. Anyone can open one company with a name and a 3 or 4 letter ticker; names, tickers and blurbs have to follow the Code of Conduct, and we can rename or remove any that don't. Prices are set by our server and move with every trade. Each trade has a fee, and a company's owner gets part of the fee when others trade their stock. You can lose aura as well as gain it. Trades are final. We may change prices, fees, limits and how the market works, reset it, and undo trades that came from cheating, extra accounts or bugs.
+      </p>
       <H>5. Staff, support and moderation</H>
       <p>
         ZeeT staff can warn you, remove content, take away badges or features, mute you (you can't send messages), time you out (you can't post or join calls), or ban accounts that break the rules. You'll see the reason when it happens. To check reports, staff with permission can read saved messages (see the Privacy Policy). You can contact staff or appeal a decision in Settings → Support; support and moderators can pass a ticket up to the admins and creators. We try to be fair, but we decide what's allowed.
@@ -135,7 +141,7 @@ export function Terms() {
       </p>
       <H>10. Ownership</H>
       <p>
-        The ZeeT app, its name, design, artwork and code belong to {OWNER}, except for open-source parts used under their own licences (listed in Settings → About). You may not copy or re-publish the app itself. © {Math.max(2026, new Date().getFullYear())} {OWNER}. All rights reserved.
+        The ZeeT app, its name, design, artwork and code belong to {OWNER}, except for open-source parts used under their own licenses (listed in Settings → About). You may not copy or re-publish the app itself. © {Math.max(2026, new Date().getFullYear())} {OWNER}. All rights reserved.
       </p>
     </>
   )
@@ -150,13 +156,13 @@ export function Privacy() {
       <H>What we store on our servers</H>
       <ul>
         <li>
-          <b>Your profile:</b> display name, username, avatar and colours, and anything you choose to add: about me, pronouns, birthday, gamer tags, social handles, profile picture and banner. Friends and people in your rooms can see your profile.
+          <b>Your profile:</b> display name, username, avatar and colors, and anything you choose to add: about me, pronouns, birthday, gamer tags, social handles, profile picture and banner. Friends and people in your rooms can see your profile.
         </li>
         <li>
           <b>Account:</b> a private sign-in ID, and if you set one, a scrambled (hashed) version of your password. We never see your actual password.
         </li>
         <li>
-          <b>Your activity in the app:</b> friends, blocks, rooms and groups you're in, board posts and reactions, event RSVPs, aura, XP, streaks, drip you own, gifts, roles and badges, badge votes you cast, scratch-off tickets and what they won, what you put into the pot (monthly pool), how many minutes you spend in calls, and how many minutes a day you have the app open (used for streaks, rewards and badges like Day One).
+          <b>Your activity in the app:</b> friends, blocks, rooms and groups you're in, board posts and reactions, event RSVPs, aura, XP, streaks, drip you own, gifts, roles and badges, badge votes you cast, scratch-off tickets and what they won, what you put into the pot (monthly pool), your Stonks company (its name, ticker and blurb, shown to everyone), and your shares and trades (only you can see them; others just see each stock's price and how many shares traded), how many minutes you spend in calls, and how many minutes a day you have the app open (used for streaks, rewards and badges like Day One).
         </li>
         <li>
           <b>Saved messages (safety records):</b> a copy of every private message and every room chat message is saved on our servers for <b>90 days</b>, including disappearing messages. We save the text, who sent it, who it went to and when. Photos and voice notes are saved only as a note that one was sent, not the photo or audio itself. These records are put together into one file per day. Only staff with the "read transcripts" permission (admins and creators) can search or read them, only to check reports and stop abuse, and every search and download is logged so staff can't snoop without it showing. After 90 days they're deleted automatically.
@@ -165,7 +171,7 @@ export function Privacy() {
           <b>Delivering messages:</b> while a private message waits to be delivered it also sits in a delivery box, which is emptied as soon as the other person's app picks it up. Reactions, poll votes and "Seen" receipts travel the same way (turn off read receipts in Settings if you don't want to send them). After that your messages live on your devices (and in the 90-day safety record above).
         </li>
         <li>
-          <b>Badge market:</b> badges you own, their serial numbers, and badge sales (who sold, who bought, the price) are visible to everyone in ZeeT.
+          <b>Drip market:</b> badges you own, their serial numbers, and badge sales (who sold, who bought, the price) are visible to everyone in ZeeT.
         </li>
         <li>
           <b>Now playing:</b> what you're playing or listening to (if you turn it on), your Steam ID and Discord user ID if you link them, and your own Steam key or Spotify app ID if you add them (only you can read those).

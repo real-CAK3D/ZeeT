@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { app, toast, report } from '../lib/app'
 import { sb, roleRank, type Profile } from '../lib/supabase'
-import { Avatar, PollView, Sheet, confetti, timeAgo, Name, TitleTag, busyClick } from '../ui/kit'
+import { Avatar, PollView, Sheet, confetti, timeAgo, busyClick } from '../ui/kit'
 import { Ico } from '../ui/icons'
 
 type Post = { id: number; author_id: string; room_id: string | null; body: string; poll: { options: string[]; closes_at?: string } | null; pinned: boolean; created_at: string; zt_profiles: Profile }
@@ -87,7 +87,7 @@ export default function Board() {
                   aria-label="Post options"
                   onChange={async (e) => {
                     const v = e.target.value
-                    if (v === 'del') await sb.from('zt_board_posts').delete().eq('id', p.id)
+                    if (v === 'del') { e.target.value = ''; if (!confirm('Delete this post? This can’t be undone.')) return; const { error } = await sb.from('zt_board_posts').delete().eq('id', p.id); if (error) toast('Couldn’t delete it: ' + error.message, '⚠️') }
                     if (v === 'pin') await sb.from('zt_board_posts').update({ pinned: !p.pinned }).eq('id', p.id)
                     if (v === 'report') await report(p.author_id, 'Board post: ' + p.body.slice(0, 200), p.room_id || undefined)
                     load()
