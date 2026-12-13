@@ -442,9 +442,12 @@ export function Scanner({ onResult }: { onResult: (text: string) => void }) {
   )
 }
 
-/** Confetti burst (canvas). Call confetti() anywhere. */
-export function confetti(opts: { count?: number; emoji?: string } = {}) {
+export type FxStyle = 'confetti' | 'sparkles' | 'coins' | 'hearts' | 'fireworks' | 'streamers'
+/** A celebration burst (canvas). Call confetti() anywhere; pick a style for something other than confetti:
+ *  sparkles (twinkling stars), coins (aura raining down), hearts (float up), fireworks, streamers. */
+export function confetti(opts: { count?: number; emoji?: string; style?: FxStyle } = {}) {
   if (!settings.get().animations) return
+  const style: FxStyle = opts.style || 'confetti'
   const c = document.createElement('canvas')
   c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:300'
   document.body.appendChild(c)
@@ -454,39 +457,57 @@ export function confetti(opts: { count?: number; emoji?: string } = {}) {
   const h = (c.height = innerHeight * dpr)
   const cs = getComputedStyle(document.documentElement)
   const colors = [cs.getPropertyValue('--accent'), cs.getPropertyValue('--accent2'), '#fbbf24', '#22c55e', '#60a5fa', '#fff']
-  const parts = Array.from({ length: opts.count || 140 }, () => ({
-    x: w / 2 + (Math.random() - 0.5) * w * 0.3,
-    y: h * 0.55,
-    vx: (Math.random() - 0.5) * 28 * dpr,
-    vy: (-Math.random() * 30 - 12) * dpr,
-    r: Math.random() * 6 + 4,
-    rot: Math.random() * 6,
-    vr: (Math.random() - 0.5) * 0.4,
-    color: colors[Math.floor(Math.random() * colors.length)]
-  }))
+  const pick = () => colors[Math.floor(Math.random() * colors.length)]
+  const n = opts.count || 140
+  type Pt = { x: number; y: number; vx: number; vy: number; r: number; rot: number; vr: number; color: string; life: number; age: number; kind?: number; trail?: [number, number][] }
+  const parts: Pt[] = []
+  const add = (p: Partial<Pt>) => parts.push({ x: w / 2, y: h / 2, vx: 0, vy: 0, r: 5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, color: pick(), life: 150, age: 0, ...p })
+  const shells: { x: number; y: number; vy: number; ty: number; color: string; at: number }[] = []
+  if (style === 'confetti') for (let i = 0; i < n; i++) add({ x: w / 2 + (Math.random() - 0.5) * w * 0.3, y: h * 0.55, vx: (Math.random() - 0.5) * 28 * dpr, vy: (-Math.random() * 30 - 12) * dpr, r: Math.random() * 6 + 4, vr: (Math.random() - 0.5) * 0.4 })
+  if (style === 'sparkles') for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = (2 + Math.random() * 10) * dpr; add({ x: w / 2, y: h * 0.45, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 3 + Math.random() * 7, life: 70 + Math.random() * 60, color: Math.random() < 0.5 ? '#fff6c8' : pick() }) }
+  if (style === 'coins') for (let i = 0; i < n; i++) add({ x: Math.random() * w, y: -Math.random() * h * 0.8, vx: (Math.random() - 0.5) * 2 * dpr, vy: (4 + Math.random() * 5) * dpr, r: 9 + Math.random() * 6, vr: 0.12 + Math.random() * 0.15, life: 200, color: '#fbbf24' })
+  if (style === 'hearts') for (let i = 0; i < n; i++) add({ x: w * (0.2 + Math.random() * 0.6), y: h + Math.random() * h * 0.4, vx: (Math.random() - 0.5) * 2 * dpr, vy: -(5 + Math.random() * 6) * dpr, r: 8 + Math.random() * 10, life: 190, color: ['#ff5fa8', '#ff8fd0', '#ff3b6b', '#ffc1e0'][i % 4] })
+  if (style === 'streamers') for (let i = 0; i < Math.min(n, 40); i++) { const side = i % 2 ? 1 : -1; add({ x: side > 0 ? 0 : w, y: h * (0.6 + Math.random() * 0.3), vx: side * (10 + Math.random() * 14) * dpr, vy: -(18 + Math.random() * 14) * dpr, r: 4, life: 160, kind: Math.random() * 6, trail: [] }) }
+  if (style === 'fireworks') { const k = Math.max(3, Math.round(n / 40)); for (let i = 0; i < k; i++) shells.push({ x: w * (0.2 + Math.random() * 0.6), y: h, vy: -(22 + Math.random() * 8) * dpr, ty: h * (0.18 + Math.random() * 0.25), color: pick(), at: i * 18 }) }
+  const star = (r: number) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, rr = i % 2 ? r * 0.35 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) } ctx.closePath(); ctx.fill() }
+  const heart = (r: number) => { ctx.beginPath(); ctx.moveTo(0, r * 0.9); ctx.bezierCurveTo(-r * 1.4, -r * 0.1, -r * 0.6, -r * 1.2, 0, -r * 0.45); ctx.bezierCurveTo(r * 0.6, -r * 1.2, r * 1.4, -r * 0.1, 0, r * 0.9); ctx.fill() }
   let frame = 0
   const step = () => {
     frame++
     ctx.clearRect(0, 0, w, h)
-    for (const p of parts) {
-      p.vy += 1.1 * dpr
-      p.vx *= 0.985
-      p.x += p.vx
-      p.y += p.vy
-      p.rot += p.vr
-      ctx.save()
-      ctx.translate(p.x, p.y)
-      ctx.rotate(p.rot)
-      if (opts.emoji) {
-        ctx.font = `${p.r * 4 * dpr}px serif`
-        ctx.fillText(opts.emoji, 0, 0)
-      } else {
-        ctx.fillStyle = p.color
-        ctx.fillRect(-p.r * dpr, -p.r * 0.5 * dpr, p.r * 2 * dpr, p.r * dpr)
+    for (let s = shells.length - 1; s >= 0; s--) {
+      const sh = shells[s]; if (frame < sh.at) continue
+      sh.y += sh.vy; sh.vy *= 0.97
+      ctx.fillStyle = sh.color; ctx.fillRect(sh.x - 2 * dpr, sh.y, 4 * dpr, 10 * dpr)
+      if (sh.y <= sh.ty || sh.vy > -3 * dpr) {
+        for (let i = 0; i < 70; i++) { const a = (i / 70) * Math.PI * 2, sp = (6 + Math.random() * 5) * dpr; add({ x: sh.x, y: sh.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5, life: 70 + Math.random() * 30, color: Math.random() < 0.2 ? '#ffffff' : sh.color }) }
+        shells.splice(s, 1)
       }
+    }
+    for (const p of parts) {
+      p.age++
+      const fade = Math.max(0, 1 - p.age / p.life)
+      if (style === 'confetti') { p.vy += 1.1 * dpr; p.vx *= 0.985 }
+      else if (style === 'sparkles' || style === 'fireworks') { p.vx *= 0.94; p.vy = p.vy * 0.94 + 0.25 * dpr }
+      else if (style === 'coins') { p.vy += 0.15 * dpr }
+      else if (style === 'hearts') { p.vx += Math.sin((p.age + p.rot * 40) / 12) * 0.15 * dpr }
+      else if (style === 'streamers') { p.vy += 0.7 * dpr; p.vx *= 0.97; p.trail!.push([p.x, p.y]); if (p.trail!.length > 26) p.trail!.shift() }
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr
+      ctx.save(); ctx.globalAlpha = style === 'confetti' || style === 'coins' ? 1 : fade
+      if (style === 'streamers') {
+        ctx.strokeStyle = p.color; ctx.lineWidth = 5 * dpr; ctx.lineCap = 'round'; ctx.beginPath()
+        p.trail!.forEach(([tx, ty], i) => { const wob = Math.sin(i * 0.7 + (p.kind || 0) + p.age * 0.3) * 6 * dpr; if (i) ctx.lineTo(tx + wob, ty); else ctx.moveTo(tx + wob, ty) }); ctx.stroke(); ctx.restore(); continue
+      }
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot)
+      if (opts.emoji) { ctx.font = `${p.r * 4 * dpr}px serif`; ctx.fillText(opts.emoji, 0, 0) }
+      else if (style === 'sparkles') { ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 12; star(p.r * dpr * (0.6 + 0.4 * Math.sin(p.age / 4))) }
+      else if (style === 'fireworks') { ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(0, 0, p.r * dpr, 0, Math.PI * 2); ctx.fill() }
+      else if (style === 'coins') { const sq = Math.abs(Math.cos(p.rot * 3)); ctx.scale(Math.max(0.15, sq), 1); ctx.fillStyle = '#f5b301'; ctx.beginPath(); ctx.arc(0, 0, p.r * dpr, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(0, 0, p.r * 0.68 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#d48a00'; ctx.font = `bold ${p.r * 1.1 * dpr}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('A', 0, 1) }
+      else if (style === 'hearts') { ctx.fillStyle = p.color; heart(p.r * dpr) }
+      else { ctx.fillStyle = p.color; ctx.fillRect(-p.r * dpr, -p.r * 0.5 * dpr, p.r * 2 * dpr, p.r * dpr) }
       ctx.restore()
     }
-    if (frame < 150) requestAnimationFrame(step)
+    if (frame < (style === 'coins' || style === 'hearts' ? 210 : style === 'fireworks' ? 200 : 150)) requestAnimationFrame(step)
     else c.remove()
   }
   step()

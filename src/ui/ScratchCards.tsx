@@ -81,7 +81,7 @@ function Play({ card, ticket, onClose, onAgain }: { card: CatalogCard; ticket: T
         refreshMe()
         if (p > 0 || ticket.prize + ticket.lotto > 0) {
           sfx('done')
-          confetti({ count: ticket.lotto > 0 ? 260 : 140, emoji: ticket.lotto > 0 ? '🎰' : '🪙' })
+          confetti(ticket.lotto > 0 ? { count: 200, style: 'fireworks' } : { count: 80, style: 'coins' })
         } else sfx('tick')
       },
       (e) => toast(e.message, '⚠️')

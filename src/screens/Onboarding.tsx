@@ -39,7 +39,7 @@ export default function Onboarding() {
       // save the username + password so this account works on any device
       const r = await sb.rpc('zt_set_login', { p_username: h, p_password: pw, p_current: null })
       if (r.error) throw r.error
-      confetti()
+      confetti({ count: 200, style: 'fireworks' })
     } catch (e: any) {
       setErr(e.message?.includes('duplicate') ? 'That username is taken. Try another.' : e.message)
       setStep(1)

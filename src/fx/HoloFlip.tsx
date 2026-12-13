@@ -640,7 +640,8 @@ export default function HoloFlip({
       }
       if (artImg && artImg.complete && artImg.naturalWidth) {
         // header picture: cover the top ~38% of the card and fade into the background
-        const hh = H * 0.38;
+        // as tall as the card's banner strip (150 css px), so names and badges never sit on the picture
+        const hh = Math.min(H * 0.4, Math.round(150 * (W / Math.max(1, canvas.clientWidth))));
         const t = document.createElement('canvas');
         t.width = W;
         t.height = Math.round(hh);

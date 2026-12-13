@@ -3,13 +3,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AppWindow, Armchair, ArrowLeft, BedDouble, Brain, Check, ChevronDown, ChevronUp, Circle, Clock, Coffee, Computer, DoorClosed, DoorOpen, Disc3, Fish, Footprints, Gamepad2, Guitar, Home, Image, Joystick, KeyRound, Lamp, LampFloor, Laptop, LibraryBig, Lightbulb, Lock, MapPin, MessageCircle, MessagesSquare, Monitor, Paintbrush, PcCase, Plus, Power, Refrigerator, RotateCw, Send, Sofa, Speaker, Sprout, Square, Table, Trash2, Tv, Undo2, Volume2, VolumeX, X, Zap,
-  Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, Bone, HandHeart, Eye, EyeOff, LocateFixed, type LucideIcon } from 'lucide-react'
+  Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, Bone, HandHeart, Eye, EyeOff, LocateFixed, Hand, ArrowUpFromLine, FaceGrinning, BicepsFlexed, HandsFolded, FaceSlightlySmiling, ListChecks, Trophy, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
 import { app, toast } from '../lib/app'
 import { sb, privateChannel } from '../lib/supabase'
 import { useBack } from '../lib/back'
 import { askLocation, forgetLocation, getWeather, hasLocation, type Weather } from '../lib/weather'
 import { CHANNELS, GAMES, onAir } from './botroom/screens'
-import { myBot, saveLook, oilBot, buyOil, type Bot } from '../lib/commands'
+import { myBot, saveLook, oilBot, buyOil, careToday, careClaim, careMilestone, careMark, careReady, careDone, CARE_NEED, type Bot, type CareToday } from '../lib/commands'
 import { botMood, careBump, daysAway, oilLevel, MOOD_INFO, OIL_PRICE } from '../lib/botcare'
 import { phrase } from '../lib/brain/phrases'
 import { dailyNow, loadDaily } from '../lib/brain/daily'
@@ -18,14 +18,19 @@ import { musing, type BrainRow } from '../lib/brain/brain'
 import { roomStatus, saveLayout, loadBrain, myFacts, roomShop, buyRoomItem, visitRoom, gangRooms, inviteToRoom, roomMsgs, roomSay, openBotRoom, type GangRoom, type RoomItem, type RoomLayout, type RoomMsg, type ShopItem } from '../lib/brain/client'
 import { goShop, useCountdown } from './BotKey'
 import { Ico } from './icons'
-import { roomSfx, roomSound, type RoomSfx } from '../lib/sounds'
-import { busyClick } from './kit'
+import { roomSfx, roomSound, sfx, type RoomSfx } from '../lib/sounds'
+import { busyClick, confetti } from './kit'
 import { helperSay } from './Helper'
 import { BrainPanel } from './BrainChat'
 import { BOT_COLORS, BOT_STYLES } from './botroom/bot'
 import { CATALOG, DEFAULT_LAYOUT, SEASONS, TABLE_TOP, besideTv, cat, inSeason, phaseOf, roomHour, seasonBack, seasonsNow, snapWall, starterLayout, type Group, type SeasonKey } from './botroom/scene'
-import type { Guest, Pose, Say, TvMode } from './botroom/BotRoomView'
+import type { Guest, Pose, Say, TvMode, Emote, EmoteAt } from './botroom/BotRoomView'
+import { PET_VARIANTS } from './botroom/pets'
 
+const EMOTE_LIST: { k: Emote; name: string; i: LucideIcon }[] = [
+  { k: 'wave', name: 'Wave', i: Hand }, { k: 'dance', name: 'Dance', i: Disc3 }, { k: 'jump', name: 'Jump', i: ArrowUpFromLine }, { k: 'spin', name: 'Spin', i: RotateCw },
+  { k: 'heart', name: 'Love', i: Heart }, { k: 'laugh', name: 'LOL', i: FaceGrinning }, { k: 'flex', name: 'Flex', i: BicepsFlexed }, { k: 'bow', name: 'Bow', i: HandsFolded },
+]
 const View = lazy(() => import('./botroom/BotRoomView'))
 const ACT_LINES: Record<string, string[]> = {
   tv: ['Watching TV. This show is wild.', 'Couch time. Don’t judge.', 'One more episode…'],
@@ -259,6 +264,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   const [fpv, setFpv] = useState(false)
   const fpvOri = useRef<{ a: number; b: number; g: number; o: number } | null>(null)
   const recenter = useRef<(() => void) | null>(null)
+  const dpad = useRef({ f: 0, r: 0 })
   const [sensor, setSensor] = useState<boolean | null>(null)
   useEffect(() => {
     if (!fpv) { fpvOri.current = null; setSensor(null); return }
@@ -284,7 +290,8 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   // plants grow a little every day, fully grown after about 10 days
   const grow = owner.bought_at ? Math.min(1, (Date.now() - Date.parse(owner.bought_at)) / (10 * 864e5)) : 1
 
-  const talk = useCallback((t: string) => setSay(t), [])
+  // the bot bleeps a little when it says something
+  const talk = useCallback((t: string) => { setSay(t); if (t) roomSfx('robot') }, [])
   // ---------- care: oil once a day, and a mood that follows how its life is going
   const [oil, setOil] = useState({ left: owner.oilLeft ?? 30, at: owner.oiledAt ?? null })
   const [away] = useState(() => (mine ? daysAway() : 0))
@@ -311,12 +318,14 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   }, [me, talk])
   // every so often it says something it knows about you
   useEffect(() => { const first = setTimeout(muse, 2500); const t = setInterval(muse, 26000); return () => { clearTimeout(first); clearInterval(t) } }, [muse])
-  const onAct = useCallback((a: Say) => {
+  const onAct = useCallback((a: Say, byYou?: boolean) => {
     const fx = SFX[a] || (a.startsWith('item:') ? 'twinkle' : undefined); if (fx) roomSfx(fx)
+    // side quests count what you asked your bot to do (not what it does on its own)
+    if (byYou && owner.mine && CARE_ACT[a]) careMark(CARE_ACT[a])
     if (a === 'pet' || a === 'pet_dog' || a.startsWith('feed')) care()
     if (a.startsWith('social:')) { const so = SOCIALS.find((x) => x.id === a.slice(7)); if (so) talk(pick(SOCIAL_LINES).replace('{s}', so.name)); return }
     if (ACT_LINES[a] && (ALWAYS.has(a) || Math.random() < 0.6)) talk(pick(ACT_LINES[a]))
-  }, [talk, care])
+  }, [talk, care, owner.mine])
   // room sound: your own switch (also mutes the TV)
   const [sound, setSound] = useState(roomSound.get())
   useEffect(() => { if (say) roomSfx('chirp') }, [say])
@@ -357,8 +366,21 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   const panelRef = useRef(panel); panelRef.current = panel
   const guestEls = useRef<Record<string, HTMLDivElement | null>>({})
   // first person: where everybody's bot is and looks (shared over the room channel, never saved)
-  const presRef = useRef<{ send: (m: { type: 'broadcast'; event: string; payload: Pose }) => unknown } | null>(null)
+  const presRef = useRef<{ send: (m: { type: 'broadcast'; event: string; payload: Pose | { id: string; k: Emote } }) => unknown } | null>(null)
   const poses = useRef<Record<string, Pose>>({})
+  // side quests: time in first person, pulling up to the gang, the TV
+  useEffect(() => { if (!fpv) return; const t = setInterval(() => careMark('fpv', 10), 10000); return () => clearInterval(t) }, [fpv])
+  useEffect(() => { if (!owner.mine && me) careMark('visit') }, [owner.mine, me?.id])
+  useEffect(() => { if (power && owner.mine) careMark('tv') }, [power, owner.mine])
+  // the emote wheel: what each bot is doing (yours goes out to the gang too)
+  const emotes = useRef<Record<string, EmoteAt>>({})
+  const [wheel, setWheel] = useState(false)
+  const emote = (k: Emote) => {
+    if (!me) return
+    emotes.current[me.id] = { k, at: Date.now() }
+    presRef.current?.send({ type: 'broadcast', event: 'emote', payload: { id: me.id, k } })
+    setWheel(false); roomSfx('pop'); careMark('emote')
+  }
   const onPose = useCallback((p: Pose) => { presRef.current?.send({ type: 'broadcast', event: 'pose', payload: p }) }, [])
   useEffect(() => {
     if (!me) return
@@ -371,6 +393,10 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
       ch.on('broadcast', { event: 'pose' }, ({ payload }) => {
         const p = payload as Pose
         if (p && typeof p.id === 'string' && p.id !== me.id && [p.x, p.z, p.yaw, p.pitch].every((n) => typeof n === 'number' && isFinite(n))) poses.current[p.id] = { ...p, at: Date.now() }
+      })
+      ch.on('broadcast', { event: 'emote' }, ({ payload }) => {
+        const e = payload as { id?: unknown; k?: unknown }
+        if (e && typeof e.id === 'string' && e.id !== me.id && typeof e.k === 'string' && EMOTE_LIST.some((x) => x.k === e.k)) emotes.current[e.id] = { k: e.k as Emote, at: Date.now() }
       })
       ch.on('presence', { event: 'sync' }, () => {
         const st = ch.presenceState() as Record<string, Here[]>
@@ -432,7 +458,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
     talk(fill(pick(ROOM_LINES.added), c.name))
   }
   const save = async () => {
-    try { await saveLayout(layout); setSaved(layout); setDecor(false); setSel(null); toast('Bet, saved.', '🎨') } catch (e) { toast((e as Error).message, '⚠️') }
+    try { await saveLayout(layout); if (dirty) careMark('decorate'); setSaved(layout); setDecor(false); setSel(null); toast('Bet, saved.', '🎨') } catch (e) { toast((e as Error).message, '⚠️') }
   }
   // the console the first time: save it so your gang sees it too
   useEffect(() => { if (mine && JSON.stringify(saved) !== JSON.stringify(full(owner.layout))) saveLayout(saved).catch(() => {}) }, [])
@@ -450,6 +476,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
         <div className="grow botroom-title"><b>{mine ? (/'s Bot$/.test(name) ? name.replace(/'s Bot$/, '’s Bot Room') : name + '’s room') : owner.name + '’s Bot Room'}</b><div className="sub small">{decor ? 'Tap a thing, then drag it. Drag the floor to look around.' : mine ? 'Drag to look around. Tap your bot to say hi. Tap the door to visit your gang.' : `You’re visiting with your bot. ${here.length > 1 ? here.length + ' here now.' : ''}`}</div></div>
         {!decor && <button className={'btn small' + (panel === 'gang' ? '' : ' ghost')} aria-label="Gang chat" onClick={() => togglePanel('gang')}><Ico i={MessagesSquare} /><span className="lbl"> Gang</span>{unread > 0 && <span className="botroom-dot">{unread}</span>}</button>}
         {!decor && <button className={'btn small' + (fpv ? '' : ' ghost')} aria-label={fpv ? 'Leave first person' : 'First person'} aria-pressed={fpv} title="See through your bot’s eyes" onClick={() => (fpv ? setFpv(false) : startFpv())}><Ico i={fpv ? EyeOff : Eye} /></button>}
+        {!decor && <button className={'btn small' + (wheel ? '' : ' ghost')} aria-label="Emotes" aria-pressed={wheel} title="Emotes" onClick={() => setWheel(!wheel)}><Ico i={FaceSlightlySmiling} /></button>}
         {!decor && <button className={'btn small' + (panel === 'tv' ? '' : ' ghost')} aria-label="TV remote" onClick={() => togglePanel('tv')}><Ico i={Tv} /></button>}
         {!decor && mine && <button className="btn ghost small" aria-label={'Talk to ' + name} onClick={() => { care(); setChat('chat') }}><Ico i={MessageCircle} /></button>}
         {!decor && mine && <button className="btn ghost small" onClick={() => setChat('memory')} aria-label="Bot memory"><Ico i={Brain} /></button>}
@@ -465,7 +492,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
           <View key={botColor + owner.style} layout={layout} botColor={botColor} botStyle={owner.style} socials={owner.socials} decorating={decor} selected={sel} onSelect={setSel}
             onMove={(id, x, z) => patch(id, { x, z })} onBotTap={() => { if (!decor) { care(); muse() } }} botMood={mine ? moodNow.mood : undefined} creaky={rusty} onAct={onAct} bubble={bubble} talking={!!say}
             grow={grow} tv={tv} tvEl={tvEl} onTv={setTvMode} guests={guests} guestEls={guestEls} onDoor={() => { roomSfx('door'); setPanel('door') }}
-            meId={me?.id} hostId={owner.id} fpv={fpv} fpvOri={fpvOri} recenterRef={recenter} poses={poses} onPose={onPose}
+            meId={me?.id} hostId={owner.id} fpv={fpv} fpvOri={fpvOri} recenterRef={recenter} poses={poses} onPose={onPose} emotes={emotes} dpad={dpad}
             doRef={doRef} onPetTap={(id, type, x, y) => setPetMenu({ id, type, x, y })} />
         </Suspense>
         <div ref={bubble} className={'botroom-bubble' + (say ? ' on' : '')} aria-live="polite">{say}</div>
@@ -475,9 +502,16 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
         })}
         {fpv && (
           <div className="fpv-hud">
-            <div className="fpv-hint chip small"><Ico i={Eye} /> {sensor ? 'Move your phone or drag to look around' : 'Drag to look around'} · tap the floor to walk</div>
+            <div className="fpv-hint chip small"><Ico i={Eye} /> {sensor ? 'Move your phone or drag to look around' : 'Drag to look around'} · tap the floor or a thing, or use the pad</div>
             <button className="fpv-recenter btn ghost small" onClick={() => recenter.current?.()} aria-label="Look straight ahead"><Ico i={LocateFixed} /> Recenter</button>
             <div className="fpv-cross" aria-hidden />
+            <div className="fpv-pad" role="group" aria-label="Walk and turn">
+              {([['up', 'Walk forward', ChevronUp, { f: 1, r: 0 }], ['left', 'Turn left', ChevronLeft, { f: 0, r: -1 }], ['right', 'Turn right', ChevronRight, { f: 0, r: 1 }], ['down', 'Walk back', ChevronDown, { f: -1, r: 0 }]] as const).map(([k, label, ic, v]) => (
+                <button key={k} className={'fpv-pad-btn ' + k} aria-label={label}
+                  onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); dpad.current = { ...v } }}
+                  onPointerUp={() => (dpad.current = { f: 0, r: 0 })} onPointerCancel={() => (dpad.current = { f: 0, r: 0 })} onContextMenu={(e) => e.preventDefault()}><Ico i={ic} /></button>
+              ))}
+            </div>
             <div className="fpv-chat">
               <div className="fpv-lines" aria-live="polite">
                 {msgs.slice(-3).map((m) => <div key={m.id} className="fpv-line"><b style={{ color: here.find((h) => h.id === m.user_id)?.color }}>{nameOf(m.user_id)}</b> {m.text}</div>)}
@@ -485,9 +519,19 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
               <div className="row" style={{ gap: 6 }}>
                 <input className="in grow" placeholder="Talk to the gang" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} aria-label="Talk to the gang" />
                 <button className="btn small" onClick={send} aria-label="Send"><Ico i={Send} /></button>
+                <button className="btn ghost small" onClick={() => setWheel(!wheel)} aria-label="Emotes"><Ico i={FaceSlightlySmiling} /></button>
                 <button className="btn ghost small" onClick={() => setFpv(false)}><Ico i={EyeOff} /> Exit</button>
               </div>
             </div>
+          </div>
+        )}
+        {wheel && !decor && (
+          <div className="emote-wheel" role="menu" aria-label="Emotes">
+            {EMOTE_LIST.map((e, i) => {
+              const a = (i / EMOTE_LIST.length) * Math.PI * 2 - Math.PI / 2
+              return <button key={e.k} className="emote-btn" role="menuitem" style={{ left: `calc(50% + ${Math.cos(a) * 104}px)`, top: `calc(50% + ${Math.sin(a) * 104}px)` }} onClick={() => emote(e.k)}><Ico i={e.i} /><span>{e.name}</span></button>
+            })}
+            <button className="emote-close iconbtn" aria-label="Close emotes" onClick={() => setWheel(false)}><Ico i={X} /></button>
           </div>
         )}
         {petMenu && !decor && (
@@ -499,7 +543,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
         {tvMode !== 'off' && !panel && !decor && <button className="botroom-onair" onClick={() => setPanel('tv')}><Ico i={Tv} /> {tvMode === 'console' ? 'ZeeT Station' : chName}</button>}
       </div>
 
-      {panel === 'care' && mine && <CarePanel name={name} mood={moodNow} oil={oil} onClose={() => setPanel(null)}
+      {panel === 'care' && mine && <CarePanel name={name} mood={moodNow} oil={oil} rusty={rusty} onClose={() => setPanel(null)}
         onOil={async () => { const r = await oilBot(); if (!r.ok) { toast(r.reason === 'Out of oil' ? 'Out of oil. Grab a can' : r.reason || 'Couldn’t oil', '⚠️'); return } setOil({ left: r.oil_left, at: r.oiled_at || new Date().toISOString() }); care(3); roomSfx('squeak'); talk(pick(ACT_LINES.oil)) }}
         onBuy={async () => { const r = await buyOil(); if (!r.ok) { toast(r.reason || 'Couldn’t buy that', '⚠️'); return } setOil((o) => ({ ...o, left: r.oil_left ?? o.left })); roomSfx('coin'); toast('Oil can bought. 30 more days', '🛢️') }} />}
       {panel === 'look' && mine && <LookPanel name={name} color={botColor} style={owner.style} onClose={() => setPanel(null)} onLook={(c, st) => { onLook(c, st); talk(pick(LOOK_LINES)) }} />}
@@ -573,6 +617,11 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
                 <button className="btn small ghost danger" aria-label="Remove it" onClick={() => { setLayout((l) => ({ ...l, items: l.items.filter((i) => i.id !== item.id) })); setSel(null); talk(fill(pick(ROOM_LINES.removed), cat(item.type)?.name || 'thing')) }}><Ico i={Trash2} /></button>
                 <button className="iconbtn" aria-label="Done with this" onClick={() => setSel(null)}><Ico i={Check} /></button>
               </div>
+              {PET_VARIANTS[item.type] && (
+                <div className="row wrap" role="radiogroup" aria-label="Pet look" style={{ gap: 6, marginTop: 8 }}>
+                  {PET_VARIANTS[item.type].map((nm, k) => <button key={nm} role="radio" aria-checked={(item.v ?? 0) === k} className={'chip small' + ((item.v ?? 0) === k ? ' on' : '')} onClick={() => patch(item.id, { v: k })}>{nm}</button>)}
+                </div>
+              )}
               <div className="row" style={{ gap: 6, marginTop: 8 }}>
                 {(['←', '→', '↑', '↓'] as const).map((d) => (
                   <button key={d} className="chip" aria-label={'Move ' + { '←': 'left', '→': 'right', '↑': 'back', '↓': 'forward' }[d]} onClick={() => patch(item.id, { x: item.x + (d === '←' ? -0.5 : d === '→' ? 0.5 : 0), z: item.z + (d === '↑' ? -0.5 : d === '↓' ? 0.5 : 0) })}>{d}</button>
@@ -677,7 +726,63 @@ function GangDoors({ mine, here, friends = [] }: { mine: boolean; here?: string;
 }
 
 /** keep your bot happy: oil it once a day, and see what's making it feel how it feels */
-function CarePanel({ name, mood, oil, onClose, onOil, onBuy }: { name: string; mood: ReturnType<typeof botMood>; oil: { left: number; at: string | null }; onClose: () => void; onOil: () => Promise<void>; onBuy: () => Promise<void> }) {
+const CARE_ACT: Partial<Record<Say, string>> = { feed: 'feed_fish', feed_snake: 'feed_snake', feed_chameleon: 'feed_cham', feed_bird: 'feed_bird', feed_cat: 'feed_cat', feed_dog: 'feed_dog', pet: 'pet_cat', pet_dog: 'pet_dog', tv_on: 'tv' }
+const CARE_LABEL: Record<string, (name: string) => string> = {
+  oil: (n) => `Oil ${n}`, feed_fish: () => 'Feed the fish', feed_snake: () => 'Give the snake its mouse', feed_cham: () => 'Feed the chameleon a fly',
+  feed_bird: () => 'Top up the bird seed', feed_cat: () => 'Feed the cat', feed_dog: () => 'Feed the dog', pet_cat: () => 'Pet the cat', pet_dog: () => 'Pet the dog',
+  emote: () => 'Hit 3 emotes', fpv: () => 'Chill in first person for a minute', visit: () => 'Pull up to a gang member’s Bot Room', decorate: () => 'Switch up your room and save it', tv: () => 'Put something on the TV',
+}
+const CARE_HOW: Record<string, string> = {
+  feed_fish: 'Tap the tank', feed_snake: 'Tap the terrarium', feed_cham: 'Tap the terrarium', feed_bird: 'Tap the cage', feed_cat: 'Tap the cat, pick Cat food', feed_dog: 'Tap the dog, pick Dog food',
+  pet_cat: 'Tap the cat, pick Pet', pet_dog: 'Tap the dog, pick Pet', emote: 'Smiley button up top', fpv: 'Eye button up top', visit: 'Tap the door', decorate: 'Decorate, move a thing, Save', tv: 'TV remote up top', oil: 'Oil it above',
+}
+const CARE_TITLES: Record<number, string> = { 10: 'Bot Buddy', 30: 'Caretaker', 75: 'Pet Whisperer', 150: 'Legendary Keeper' }
+/** the daily care jobs, the all-done bonus and the big one-time rewards */
+function CareQuests({ name, rusty }: { name: string; rusty: number }) {
+  const [q, setQ] = useState<CareToday | null>(null)
+  const [, bump] = useState(0)
+  const load = useCallback(() => careToday().then(setQ, () => {}), [])
+  useEffect(() => { load(); const on = () => bump((n) => n + 1); window.addEventListener('zeet:care', on); return () => window.removeEventListener('zeet:care', on) }, [load])
+  useEffect(() => { load() }, [rusty, load])
+  if (!q) return <div className="sub small">Loading side quests…</div>
+  const pay = (r: { ok: boolean; reason?: string; reward?: number }) => {
+    if (!r.ok) { toast(r.reason || 'Not yet', '⚠️'); return }
+    const me = app.get().me; if (me) app.set({ me: { ...me, points: (me.points || 0) + (r.reward || 0) } })
+    sfx('claim'); confetti({ count: 40, style: 'coins' }); toast(`+${r.reward} Aura`, '🪙'); load()
+  }
+  const claim = async (id: string) => pay(await careClaim(id))
+  const done = careDone()
+  const allIn = q.jobs.every((j) => q.claimed.includes(j.id))
+  return (
+    <div className="carequests">
+      <b className="carequests-h"><Ico i={ListChecks} /> Side quests <span className="sub small">· new ones every day</span></b>
+      <ul>
+        {q.jobs.map((j) => {
+          const got = q.claimed.includes(j.id), ready = careReady(j.id), need = CARE_NEED[j.id]
+          return (
+            <li key={j.id} className={got ? 'got' : ''}>
+              <div className="grow"><div>{CARE_LABEL[j.id]?.(name) || j.id}{need && !got ? <span className="sub small"> · {Math.min(need, done[j.id] || 0)}{j.id === 'fpv' ? 's' : ''}/{need}{j.id === 'fpv' ? 's' : ''}</span> : null}</div>{!got && !ready && <div className="sub small">{CARE_HOW[j.id]}</div>}</div>
+              {got ? <span className="chip small on"><Ico i={Check} /> {j.reward}</span> : <button className="btn small primary" disabled={!ready} onClick={busyClick(() => claim(j.id))}>Claim {j.reward}</button>}
+            </li>
+          )
+        })}
+        <li className={'bonus' + (q.claimed.includes('all') ? ' got' : '')}>
+          <div className="grow"><div>Do them all</div><div className="sub small">Bonus for a fully cared-for bot</div></div>
+          {q.claimed.includes('all') ? <span className="chip small on"><Ico i={Check} /> {q.bonus}</span> : <button className="btn small primary" disabled={!allIn} onClick={busyClick(() => claim('all'))}>Claim {q.bonus}</button>}
+        </li>
+      </ul>
+      <b className="carequests-h"><Ico i={Trophy} /> Keeper ranks <span className="sub small">· {q.total} jobs done</span></b>
+      <div className="carequests-ms">
+        {q.milestones.map((m) => (
+          <button key={m.n} className={'chip small' + (m.got ? ' on' : '')} disabled={m.got || q.total < m.n} title={m.n + ' jobs'} onClick={busyClick(async () => pay(await careMilestone(m.n)))}>
+            {m.got ? <Ico i={Check} /> : null} {CARE_TITLES[m.n]} · {m.got ? 'unlocked' : `${Math.min(q.total, m.n)}/${m.n} · ${m.reward}`}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+function CarePanel({ name, mood, oil, rusty, onClose, onOil, onBuy }: { name: string; mood: ReturnType<typeof botMood>; oil: { left: number; at: string | null }; rusty: number; onClose: () => void; onOil: () => Promise<void>; onBuy: () => Promise<void> }) {
   const info = MOOD_INFO[mood.mood]
   const lvl = oilLevel(oil.at)
   const points = app.use((s) => s.me?.points ?? 0)
@@ -704,6 +809,7 @@ function CarePanel({ name, mood, oil, onClose, onOil, onBuy }: { name: string; m
         <button className="btn small" disabled={oil.left > 60 || points < OIL_PRICE} onClick={busyClick(onBuy)}>Buy a can · <Ico e="🪙" /> {OIL_PRICE}</button>
       </div>
       <div className="sub small" style={{ marginTop: 6 }}>Hang out, pet and feed its pets, fill the room and come back every day to keep it vibing.</div>
+      <CareQuests name={name} rusty={rusty} />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBack } from '../lib/back'
 import { SocialPreviews } from './SocialPreview'
 import { AnimatePresence, motion } from 'motion/react'
@@ -84,6 +84,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const [reportOpen, setReportOpen] = useState(false)
   const [tab, setTab] = useState<'about' | 'badges' | 'gifts'>('about')
   const [flipped, setFlipped] = useState(false)
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
   const anim = settings.use((x) => x.animations)
 
   const load = () => {
@@ -293,7 +294,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
           )}
         </div>
         <div className="pc-fliprow">
-          {flipBtn('Flip for stats, badges & gifts')}
+          {flipBtn('Flip or swipe for stats, badges & gifts')}
         </div>
       </div>
   )
@@ -460,6 +461,14 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         exit={{ y: 40, scale: 0.9, opacity: 0 }}
         transition={{ type: 'spring', damping: 20, stiffness: 260 }}
         onClick={(e) => e.stopPropagation()}
+        // swipe sideways to flip the card
+        onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY, t: performance.now() } }}
+        onPointerUp={(e) => {
+          const s0 = swipe.current; swipe.current = null
+          if (!s0) return
+          const dx = e.clientX - s0.x, dy = e.clientY - s0.y
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6 && performance.now() - s0.t < 700) { sfx('tick'); setFlipped((v) => !v) }
+        }}
       >
         <HoloFlip
           front={front}
@@ -515,8 +524,8 @@ export function GiftSheet({ open, onClose, to, onSent }: { open: boolean; onClos
     if (error) return toast(error.message, '⚠️')
     if (!data.ok) return toast(data.reason, '🤔')
     setFly(g.emoji)
-    sfx('done')
-    confetti({ count: 90 })
+    sfx('sparkle')
+    confetti({ count: 40, style: 'hearts' })
     sendToUserLive(to.id, 'gift', { gift: g.id, emoji: g.emoji, giftName: g.name, note: note.trim().slice(0, 80) })
     refreshMe()
     onSent?.()

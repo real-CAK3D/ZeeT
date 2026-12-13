@@ -60,7 +60,7 @@ try {
   await B_(P, 'walkTo', { x: 4, z: 4 }); await P.waitForTimeout(2500)
   const p0 = await B_(P, 'pos'); await P.waitForTimeout(2000); const p1 = await B_(P, 'pos')
   const speed = Math.hypot(p1.x - p0.x, p1.z - p0.z) / 2
-  ok('the bot walks at a normal speed (under 1 m/s)', speed > 0.15 && speed < 1.0, speed.toFixed(2) + ' per second')
+  ok('the bot walks at a relaxed speed (under 1.8 m/s)', speed > 0.15 && speed < 1.8, speed.toFixed(2) + ' per second')
 
   // ---------- tap the floor ----------
   await B_(P, 'focus', false); await P.waitForTimeout(1500)

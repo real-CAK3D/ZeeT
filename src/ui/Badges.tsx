@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { sfx } from '../lib/sounds'
 import { motion } from 'motion/react'
 import { app, toast, refreshMe } from '../lib/app'
 import { badgeCat, loadBadges, ownedBy, tallyFor, voteBadge, listBadge, buyBadge, loadMarket, rarity, howToEarn, type Badge, type OwnedBadge, type Tally, type Listing, type Trade } from '../lib/badges'
@@ -117,7 +118,7 @@ function VoteSheet({ uid, onClose, owned, onAwarded }: { uid: string; onClose: (
       const r = await voteBadge(uid, b.key, !t?.mine)
       setTally({ ...tally, [b.key]: { badge_key: b.key, votes: r.votes, needed: r.needed, mine: !t?.mine } })
       if (r.status === 'awarded') {
-        confetti({ count: 140 })
+        confetti({ count: 140, style: 'sparkles' })
         toast(`Enough votes, they earned ${b.name}. Goated!`, '🏅')
         onAwarded()
         loadBadges()
@@ -184,7 +185,8 @@ export function BadgeMarket() {
     if (!b || !confirm(`Buy ${b.name}${l.serial ? ' #' + l.serial : ''} for ${fmtPts(l.price)} aura from ${l.seller}? Trades are final.`)) return
     try {
       const r = await buyBadge(l.user_id, l.badge_key, l.price)
-      confetti({ count: 180 })
+      confetti({ count: 180, style: 'sparkles' })
+      sfx('coin')
       toast(`Big W! ${b.name} #${r.serial} is yours`, '🏅')
       refreshMe()
       load()

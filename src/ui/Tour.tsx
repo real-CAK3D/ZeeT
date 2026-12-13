@@ -97,7 +97,7 @@ export default function Tour() {
   function finish(done: boolean) {
     localStorage.setItem(DONE, '1')
     tour.set({ on: false, step: 0 })
-    if (done) confetti({ count: 120 })
+    if (done) confetti({ count: 120, style: 'streamers' })
   }
   const next = () => (step + 1 >= list.length ? finish(true) : tour.set({ step: step + 1 }))
   const back = () => step > 0 && tour.set({ step: step - 1 })

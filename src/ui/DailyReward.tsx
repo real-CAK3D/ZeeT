@@ -38,8 +38,8 @@ export function DailyReward({ compact }: { compact?: boolean }) {
     setBusy(false)
     if (error) return toast(error.message, '⚠️')
     if (!data?.ok) return toast(data?.reason || 'Try again later', '🎁')
-    sfx('done')
-    confetti({ count: 120 })
+    sfx('coins')
+    confetti({ count: 70, style: 'coins' })
     toast(`Daily W: +${data.amount.toLocaleString()} aura, bet!`, '🎁')
     refreshMe()
   }

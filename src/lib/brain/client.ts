@@ -7,7 +7,7 @@ import { levelFor } from '../theme'
 import { profileFacts, type BrainRow, type Knowledge, type ProfileFact } from './brain'
 
 export type Who = 'mine' | 'zeet'
-export type RoomItem = { id: string; type: string; x: number; z: number; rot: number; color: string }
+export type RoomItem = { id: string; type: string; x: number; z: number; rot: number; color: string; v?: number }
 export type RoomLayout = { wall?: string; floor?: string; accent?: string; items?: RoomItem[] }
 export type RoomStatus = { price: number; key_at: string; key: boolean; owned: boolean; bought_at: string | null; layout: RoomLayout; points: number }
 

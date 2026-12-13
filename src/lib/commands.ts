@@ -121,6 +121,35 @@ export async function buyOil(): Promise<{ ok: boolean; reason?: string; oil_left
   if (data?.ok && botCache) botCache = { ...botCache, oil_left: data.oil_left }
   return data
 }
+/** bot care side quests: today's jobs, what you claimed, and the big one-time rewards */
+export type CareJob = { id: string; reward: number }
+export type CareToday = { day: string; jobs: CareJob[]; claimed: string[]; bonus: number; total: number; milestones: { n: number; reward: number; got: boolean }[] }
+export async function careToday(): Promise<CareToday> {
+  const { data, error } = await sb.rpc('zt_bot_care_today')
+  if (error) throw error
+  return data as CareToday
+}
+export async function careClaim(id: string): Promise<{ ok: boolean; reason?: string; reward?: number }> {
+  const { data, error } = await sb.rpc('zt_bot_care_claim', { p_id: id })
+  if (error) throw error
+  return data
+}
+export async function careMilestone(n: number): Promise<{ ok: boolean; reason?: string; reward?: number }> {
+  const { data, error } = await sb.rpc('zt_bot_care_milestone', { p_n: n })
+  if (error) throw error
+  return data
+}
+/** jobs you did today (kept on this device until you claim them). fpv/emote count up. */
+const careKey = () => 'zeet:care:' + new Date().toISOString().slice(0, 10)
+export const careDone = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(careKey()) || '{}') } catch { return {} } }
+export const CARE_NEED: Record<string, number> = { emote: 3, fpv: 60 }
+export function careMark(id: string, by = 1) {
+  const d = careDone(); d[id] = (d[id] || 0) + by
+  localStorage.setItem(careKey(), JSON.stringify(d))
+  window.dispatchEvent(new CustomEvent('zeet:care'))
+}
+export const careReady = (id: string) => id === 'oil' || (careDone()[id] || 0) >= (CARE_NEED[id] || 1)
+
 /** your bot's look: a color and one of 11 styles (only once it's unlocked) */
 export async function saveLook(color: string | null, style: string | null) {
   const { data, error } = await sb.rpc('zt_bot_look', { p_color: color, p_style: style })

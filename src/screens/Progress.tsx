@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { sfx } from '../lib/sounds'
 import { motion } from 'motion/react'
 import { sb, APP_URL, type Profile } from '../lib/supabase'
 import { app, toast, copyText, refreshMe } from '../lib/app'
@@ -53,7 +54,8 @@ export default function Progress() {
     const { data, error } = await sb.rpc('zt_claim_quest', { p_id: id })
     if (error) return toast(error.message, '⚠️')
     if (!data.ok) return toast(data.reason, '🤔')
-    confetti({ count: 100 })
+    confetti({ count: 100, style: 'sparkles' })
+    sfx('claim')
     toast(`Side quest done, ate! +${data.reward} XP & aura`, '✅')
     loadDaily()
     refreshMe()

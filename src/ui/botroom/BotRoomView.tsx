@@ -9,7 +9,7 @@ import { buildItem, buildShell, cat, snapWall, roomHour, phaseOf, HALF, DEFAULT_
 import { drawConsole, drawSky, drawWeather } from './screens'
 import type { Weather } from '../../lib/weather'
 import { SOCIALS } from '../../lib/levels'
-import { buildBot, faceTex, setJ, keepLevel, mix, STAND, SIT, LIE, TUCK, CROUCH, JKEYS, HIP, type J, type Prop, type Mood } from './bot'
+import { buildBot, LiveFace, setJ, keepLevel, mix, STAND, SIT, LIE, TUCK, CROUCH, JKEYS, HIP, type J, type Prop, type Mood } from './bot'
 import { makeGrid, findPath, type Box, type Pt } from './path'
 
 export type Say = Act | 'walk' | 'idle' | 'yawn' | 'nocoffee' | 'go' | 'lights_on' | 'lights_off' | 'feed' | 'tv_on' | 'music_on' | 'stretch' | 'console_on' | 'pet_dog' | 'feed_snake' | 'feed_chameleon' | 'feed_bird' | 'feed_cat' | 'feed_dog' | 'oil' | 'creaky' | `item:${string}` | `social:${string}`
@@ -32,7 +32,8 @@ export type ViewProps = {
   onSelect: (id: string | null) => void
   onMove: (id: string, x: number, z: number) => void
   onBotTap: () => void
-  onAct: (act: Say) => void
+  /** byYou: the bot is doing what you asked (tapped a thing / the pet menu) in the last minute */
+  onAct: (act: Say, byYou?: boolean) => void
   bubble: React.RefObject<HTMLDivElement | null>
   talking?: boolean
   /** 0..1: how grown the plants are (they grow a bit every day) */
@@ -62,8 +63,39 @@ export type ViewProps = {
   onPose?: (p: Pose) => void
   /** BotRoom calls this to point first person straight ahead again */
   recenterRef?: React.MutableRefObject<(() => void) | null>
+  /** emotes by bot id (yours and the gang's), from the emote wheel */
+  emotes?: React.MutableRefObject<Record<string, EmoteAt>>
+  /** first-person D-pad: f = forward (+1) / back (-1), r = turn right (+1) / left (-1) */
+  dpad?: React.MutableRefObject<{ f: number; r: number }>
 }
 export type Pose = { id: string; x: number; z: number; yaw: number; pitch: number; at?: number }
+/** emotes from the emote wheel: how long each one lasts (ms) */
+export const EMOTES = { wave: 2200, dance: 4200, jump: 1900, spin: 1800, heart: 2800, laugh: 2600, flex: 2400, bow: 2200 } as const
+export type Emote = keyof typeof EMOTES
+export type EmoteAt = { k: Emote; at: number }
+/** an emote's body pose at u (0..1 through it); returns the face, a hop up and an extra turn */
+function emotePose(k: Emote, u: number, t: number, tgt: J): { mood: Mood; dy: number; yaw: number } {
+  const s = Math.sin
+  switch (k) {
+    case 'wave': Object.assign(tgt, { sRz: 2.7, sRx: -0.2, eR: -0.4 + s(t / 90) * 0.5, ny: 0.15 }); return { mood: 'happy', dy: 0, yaw: 0 }
+    case 'dance': {
+      const b = s(t / 170)
+      Object.assign(tgt, { sLz: -(1.5 + b), sRz: 1.5 - b, eL: -0.9, eR: -0.9, spz: b * 0.14, ny: b * 0.3, kL: 0.25 + Math.max(0, b) * 0.4, kR: 0.25 + Math.max(0, -b) * 0.4, hLx: -Math.max(0, b) * 0.35, hRx: -Math.max(0, -b) * 0.35, bob: -Math.abs(s(t / 170)) * 0.06 })
+      return { mood: 'happy', dy: 0, yaw: s(t / 700) * 0.4 }
+    }
+    case 'jump': {
+      if (u < 0.3) { Object.assign(tgt, { kL: 1, kR: 1, hLx: -0.7, hRx: -0.7, bob: -0.14, sLx: 0.7, sRx: 0.7, spx: 0.25 }); return { mood: 'look', dy: 0, yaw: 0 } }
+      const a = (u - 0.3) / 0.55
+      Object.assign(tgt, a < 1 ? { sLz: -2.7, sRz: 2.7, kL: 0.3, kR: 0.3, hLx: -0.2, hRx: -0.2, nx: -0.2 } : { kL: 0.6, kR: 0.6, hLx: -0.4, hRx: -0.4, bob: -0.06 })
+      return { mood: 'wow', dy: a < 1 ? bell(a) * 0.6 : 0, yaw: 0 }
+    }
+    case 'spin': Object.assign(tgt, { sLz: -1.45, sRz: 1.45, eL: -0.1, eR: -0.1, nx: -0.1 }); return { mood: 'happy', dy: bell(u) * 0.1, yaw: ease(u) * Math.PI * 2 }
+    case 'heart': Object.assign(tgt, { sLz: -2.5, sRz: 2.5, sLx: -0.3, sRx: -0.3, eL: -1.7, eR: -1.7, nz: s(t / 320) * 0.12, nx: -0.1 }); return { mood: 'love', dy: 0, yaw: 0 }
+    case 'laugh': Object.assign(tgt, { spx: -0.12 + s(t / 65) * 0.07, nx: -0.35, sLx: -0.55, sRx: -0.55, eL: -1.5, eR: -1.5, bob: s(t / 65) * 0.015 }); return { mood: 'happy', dy: 0, yaw: 0 }
+    case 'flex': { const p = 0.15 * s(t / 160); Object.assign(tgt, { sLz: -1.55, sRz: 1.55, sLx: -0.1, sRx: -0.1, eL: -2.0 - p, eR: -2.0 - p, spx: -0.08, nx: -0.15, kL: 0.15, kR: 0.15 }); return { mood: 'grumpy', dy: 0, yaw: 0 } }
+    case 'bow': { const b = bell(Math.min(1, u * 1.25)); Object.assign(tgt, { spx: 0.75 * b, nx: 0.35 * b, sRx: -1.0 * b, eR: -1.7 * b, sLx: 0.35 * b, hLx: -0.25 * b, hRx: -0.25 * b }); return { mood: 'happy', dy: 0, yaw: 0 } }
+  }
+}
 
 type Spot = { x: number; z: number; yaw: number; face: number; act: Act; item: string; seat: number; lift?: number; lie?: boolean }
 type Step = {
@@ -225,9 +257,8 @@ export default function BotRoomView(props: ViewProps) {
     const accent = full(live.current.layout).accent
     const rig = buildBot(live.current.botColor, accent, live.current.botStyle)
     scene.add(rig.root)
-    const MOODS: Mood[] = ['look', 'blink', 'happy', 'sleep', 'love', 'tired', 'talk', 'wow', 'sad', 'grumpy']
-    const faces = Object.fromEntries(MOODS.map((m) => [m, faceTex(m, m === "love" ? "#ff9fd9" : "#9ff7ff")])) as unknown as Record<Mood, THREE.Texture>
-    rig.face.map = faces.look
+    const face = new LiveFace('#9ff7ff')
+    rig.face.map = face.tex
     const heartBase = new THREE.Color(accent)
     const cur: J = { ...STAND }
     const bot = {
@@ -236,7 +267,8 @@ export default function BotRoomView(props: ViewProps) {
       spot: null as Spot | null, path: [] as Pt[], steps: [] as Step[], si: 0, st: 0, until: 0, next: null as Spot | null,
       mugUntil: 0, coffeeAt: -1e9, askedCoffee: -1e9, yawnAt: 0, yawnUntil: 0, wave: 0, lookAt: 0, look: { x: 0, y: 0 },
     }
-    const say = (a: Say) => live.current.onAct(a)
+    let askedUntil = 0
+    const say = (a: Say) => live.current.onAct(a, performance.now() < askedUntil)
     const nearest = (type: string, p: { x: number; z: number }) => Object.values(built).filter((b) => b.item.type === type).sort((a, b) => Math.hypot(a.item.x - p.x, a.item.z - p.z) - Math.hypot(b.item.x - p.x, b.item.z - p.z))[0]
 
     /** where to stand before using a spot: in front of a seat, beside a desk chair, behind a treadmill */
@@ -622,9 +654,9 @@ export default function BotRoomView(props: ViewProps) {
 
     const ALL_PROPS = Object.keys(rig.props) as Prop[]
     // ---------- visiting bots: they come in the door, find a seat, hang out, and turn to whoever's talking
-    type Agent = { id: string; rig: ReturnType<typeof buildBot>; cur: J; x: number; z: number; yaw: number; y: number; v: number; gait: number; path: Pt[]
+    type Agent = { id: string; rig: ReturnType<typeof buildBot>; face: LiveFace; cur: J; x: number; z: number; yaw: number; y: number; v: number; gait: number; path: Pt[]
       mode: 'walk' | 'sit' | 'stand'; seat: Seat | null; until: number; color: string; hb: THREE.Color; talking: boolean; hop: number
-      ctl?: { yaw: number; pitch: number } | null; holdUntil?: number }
+      ctl?: { yaw: number; pitch: number } | null; holdUntil?: number; heartAt?: number }
     const agents = new Map<string, Agent>()
     const doorIn = (): Pt => {
       const d = Object.values(built).find((b) => b.item.type === 'door')?.item
@@ -645,10 +677,10 @@ export default function BotRoomView(props: ViewProps) {
     }
     const addGuest = (g: Guest) => {
       const rig = buildBot(g.color, full(live.current.layout).accent, g.style)
-      rig.face.map = faces.look
+      const gface = new LiveFace('#9ff7ff'); rig.face.map = gface.tex
       scene.add(rig.root)
       const p = doorIn()
-      const a: Agent = { id: g.id, rig, cur: { ...STAND }, x: p.x, z: p.z, yaw: 0, y: 0, v: 0, gait: 0, path: [], mode: 'stand', seat: null, until: 0, color: g.color, hb: new THREE.Color(g.color), talking: false, hop: 0 }
+      const a: Agent = { id: g.id, rig, face: gface, cur: { ...STAND }, x: p.x, z: p.z, yaw: 0, y: 0, v: 0, gait: 0, path: [], mode: 'stand', seat: null, until: 0, color: g.color, hb: new THREE.Color(g.color), talking: false, hop: 0 }
       agents.set(g.id, a); guestGo(a, true)
     }
     const dropGuest = (id: string) => {
@@ -675,11 +707,11 @@ export default function BotRoomView(props: ViewProps) {
         } else {
           const diff = wrap(Math.atan2(wp.x - a.x, wp.z - a.z) - a.yaw)
           a.yaw += diff * Math.min(1, dt * 4)
-          a.v += ((Math.abs(diff) > 1.2 ? 0 : 0.6) - a.v) * Math.min(1, dt * 3)
+          a.v += ((Math.abs(diff) > 1.2 ? 0 : 1.45) - a.v) * Math.min(1, dt * 4)
           const st = Math.min(d, a.v * dt); a.x += ((wp.x - a.x) / d) * st; a.z += ((wp.z - a.z) / d) * st
-          a.gait += st * 8
-          const k = Math.min(1, a.v / 0.5), sn = Math.sin(a.gait)
-          Object.assign(tgt, { hLx: sn * 0.55 * k, hRx: -sn * 0.55 * k, kL: 0.08 + Math.max(0, -sn) * 0.75 * k, kR: 0.08 + Math.max(0, sn) * 0.75 * k, sLx: -sn * 0.45 * k, sRx: sn * 0.45 * k, eL: -0.45, eR: -0.45 })
+          a.gait += st * 10
+          const k = Math.min(1, a.v / 0.8), sn = Math.sin(a.gait)
+          Object.assign(tgt, { hLx: sn * 0.4 * k, hRx: -sn * 0.4 * k, kL: 0.06 + Math.max(0, sn) * 0.55 * k, kR: 0.06 + Math.max(0, -sn) * 0.55 * k, sLx: -sn * 0.35 * k, sRx: sn * 0.35 * k, eL: -0.4, eR: -0.4 })
         }
       } else {
         if (now > a.until && !a.ctl && now > (a.holdUntil || 0)) {
@@ -704,16 +736,26 @@ export default function BotRoomView(props: ViewProps) {
       if (a.mode === 'sit') { const u = Math.min(1, (now - a.hop) / 900); a.y = lerp(0, top, ease(u)) + bell(u) * 0.3 } else a.y += (0 - a.y) * Math.min(1, dt * 8)
       // talking: the mouth moves and the hands help
       if (a.talking) Object.assign(tgt, { sRx: -0.6 + Math.sin(t / 260) * 0.25, eR: -1.1, sLx: -0.4 - Math.sin(t / 330) * 0.2, eL: -1.0, nx: Math.sin(t / 200) * 0.06 })
-      const k = 1 - Math.exp(-dt * (a.mode === 'walk' || a.ctl ? 12 : 6))
+      // an emote: stand up (or stop) and do it
+      const ge = emoteOf(a.id)
+      let gm: Mood | null = null, gDy = 0, gYaw = 0
+      if (ge) {
+        if (ge.fresh) {
+          if (a.seat) { const ap = seatAp(a.seat); a.x = ap.x; a.z = ap.z; a.seat.by = null; a.seat = null }
+          a.mode = 'stand'; a.path = []; a.v = 0; a.y = 0; a.holdUntil = Math.max(a.holdUntil || 0, now + EMOTES[ge.k] + 4000)
+        }
+        Object.assign(tgt, STAND)
+        const r = emotePose(ge.k, ge.u, t, tgt); gm = r.mood; gDy = r.dy; gYaw = r.yaw
+        if (ge.k === 'heart' && now - (a.heartAt || 0) > 380) { a.heartAt = now; puffHeart(a.x, a.y + 2.2, a.z, now) }
+      }
+      const k = 1 - Math.exp(-dt * (a.mode === 'walk' || a.ctl || ge ? 12 : 6))
       for (const key of JKEYS) a.cur[key] += (tgt[key] - a.cur[key]) * k
       setJ(a.rig, a.cur)
-      a.rig.root.position.set(a.x, a.y, a.z); a.rig.root.rotation.y = a.yaw
+      a.rig.root.position.set(a.x, a.y + gDy, a.z); a.rig.root.rotation.y = a.yaw + gYaw
       for (const p of ALL_PROPS) a.rig.props[p].visible = false
       let m: Mood = night() ? 'tired' : 'look'
-      if (t % 4300 < 140) m = 'blink'
-      if (a.talking && Math.floor(t / 130) % 2) m = 'talk'
-      else if (a.talking) m = 'happy'
-      if (a.rig.face.map !== faces[m]) { a.rig.face.map = faces[m]; a.rig.face.needsUpdate = true }
+      if (gm) m = gm
+      a.face.update(t, dt, m, a.talking && !gm)
       a.rig.heart.color.copy(a.hb).multiplyScalar(0.6 + 0.4 * Math.sin(t / 450))
     }
     const syncGuests = () => {
@@ -749,14 +791,14 @@ export default function BotRoomView(props: ViewProps) {
       walkTo: (p: { x: number; z: number }) => walkTo(p.x, p.z),
       fpv: () => ({ on: fp.on, yaw: +fp.yaw.toFixed(2), pitch: +fp.pitch.toFixed(2), cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], headNy: +cur.ny.toFixed(2), bot: [+bot.x.toFixed(2), +bot.z.toFixed(2)], guests: [...agents.values()].map((a) => ({ id: a.id, x: +a.x.toFixed(2), z: +a.z.toFixed(2), ny: +a.cur.ny.toFixed(2), ctl: !!a.ctl })) }),
       /** where an item shows on screen (tests tap it) */
-      screen: (type: string) => { const b = Object.values(built).find((x) => x.item.type === type); if (!b) return null; const v = new THREE.Box3().setFromObject(b.group).getCenter(new THREE.Vector3()).project(camera); const r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } },
+      screen: (type: string) => { const b = Object.values(built).find((x) => x.item.type === type); if (!b) return null; const v = new THREE.Box3().setFromObject(b.group).getCenter(new THREE.Vector3()).project(camera); const r = renderer.domElement.getBoundingClientRect(); if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) return null; return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } },
       feed: (type: string) => { const s = spotOf(type); if (s) interrupt({ ...s, act: 'feed' }, performance.now()); return !!s },
       tap: (type: string) => { const s = spotOf(type); if (s) interrupt(s, performance.now()); return !!s },
       door: () => live.current.onDoor?.(),
       hour: (h: number) => { (window as unknown as { __zeetRoomHour?: number }).__zeetRoomHour = h; checkPhase(true) },
       focus: (on: boolean) => { orbit.follow = on; orbit.r = on ? 6.5 : 17; if (on) { orbit.az = bot.yaw; orbit.pol = 1.15 } if (!on) { orbit.tx = 0; orbit.tz = 0 } },
     }
-    if (live.current.doRef) live.current.doRef.current = (id, act) => { const s = spots.find((p) => p.item === id); if (s) { interrupt({ ...s, act }, performance.now()); say('go') } }
+    if (live.current.doRef) live.current.doRef.current = (id, act) => { const s = spots.find((p) => p.item === id); if (s) { askedUntil = performance.now() + 60000; interrupt({ ...s, act }, performance.now()); say('go') } }
     const phaseTimer = setInterval(() => checkPhase(), 30000)
 
     // ---------- first person + tap to walk
@@ -802,6 +844,31 @@ export default function BotRoomView(props: ViewProps) {
       if (a.seat) { const ap = seatAp(a.seat); a.x = ap.x; a.z = ap.z; a.seat.by = null; a.seat = null }
       a.path = findPath(grid, { x: a.x, z: a.z }, { x: inRoom(x), z: inRoom(z) }); a.mode = 'walk'; a.y = 0; a.hop = 0
     }
+    // ---------- emotes: read the shared list; a new one makes that bot stand up and do it
+    const seenEmote: Record<string, number> = {}
+    const emoteOf = (id: string | undefined): { k: Emote; u: number; fresh: boolean } | null => {
+      const e = id ? live.current.emotes?.current[id] : undefined
+      if (!e || !(e.k in EMOTES)) return null
+      const u = (Date.now() - e.at) / EMOTES[e.k]
+      if (u < 0 || u >= 1) return null
+      const fresh = seenEmote[id!] !== e.at; seenEmote[id!] = e.at
+      return { k: e.k, u, fresh }
+    }
+    // little hearts that float up (the heart emote)
+    const heartTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d')!; x.fillStyle = '#ff5fa8'; x.shadowColor = '#ff5fa8'; x.shadowBlur = 8; x.beginPath(); x.moveTo(32, 54); x.bezierCurveTo(4, 34, 10, 8, 32, 22); x.bezierCurveTo(54, 8, 60, 34, 32, 54); x.fill(); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t })()
+    const hearts: { s: THREE.Sprite; born: number; x: number; z: number; y: number; dx: number }[] = []
+    const puffHeart = (x: number, y: number, z: number, now: number) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false })); sp.scale.setScalar(0.22); scene.add(sp)
+      hearts.push({ s: sp, born: now, x, y, z, dx: (Math.random() - 0.5) * 0.5 })
+    }
+    const heartTick = (now: number) => {
+      for (let i = hearts.length - 1; i >= 0; i--) {
+        const h = hearts[i], u = (now - h.born) / 1600
+        if (u >= 1) { scene.remove(h.s); h.s.material.dispose(); hearts.splice(i, 1); continue }
+        h.s.position.set(h.x + h.dx * u + Math.sin(u * 9) * 0.04, h.y + u * 0.9, h.z); (h.s.material as THREE.SpriteMaterial).opacity = 1 - u * u; h.s.scale.setScalar(0.18 + u * 0.12)
+      }
+    }
+    let heartAt = 0
     // a little ring where you tapped
     const tapRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }))
     tapRing.rotation.x = -Math.PI / 2; tapRing.position.y = 0.02; scene.add(tapRing)
@@ -822,6 +889,20 @@ export default function BotRoomView(props: ViewProps) {
     if (live.current.recenterRef) live.current.recenterRef.current = () => {
       fp.cal = null; fp.pOff = 0; fp.vy = fp.vp = 0
       if (!live.current.fpvOri?.current) { fp.yaw = isHost() ? bot.yaw : myAgent()?.yaw ?? fp.yaw; fp.pitch = 0 }
+    }
+    let padAt = 0
+    /** the D-pad: turn the view, and walk a little way ahead (or back) while it's held */
+    const padTick = (now: number, dt: number) => {
+      const pad = live.current.dpad?.current
+      if (!live.current.fpv || !pad) return
+      if (pad.r) { const d = pad.r * 1.9 * dt; if (live.current.fpvOri?.current) fp.cal = (fp.cal ?? 0) - d; else fp.yaw -= d }
+      if (!pad.f || now - padAt < 220) return
+      padAt = now
+      const mine = isHost() ? { x: bot.x, z: bot.z } : myAgent()
+      if (!mine) return
+      const x = inRoom(mine.x + Math.sin(fp.yaw) * 0.7 * pad.f), z = inRoom(mine.z + Math.cos(fp.yaw) * 0.7 * pad.f)
+      if (isHost()) { fp.holdUntil = now + 4000; interrupt({ x, z, yaw: fp.yaw, face: 0, act: 'look', item: '', seat: -1 }, now) }
+      else { const a = myAgent(); if (a) { a.holdUntil = now + 30000; walkGuest(a, x, z) } }
     }
     const fpvCam = new THREE.Vector3(), fpvDir = new THREE.Vector3()
     /** after everything moved: put the camera in your bot's head, and tell the gang where you look */
@@ -892,7 +973,7 @@ export default function BotRoomView(props: ViewProps) {
         const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y)
         orbit.r = Math.min(24, Math.max(4, orbit.r * (drag.pinch / d))); drag.pinch = d; return
       }
-      if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true
+      if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 10) drag.moved = true
       if (!drag.moved) return
       if (drag.id) {
         toNdc(e)
@@ -929,15 +1010,15 @@ export default function BotRoomView(props: ViewProps) {
         // a pet right by the bot still gets the Pet / Feed choice (the bot tends to stand in front of it)
         const pid = !live.current.decorating && live.current.onPetTap ? itemAt() : null
         if (pid && ['robo_cat', 'robo_dog'].includes(built[pid]?.item.type)) { live.current.onPetTap!(pid, built[pid].item.type, e.clientX, e.clientY); return }
-        const bh = ray.intersectObject(rig.root, true)
+        const bh = live.current.fpv && isHost() ? [] : ray.intersectObject(rig.root, true)
         if (bh.length) { bot.wave = performance.now() + 1600; live.current.onBotTap(); return }
         if (live.current.decorating) live.current.onSelect(itemAt())
         else {
           const id = itemAt()
           if (id && built[id]?.item.type === 'door' && live.current.onDoor) { live.current.onDoor(); return }
           const sp = id && (spots.find((p) => p.item === id) || (built[id]?.item.type === 'tv' ? spots.find((p) => p.act === 'tv') : undefined))
-          if (sp && isHost()) { interrupt(night() && (sp.act === 'nap' || sp.lie) ? { ...sp, act: 'sleep' } : sp, performance.now()); say('go') }
-          else if (!id && ray.ray.intersectPlane(floorPlane, hit)) walkTo(hit.x, hit.z)
+          if (sp && isHost()) { askedUntil = performance.now() + 60000; interrupt(night() && (sp.act === 'nap' || sp.lie) ? { ...sp, act: 'sleep' } : sp, performance.now()); say('go') }
+          else if (ray.ray.intersectPlane(floorPlane, hit)) walkTo(hit.x, hit.z)
         }
       }
     }
@@ -996,19 +1077,20 @@ export default function BotRoomView(props: ViewProps) {
           else {
             const diff = wrap(Math.atan2(dx, dz) - bot.yaw)
             const turning = Math.abs(diff) > 1.3 && bot.v < 0.25 // turn on the spot before setting off
-            bot.yaw += diff * Math.min(1, dt * (turning ? 3 : 4))
+            bot.yaw += diff * Math.min(1, dt * (turning ? 5 : 6))
             const ck = live.current.creaky || 0
-            const vmax = (night() ? 0.45 : 0.7) * (ck >= 2 ? 0.45 : ck === 1 ? 0.75 : 1)
+            const vmax = (night() ? 1.2 : 1.6) * (ck >= 2 ? 0.6 : ck === 1 ? 0.85 : 1)
             const stuck = ck >= 2 && t % 5200 < 600 // rusty joints: it seizes up for a moment
-            const vt = turning || stuck ? 0 : Math.min(vmax, rest * 1.2 + 0.15) * (Math.abs(diff) > 0.7 ? 0.45 : 1)
-            bot.v += (vt - bot.v) * Math.min(1, dt * 3)
+            const vt = turning || stuck ? 0 : Math.min(vmax, rest * 1.6 + 0.25) * (Math.abs(diff) > 0.7 ? 0.55 : 1)
+            bot.v += (vt - bot.v) * Math.min(1, dt * 4)
             const step = Math.min(d, bot.v * dt); bot.x += (dx / d) * step; bot.z += (dz / d) * step
-            bot.gait += step * 8 + (turning ? dt * 5 : 0)
-            const a = Math.min(1, (bot.v + (turning ? 0.3 : 0)) / 0.55), s = Math.sin(bot.gait)
+            bot.gait += step * 10 + (turning ? dt * 7 : 0)
+            const a = Math.min(1, (bot.v + (turning ? 0.3 : 0)) / 0.8), s = Math.sin(bot.gait)
             Object.assign(tgt, {
-              hLx: s * 0.55 * a, hRx: -s * 0.55 * a, kL: 0.08 + Math.max(0, -s) * 0.75 * a, kR: 0.08 + Math.max(0, s) * 0.75 * a,
-              sLx: -s * 0.45 * a, sRx: s * 0.45 * a, eL: -0.45, eR: -0.45, bob: -Math.abs(Math.cos(bot.gait)) * 0.03 * a,
-              spz: s * 0.04 * a, spx: 0.04 * a + (night() ? 0.1 : 0), nx: night() ? 0.2 : 0.03, ny: -diff * 0.3,
+              // a steady, upright stride: shorter steps, the knee bends only on the leg that's swinging forward
+              hLx: s * 0.4 * a, hRx: -s * 0.4 * a, kL: 0.06 + Math.max(0, s) * 0.55 * a, kR: 0.06 + Math.max(0, -s) * 0.55 * a,
+              sLx: -s * 0.35 * a, sRx: s * 0.35 * a, eL: -0.4, eR: -0.4, bob: -Math.abs(Math.sin(bot.gait)) * 0.012 * a,
+              spz: 0, spx: 0.04 * a + (night() ? 0.1 : 0), nx: night() ? 0.2 : 0.03, ny: -diff * 0.3,
             })
           }
         }
@@ -1038,6 +1120,16 @@ export default function BotRoomView(props: ViewProps) {
       }
       // tapped: wave back
       if (now < bot.wave) { tgt.sRz = 2.7; tgt.sRx = -0.2; tgt.eR = -0.4 + Math.sin(t / 90) * 0.5; mood = 'love' }
+      // an emote from the wheel (yours if it's your room, or the host's)
+      let emDy = 0, emYaw = 0
+      const he = emoteOf(live.current.hostId)
+      if (he) {
+        if (he.fresh && !(bot.mode === 'act' && bot.spot?.act === 'look')) { fp.holdUntil = Math.max(fp.holdUntil, now + EMOTES[he.k] + 1500); interrupt({ x: bot.x, z: bot.z, yaw: bot.yaw, face: 0, act: 'look', item: '', seat: -1 }, now) }
+        if (bot.lie < 0.2) {
+          const r = emotePose(he.k, he.u, t, tgt); mood = r.mood; emDy = r.dy; emYaw = r.yaw; fast = true; held = []
+          if (he.k === 'heart' && now - heartAt > 380) { heartAt = now; puffHeart(bot.x, bot.y + 2.2, bot.z, now) }
+        }
+      }
       // steered: you in first person (your room), or the host steering it from their phone (their room)
       const hostCtl = mainCtl(now)
       if (hostCtl) {
@@ -1049,7 +1141,7 @@ export default function BotRoomView(props: ViewProps) {
       const k = 1 - Math.exp(-dt * (fast ? 14 : 5))
       for (const key of JKEYS) cur[key] += (tgt[key] - cur[key]) * k
       setJ(rig, cur)
-      rig.root.position.set(bot.x, bot.y, bot.z); rig.root.rotation.y = bot.yaw; rig.root.rotation.x = -bot.lie * Math.PI / 2
+      rig.root.position.set(bot.x, bot.y + emDy, bot.z); rig.root.rotation.y = bot.yaw + emYaw; rig.root.rotation.x = -bot.lie * Math.PI / 2
       for (const p of ALL_PROPS) rig.props[p].visible = held.includes(p)
       rig.root.updateMatrixWorld(true)
       for (const p of rig.upright) if (rig.props[p].visible) keepLevel(rig, p, tilt)
@@ -1057,9 +1149,7 @@ export default function BotRoomView(props: ViewProps) {
       const bm = live.current.botMood
       const rest: Mood = bm === 'sad' ? 'sad' : bm === 'grumpy' || bm === 'creaky' ? 'grumpy' : bm === 'happy' && t % 9000 < 1800 ? 'happy' : 'look'
       let m: Mood = mood || (night() && rest === 'look' ? 'tired' : rest)
-      if ((m === 'look' || m === 'tired' || m === 'sad' || m === 'grumpy') && t % 3900 < 140) m = 'blink'
-      if (m !== 'sleep' && live.current.talking && Math.floor(t / 130) % 2) m = 'talk'
-      if (rig.face.map !== faces[m]) { rig.face.map = faces[m]; rig.face.needsUpdate = true }
+      face.update(t, dt, m, m !== 'sleep' && !!live.current.talking)
       rig.heart.color.copy(heartBase).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t / (m === 'happy' || m === 'love' ? 180 : 450))))
       rig.tip.color.copy(heartBase).multiplyScalar(t % 2400 < 200 ? 1.6 : 0.8)
 
@@ -1067,6 +1157,7 @@ export default function BotRoomView(props: ViewProps) {
       syncGuests()
       steerGuests(now)
       for (const a of agents.values()) guestTick(a, now, dt, t)
+      heartTick(now)
       // the main bot looks at whoever's talking
       if (bot.mode === 'idle' && now > bot.lookAt - 1500) { const talker = [...agents.values()].find((o) => o.talking); if (talker) { bot.look = { x: -0.05, y: Math.max(-0.9, Math.min(0.9, wrap(Math.atan2(talker.x - bot.x, talker.z - bot.z) - bot.yaw))) }; bot.lookAt = now + 1500 } }
 
@@ -1096,6 +1187,7 @@ export default function BotRoomView(props: ViewProps) {
           gb.style.transform = `translate(${((headPos.x + 1) / 2) * r.width}px, ${((1 - headPos.y) / 2) * r.height}px) translate(-50%, -100%)`
         }
       }
+      padTick(now, dt)
       fpvFrame(now)
       placeVideo()
       renderer.render(scene, camera)

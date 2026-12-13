@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-12.1'
-export const LEGAL_UPDATED = 'December 12, 2026'
+export const LEGAL_VERSION = '2026-12-13.1'
+export const LEGAL_UPDATED = 'December 13, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Bot care side quests: we save which care jobs you did for your bot each day and which rewards you claimed, so we can give you the right aura.',
   'First person in Bot Rooms: if you turn it on, your phone’s motion sensor is read on your device to turn your bot’s head. Only where your bot stands and which way it looks is sent live to the people in that room. Nothing is saved.',
   'Your bot and its Bot Room: we save your bot (name, look, level, the commands you make and the ZeeTScript you write), what it remembers about you, your room layout, and room chat with your gang (kept 3 days in the room, plus the 90-day safety record).',
   'The command board: commands you share, and which staff member checked them.',
@@ -170,7 +171,7 @@ export function Privacy() {
           <b>Now playing:</b> what you're playing or listening to (if you turn it on), your Steam ID and Discord user ID if you link them, and your own Steam key or Spotify app ID if you add them (only you can read those).
         </li>
         <li>
-          <b>Your bot and its Bot Room:</b> your bot's name, look and level, the commands you make or add from the command board, the ZeeTScript code you write, and what your bot remembers about you from its chat (you can see and delete those in its Memory tab). Also your room's layout and what you've bought for it, and room chat with your gang: those messages stay in the room for 3 days and are also kept in the 90-day safety record above. Who's in a Bot Room right now is shown to the others there, not saved. In first person, your phone's motion sensor is only read on your device. The others in the room just get where your bot is standing and which way it's looking, live, and that isn't saved either.
+          <b>Your bot and its Bot Room:</b> your bot's name, look and level, the commands you make or add from the command board, the ZeeTScript code you write, and what your bot remembers about you from its chat (you can see and delete those in its Memory tab). Also your room's layout and what you've bought for it, and room chat with your gang: those messages stay in the room for 3 days and are also kept in the 90-day safety record above. Bot care side quests save which care jobs you did each day (like oiling your bot or feeding a pet) and which rewards you claimed, so the right aura gets paid. Who's in a Bot Room right now is shown to the others there, not saved. In first person, your phone's motion sensor is only read on your device. The others in the room just get where your bot is standing and which way it's looking, live, and that isn't saved either.
         </li>
         <li>
           <b>The command board:</b> commands you share, their status, a note if staff turn one down, and which staff member checked it.

@@ -157,14 +157,8 @@ function ProfileSec() {
       <StatusEditor open={st} onClose={() => setSt(false)} />
       <button className="btn" onClick={() => setNp(true)}><Ico e="🎮" /> <Ico e="🎵" /> Now playing (games & music)</button>
       <button className="btn" onClick={() => window.dispatchEvent(new CustomEvent('zeet:bot'))}><Ico e="🤖" /> My ZeeT Bot & commands</button>
-      <label className="small sub">Avatar</label>
-      <div className="tabs">
-        {EMOJIS.map((e) => (
-          <button key={e} className={'chip' + (me.avatar === e ? ' on' : '')} style={{ fontSize: 20 }} onClick={() => updateProfile({ avatar: e })}>
-            {e}
-          </button>
-        ))}
-      </div>
+      <label className="small sub" id="ava-label">Avatar emoji</label>
+      <AvatarPick value={me.avatar} onPick={(e) => updateProfile({ avatar: e })} />
       <div className="row wrap" style={{ gap: 8 }}>
         {COLORS.map((c) => (
           <button key={c} onClick={() => updateProfile({ color: c })} style={{ width: 30, height: 30, borderRadius: '50%', background: c, outline: me.color === c ? '3px solid var(--text)' : 'none', outlineOffset: 2 }} aria-label={c} />
@@ -546,8 +540,11 @@ function LookSec() {
       <Row title="Animations" desc="Turn off for a calmer, faster app">
         <Toggle on={s.animations} onChange={(v) => settings.set({ animations: v })} />
       </Row>
-      <Row title="Sounds" desc="Join sounds, message pings, soundboard">
+      <Row title="Sounds" desc="Join sounds, message pings, aura and robot sounds, soundboard">
         <Toggle on={s.sounds} onChange={(v) => settings.set({ sounds: v })} />
+      </Row>
+      <Row title="Tap sounds" desc="A soft click when you tap buttons">
+        <Toggle on={s.sounds && s.tapSounds !== false} onChange={(v) => settings.set({ tapSounds: v })} />
       </Row>
       <Row title="Compact mode" desc="Tighter spacing so more fits on screen">
         <Toggle on={s.compact} onChange={(v) => settings.set({ compact: v })} />
@@ -588,7 +585,7 @@ function LookSec() {
       <Row title="ZeeT Bot helper" desc="His head pops up in the corner with tips. Tap him any time for help">
         <Toggle on={s.buddy !== false} onChange={(v) => settings.set({ buddy: v })} />
       </Row>
-      <button className="btn" onClick={() => confetti()}><Ico e="🎉" /> Test confetti</button>
+      <button className="btn" onClick={() => { const all = ['confetti', 'sparkles', 'coins', 'hearts', 'fireworks', 'streamers'] as const; confetti({ style: all[Math.floor(Math.random() * all.length)] }) }}><Ico e="🎉" /> Test an effect</button>
     </div>
   )
 }
@@ -1221,6 +1218,26 @@ function AboutSec() {
         <br />
         Open-source parts used with thanks: React Bits by David Haz (MIT + Commons Clause), interactive-particle-network by LeonKohli (MIT), React, Supabase, Dexie and Motion.
       </div>
+    </div>
+  )
+}
+
+/** the avatar emoji as a drop-down: shows your current one, opens a scrollable grid */
+function AvatarPick({ value, onPick }: { value: string; onPick: (e: string) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="avapick">
+      <button className="btn avapick-btn" aria-haspopup="listbox" aria-expanded={open} aria-labelledby="ava-label" onClick={() => setOpen(!open)}>
+        <span className="row" style={{ gap: 10 }}><span className="ava-now">{value}</span> {open ? 'Pick one' : 'Change'}</span>
+        <span aria-hidden>{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <div className="avapick-menu" role="listbox" aria-labelledby="ava-label">
+          {EMOJIS.map((e) => (
+            <button key={e} role="option" aria-selected={value === e} className={value === e ? 'on' : ''} onClick={() => { onPick(e); setOpen(false) }}>{e}</button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

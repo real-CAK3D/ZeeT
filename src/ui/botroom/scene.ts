@@ -1,6 +1,7 @@
 // The 3D Bot Room, built from code (no model files): a cutaway room like the 3D-PC project's, in ZeeT colors.
 // Units are meters. The room is 12 x 12 with the floor at y = 0. Items sit at (x, z) and turn in quarter turns.
 import * as THREE from 'three'
+import { buildPet } from './pets'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { RoomItem, RoomLayout } from '../../lib/brain/client'
 import { padModel } from './bot'
@@ -184,14 +185,14 @@ export function snapWall(it: RoomItem): RoomItem {
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
 // ---------------------------------------------------------------- builders
-const std = (color: string, rough = 0.85, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra })
+export const std = (color: string, rough = 0.85, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra })
 const shade = (hex: string, f: number) => '#' + new THREE.Color(hex).multiplyScalar(f).getHexString()
-function rbox(g: THREE.Group, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, r = 0.05) {
+export function rbox(g: THREE.Group, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, r = 0.05) {
   const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m)
   mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true
   g.add(mesh); return mesh
 }
-function cyl(g: THREE.Group, r1: number, r2: number, h: number, m: THREE.Material, x: number, y: number, z: number, seg = 16) {
+export function cyl(g: THREE.Group, r1: number, r2: number, h: number, m: THREE.Material, x: number, y: number, z: number, seg = 16) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), m)
   mesh.position.set(x, y, z); mesh.castShadow = true; g.add(mesh); return mesh
 }
@@ -216,7 +217,7 @@ export function besideTv(tv: { x: number; z: number; rot: number }, side = 1) {
   return { x: c(tv.x + dx * Math.cos(a)), z: c(tv.z - dx * Math.sin(a)), rot: tv.rot }
 }
 export const LAMPS = ['lamp', 'arc_lamp', 'lava_lamp']
-const glow = (color: string, extra: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color, ...extra })
+export const glow = (color: string, extra: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color, ...extra })
 function plane(g: THREE.Group | THREE.Object3D, w: number, h: number, m: THREE.Material, x: number, y: number, z: number) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); g.add(p); return p }
 function screen(out: Built, g: THREE.Group | THREE.Object3D, w: number, h: number, kind: Screen['kind'], off: string, x: number, y: number, z: number, idle?: THREE.Texture) {
   const mat = new THREE.MeshBasicMaterial({ color: idle ? '#ffffff' : off, map: idle || null }); const p = plane(g, w, h, mat, x, y, z); out.screens.push({ mat, kind, off, idle, mesh: p }); return p
@@ -271,7 +272,8 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
   const out: Built = { group: g, screens: [], state: {} }
   const st = out.state
   const dark = std('#18141f', 0.5)
-  switch (it.type) {
+  // pets live in pets.ts; everything else is built here. Both get placed below.
+  if (!buildPet(it.type, g, { c, accent, st, out, v: it.v })) switch (it.type) {
     case 'door': {
       rbox(g, 1.3, 2.6, 0.08, std(c, 0.6), 0, 1.3, 0.05, 0.02)
       rbox(g, 1.5, 2.75, 0.06, std(shade(c, 0.6), 0.6), 0, 1.37, 0.0, 0.02)
@@ -673,50 +675,6 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       out.anim = () => { gt.visible = !st.taken }
       break
     }
-    case 'fish_tank': case 'reef_tank': {
-      const reef = it.type === 'reef_tank'
-      const W = reef ? 2.1 : 1.25, Hh = reef ? 0.85 : 0.7, D = reef ? 0.6 : 0.5, y0 = 0.8
-      rbox(g, W + 0.1, 0.8, D + 0.1, std(c, 0.5), 0, 0.4, 0, 0.03)
-      const water = new THREE.Mesh(new THREE.BoxGeometry(W - 0.04, Hh - 0.08, D - 0.04), new THREE.MeshBasicMaterial({ color: '#2fb6ff', transparent: true, opacity: 0.28, depthWrite: false })); water.position.y = y0 + (Hh - 0.08) / 2; g.add(water)
-      const glassM = new THREE.MeshStandardMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.15, roughness: 0.05, depthWrite: false })
-      const glassBox = new THREE.Mesh(new THREE.BoxGeometry(W, Hh, D), glassM); glassBox.position.y = y0 + Hh / 2; g.add(glassBox)
-      rbox(g, W + 0.04, 0.05, D + 0.04, std('#1d1726', 0.4), 0, y0 + Hh, 0, 0.01)
-      rbox(g, W - 0.04, 0.06, D - 0.04, std('#e0c79a', 1), 0, y0 + 0.03, 0, 0.01)
-      if (reef) {
-        // coral: branchy, round brain coral, a sea fan
-        for (const [x, z, col, kind] of [[-0.75, -0.1, '#ff6fa8', 0], [-0.45, 0.05, '#ffb347', 1], [0.1, -0.15, '#b026ff', 2], [0.55, -0.05, '#2fd1c5', 0], [0.8, 0.1, '#ff4fa3', 1]] as const) {
-          if (kind === 0) for (let k = 0; k < 4; k++) { const b = cyl(g, 0.02, 0.035, 0.22 + k * 0.04, glow(col), x + (k - 1.5) * 0.04, y0 + 0.15 + k * 0.02, z, 6); b.rotation.z = (k - 1.5) * 0.3 }
-          else if (kind === 1) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), std(col, 0.9)); b.scale.y = 0.7; b.position.set(x, y0 + 0.12, z); g.add(b) }
-          else { const fan = plane(g, 0.3, 0.32, glow(col, { side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), x, y0 + 0.24, z); fan.rotation.y = 0.4 }
-        }
-      } else for (const [x, h] of [[-0.4, 0.4], [-0.32, 0.3], [0.42, 0.45]] as const) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.04, h, 6), std('#2bb85a', 0.8)); w.position.set(x, y0 + 0.06 + h / 2, -0.1); g.add(w) }
-      const fish: THREE.Group[] = []
-      const fishCols = reef ? ['#ff7a1a', '#3a8bff', '#ffd36e', '#ff4fa3', '#2fd1c5', '#ffffff', accent] : ['#ff7a1a', '#ffd36e', accent, '#ff4fa3']
-      for (const [i, col] of fishCols.map((a, k) => [k, a] as const)) {
-        const f = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), glow(col)); b.scale.set(1.5, 1, 0.6); f.add(b)
-        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.06, 4), glow(col)); tail.rotation.z = P / 2; tail.position.x = -0.08; f.add(tail); g.add(f); fish.push(f); f.userData.k = i
-      }
-      const bub = glow('#e6f6ff', { transparent: true, opacity: 0.7 }); const bubbles: THREE.Mesh[] = []
-      for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 4), bub); g.add(b); bubbles.push(b) }
-      const l = new THREE.PointLight('#5fd0ff', 2, 3, 1.6); l.position.set(0, y0 + 0.6, 0.4); g.add(l)
-      // fish food: flakes drift down and the fish swim up to eat
-      const flakeM = glow('#ffb347'); const flakes: THREE.Mesh[] = []
-      for (let i = 0; i < 14; i++) { const fl = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.006, 0.022), flakeM); fl.visible = false; g.add(fl); flakes.push(fl) }
-      const lerpV = new THREE.Vector3()
-      out.anim = (t) => {
-        const feed = (st.feedUntil || 0) - t, feeding = feed > 0, age = 9000 - feed
-        flakes.forEach((fl, i) => { const u = Math.min(1, Math.max(0, (age - i * 120) / 6000)); fl.visible = feeding && age > i * 120; fl.position.set(0.15 + Math.sin(i * 2.4) * 0.18, y0 + Hh - 0.06 - u * (Hh - 0.15), Math.cos(i * 1.7) * 0.12); fl.rotation.y = t / 300 + i })
-        fish.forEach((f, k) => {
-          const s = t / (2200 + k * 400) + k * 1.6
-          lerpV.set(Math.sin(s) * (W / 2 - 0.18), y0 + 0.2 + (k % 4) * 0.1 + Math.sin(s * 2.3) * 0.04, Math.cos(s * 0.7) * 0.12)
-          if (feeding) { lerpV.set(0.15 + Math.sin(t / 300 + k * 1.5) * 0.15, y0 + Hh - 0.15 - (k % 2) * 0.06, Math.cos(t / 400 + k) * 0.1) }
-          f.position.lerp(lerpV, feeding ? 0.04 : 0.1)
-          f.rotation.y = feeding ? Math.sin(t / 200 + k) : Math.cos(s) > 0 ? 0 : P; f.children[1].rotation.y = Math.sin(t / (feeding ? 50 : 90)) * 0.5
-        })
-        bubbles.forEach((b, i) => { const u = (t / 2500 + i / 6) % 1; b.position.set(0.4 + Math.sin(t / 400 + i) * 0.02, y0 + 0.08 + u * (Hh - 0.15), 0.1) })
-      }
-      break
-    }
     case 'game_console': {
       // the ZeeT Station: stands up next to the TV (white side panels, a dark core, a glowing stripe).
       // Its controller lives on the coffee table (the room moves it there) or sits in front of it.
@@ -761,21 +719,6 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       out.anim = (t, on) => { if (on) beltTex.offset.y = (t / 900) % 1; disp.color.set(on ? '#2bff6b' : accent) }
       break
     }
-    case 'fish_bowl': {
-      // a little round bowl on a stand, a goldfish and its buddy
-      const wood = std(c, 0.55)
-      rbox(g, 0.6, 0.06, 0.6, wood, 0, 0.7, 0, 0.02)
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) rbox(g, 0.05, 0.7, 0.05, wood, sx * 0.25, 0.35, sz * 0.25, 0.01)
-      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 16), new THREE.MeshStandardMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.2, roughness: 0.05, depthWrite: false })); bowl.position.y = 0.98; g.add(bowl)
-      const water = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 16, 0, P * 2, P * 0.35, P * 0.65), new THREE.MeshBasicMaterial({ color: '#2fb6ff', transparent: true, opacity: 0.3, depthWrite: false })); water.position.y = 0.98; g.add(water)
-      cyl(g, 0.17, 0.17, 0.03, std('#e0c79a', 1), 0, 0.76, 0, 16)
-      const fishes = ['#ff7a1a', '#ffd36e'].map((col) => { const f = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), glow(col)); b.scale.set(1.5, 1, 0.6); f.add(b); const tl = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.05, 4), glow(col)); tl.rotation.z = P / 2; tl.position.x = -0.07; f.add(tl); g.add(f); return f })
-      out.anim = (t) => {
-        const fed = (st.feedUntil || 0) > t
-        fishes.forEach((f, k) => { const a = t / (fed ? 700 : 1600) + k * P; f.position.set(Math.cos(a) * 0.14, fed ? 1.08 : 0.92 + k * 0.06 + Math.sin(t / 700 + k) * 0.03, Math.sin(a) * 0.14); f.rotation.y = -a - P / 2 })
-      }
-      break
-    }
     case 'jelly_tank': {
       // a tall round tank with glowing jellyfish drifting up and down
       cyl(g, 0.42, 0.45, 0.45, std(c, 0.4), 0, 0.225, 0, 24)
@@ -803,337 +746,6 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
       ball.position.y = H - 0.85; g.add(ball)
       const lights = ['#ff4fa3', '#2fd1c5', '#ffd36e', accent].map((k) => { const l = new THREE.PointLight(k, 3, 5, 1.6); g.add(l); return l })
       out.anim = (t) => { ball.rotation.y = t / 1500; lights.forEach((l, k) => { const a = t / 900 + (k / 4) * P * 2; l.position.set(Math.cos(a) * 2, 0.6 + (k % 2) * 0.8, Math.sin(a) * 2); l.intensity = 2.5 + 1.5 * Math.sin(t / 200 + k) }) }
-      break
-    }
-    case 'robo_cat': {
-      // its food bowl next to the bed: fills up when your bot feeds it, and empties as it eats
-      const bowl = petBowl(g, 0.62, 0.15, '#ff8ad8', '#c98a4a')
-      // a little robot cat in its bed: its tail wags, and it purrs when your bot pets it
-      const bed = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 10, 24), std('#5b3f9e', 1)); bed.rotation.x = P / 2; bed.position.y = 0.1; g.add(bed)
-      cyl(g, 0.34, 0.34, 0.06, std('#7a5fbe', 1), 0, 0.05, 0, 24)
-      const cushion = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 8, 0, P * 2, 0, P / 2), std('#9b84d6', 1)); cushion.scale.y = 0.18; cushion.position.y = 0.075; g.add(cushion)
-      const m = std(c, 0.4, { metalness: 0.3 }), dk = std('#2a2234', 0.4), cream = std('#f3e6d8', 0.5), pink = std('#ff9fc4', 0.5)
-      const cat = new THREE.Group(); cat.position.y = 0.12; g.add(cat)
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.22, 8, 16), m); body.rotation.x = P / 2; body.position.set(0, 0.13, -0.02); body.castShadow = true; cat.add(body)
-      const chest = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), cream); chest.scale.set(1, 0.9, 0.7); chest.position.set(0, 0.12, 0.13); cat.add(chest)
-      // stripes over the back, tucked paws
-      for (let i = 0; i < 4; i++) { const sr = new THREE.Mesh(new THREE.TorusGeometry(0.133, 0.012, 6, 20, P), dk); sr.rotation.y = P / 2; sr.position.set(0, 0.13, -0.16 + i * 0.075); cat.add(sr) }
-      for (const sx of [-1, 1]) { const pw = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), cream); pw.scale.set(1, 0.6, 1.4); pw.position.set(sx * 0.06, 0.03, 0.2); cat.add(pw) }
-      const head = new THREE.Group(); head.position.set(0, 0.27, 0.2); cat.add(head)
-      const hm = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 16), m); hm.scale.set(1.08, 0.95, 1); hm.castShadow = true; head.add(hm)
-      const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), cream); muzzle.scale.set(1.2, 0.8, 0.8); muzzle.position.set(0, -0.04, 0.1); head.add(muzzle)
-      const cnose = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), pink); cnose.scale.set(1.3, 0.8, 0.8); cnose.position.set(0, -0.015, 0.145); head.add(cnose)
-      for (const sx of [-1, 1]) {
-        const e = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.11, 4), m); e.position.set(sx * 0.075, 0.12, -0.01); e.rotation.set(0, P / 4, -sx * 0.28); head.add(e)
-        const ei = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.07, 3), pink); ei.position.set(sx * 0.075, 0.11, 0.012); ei.rotation.z = -sx * 0.28; head.add(ei)
-        for (let k = 0; k < 3; k++) { const w = cyl(head, 0.0025, 0.0015, 0.13, std('#f3f0ff', 0.4), sx * 0.11, -0.047 + k * 0.012, 0.11, 4); w.rotation.z = P / 2 + sx * (k - 1) * 0.18; w.rotation.y = -sx * 0.25; w.castShadow = false }
-      }
-      const eyes = [-1, 1].map((sx) => {
-        const e = new THREE.Group(); e.position.set(sx * 0.052, 0.025, 0.112); head.add(e)
-        e.add(new THREE.Mesh(new THREE.SphereGeometry(0.027, 12, 10), glow('#9ff7ff')))
-        const pu = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.032, 0.004), glow('#07050c')); pu.position.z = 0.026; e.add(pu)
-        return e
-      })
-      plane(head, 0.035, 0.012, glow('#ff8ad8'), 0, -0.06, 0.14)
-      // collar with a little bell
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 8, 24), std('#ff4fa3', 0.5)); collar.position.set(0, 0.2, 0.16); collar.rotation.x = P / 2 - 0.5; cat.add(collar)
-      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), std('#ffd36e', 0.2, { metalness: 0.9 })); bell.position.set(0, 0.15, 0.24); cat.add(bell)
-      // a bendy tail: 8 links that swish like a wave
-      const tail = new THREE.Group(); tail.position.set(0, 0.12, -0.2); tail.rotation.x = -0.9; cat.add(tail)
-      const links: THREE.Group[] = []
-      let parent: THREE.Object3D = tail
-      for (let i = 0; i < 8; i++) { const lg = new THREE.Group(); lg.position.y = i ? 0.045 : 0; parent.add(lg); const sg = new THREE.Mesh(new THREE.CapsuleGeometry(0.022 - i * 0.0012, 0.03, 4, 8), i === 7 ? cream : i % 2 ? dk : m); sg.position.y = 0.022; lg.add(sg); links.push(lg); parent = lg }
-      out.anim = (t) => {
-        const pet = !!st.on, eat = bowl.anim(t, st.feedUntil || 0, 9000)
-        const tsp = pet ? 120 : eat ? 200 : 520, amp = pet || eat ? 0.32 : 0.16
-        links.forEach((lg, i) => { lg.rotation.z = Math.sin(t / tsp - i * 0.5) * amp; lg.rotation.x = i ? 0.12 : 0 })
-        bell.position.x = Math.sin(t / (pet ? 90 : 700)) * (pet ? 0.01 : 0.003)
-        head.rotation.z = pet ? Math.sin(t / 400) * 0.15 : 0
-        head.rotation.x = eat ? 0.55 + Math.max(0, Math.sin(t / 140)) * 0.2 : pet ? -0.3 + Math.sin(t / 150) * 0.05 : Math.sin(t / 2200) * 0.1
-        head.rotation.y = eat ? 0.9 : pet ? 0 : Math.sin(t / 3100) * 0.5
-        eyes.forEach((e) => e.scale.set(1, pet ? 0.25 : Math.sin(t / 2700) > 0.97 ? 0.1 : 1, 1))
-        body.scale.setScalar(1 + (pet ? Math.sin(t / 90) * 0.015 : Math.sin(t / 900) * 0.02))
-      }
-      break
-    }
-    case 'robo_dog': {
-      // a little robot pup: stands on 4 legs, wags, looks around, and bounces when your bot pets it
-      const m = std(c, 0.4, { metalness: 0.3 }), dk = std('#2a2234', 0.4)
-      const dog = new THREE.Group(); g.add(dog)
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.26, 6, 12), m); body.rotation.x = P / 2; body.position.y = 0.32; body.castShadow = true; dog.add(body)
-      const spotM = std('#5a3a1e', 0.6), pinkM = std('#ff6f9a', 0.5)
-      for (const [x, y, z, r] of [[0.08, 0.4, -0.05, 0.05], [-0.09, 0.37, 0.08, 0.04], [0.03, 0.44, 0.12, 0.035]]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), spotM); sp.scale.set(1, 0.3, 1); sp.position.set(x, y, z); dog.add(sp) }
-      const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz]) => {
-        const lg = new THREE.Group(); lg.position.set(sx * 0.08, 0.26, sz * 0.14); dog.add(lg)
-        const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.08, 4, 10), m); th.position.y = -0.04; lg.add(th)
-        cyl(lg, 0.03, 0.027, 0.13, dk, 0, -0.15, 0, 8)
-        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), m); paw.scale.set(1, 0.55, 1.25); paw.position.set(0, -0.235, 0.015); lg.add(paw)
-        for (const tx of [-0.018, 0, 0.018]) { const toe = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 4), dk); toe.position.set(tx, -0.24, 0.065); lg.add(toe) }
-        return lg
-      })
-      const head = new THREE.Group(); head.position.set(0, 0.48, 0.22); dog.add(head)
-      rbox(head, 0.22, 0.18, 0.2, m, 0, 0, 0, 0.06)
-      rbox(head, 0.17, 0.09, 0.02, std('#07050c', 0.2), 0, 0.02, 0.1, 0.02)
-      const eyes = [-1, 1].map((sx) => plane(head, 0.035, 0.035, glow('#9ff7ff'), sx * 0.04, 0.025, 0.112))
-      for (const sx of [-1, 1]) { const brow = plane(head, 0.04, 0.008, glow('#9ff7ff'), sx * 0.04, 0.056, 0.112); brow.rotation.z = sx * 0.2 }
-      rbox(head, 0.1, 0.07, 0.09, m, 0, -0.055, 0.11, 0.03)
-      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), dk); nose.scale.set(1.3, 0.9, 0.9); nose.position.set(0, -0.03, 0.16); head.add(nose)
-      const tongue = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.035, 4, 8), pinkM); tongue.scale.z = 0.4; tongue.position.set(0.01, -0.105, 0.14); head.add(tongue)
-      // floppy ears that hinge at the top
-      const ears = [-1, 1].map((sx) => { const ep = new THREE.Group(); ep.position.set(sx * 0.115, 0.07, -0.055); head.add(ep); const e = rbox(ep, 0.035, 0.14, 0.08, spotM, sx * 0.012, -0.065, 0, 0.02); e.castShadow = true; return ep })
-      // collar + bone-shaped tag
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.015, 8, 24), std('#ff4fa3', 0.5)); collar.position.set(0, 0.42, 0.16); collar.rotation.x = P / 2 - 0.3; dog.add(collar)
-      const gold = std('#ffd36e', 0.25, { metalness: 0.9 })
-      const tag = new THREE.Group(); tag.position.set(0, 0.36, 0.23); dog.add(tag)
-      rbox(tag, 0.05, 0.016, 0.008, gold, 0, 0, 0, 0.006)
-      for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const kn = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 4), gold); kn.position.set(sx * 0.026, sy * 0.007, 0); tag.add(kn) }
-      const tail = new THREE.Group(); tail.position.set(0, 0.38, -0.25); dog.add(tail)
-      const bowl = petBowl(g, 0.5, 0.35, '#3a6ee8', '#8b5a2b')
-      cyl(tail, 0.02, 0.015, 0.16, dk, 0, 0.07, -0.02, 6).rotation.x = -0.6
-      const ttip = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), m); ttip.position.set(0, 0.14, -0.065); tail.add(ttip)
-      out.anim = (t) => {
-        const pet = !!st.on, eat = bowl.anim(t, st.feedUntil || 0, 9000)
-        tail.rotation.z = Math.sin(t / (pet || eat ? 70 : 260)) * (pet || eat ? 0.8 : 0.4)
-        head.rotation.z = pet ? Math.sin(t / 300) * 0.25 : 0
-        head.rotation.y = pet || eat ? 0 : Math.sin(t / 2600) * 0.6
-        head.rotation.x = eat ? 0.75 + Math.max(0, Math.sin(t / 120)) * 0.15 : pet ? -0.25 : Math.sin(t / 1900) * 0.08
-        dog.position.y = pet ? Math.abs(Math.sin(t / 160)) * 0.04 : 0
-        ears.forEach((e, k) => (e.rotation.z = (k ? -1 : 1) * (pet ? 0.35 + Math.sin(t / 120) * 0.2 : 0.08 + Math.sin(t / 1300 + k) * 0.05)))
-        // pants when it's happy (and now and then anyway)
-        const pant = pet || eat || Math.sin(t / 5000) > 0.6
-        tongue.visible = pant && !eat; tongue.scale.y = 1 + Math.sin(t / 110) * 0.25
-        body.scale.y = 1 + (pant ? Math.sin(t / 110) * 0.025 : Math.sin(t / 1100) * 0.012)
-        tag.rotation.x = Math.sin(t / (pet ? 100 : 900)) * (pet ? 0.4 : 0.08)
-        legs.forEach((lg, k) => (lg.rotation.x = pet ? Math.sin(t / 160 + k * P) * 0.12 : 0))
-        eyes.forEach((e) => e.scale.set(1, Math.sin(t / 3100) > 0.97 ? 0.1 : pet ? 0.4 : 1, 1))
-      }
-      break
-    }
-    case 'snake_tank': {
-      // a long terrarium: sand with pebbles, a log along the back, a rock, a water dish, plants and a heat lamp.
-      // The snake is one smooth tapered body (not a string of balls) with a scale pattern. It slides around the open
-      // front part of the tank so it never goes through the log, flicks a forked tongue and swallows its mouse.
-      const W = 1.3, Hh = 0.55, D = 0.55, y0 = 0.75, sand = y0 + 0.06
-      rbox(g, W + 0.1, y0, D + 0.1, std(c, 0.6), 0, y0 / 2, 0, 0.03)
-      const glassBox = new THREE.Mesh(new THREE.BoxGeometry(W, Hh, D), new THREE.MeshStandardMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false })); glassBox.position.y = y0 + Hh / 2; g.add(glassBox)
-      rbox(g, W + 0.04, 0.04, D + 0.04, std('#1d1726', 0.4), 0, y0 + Hh, 0, 0.01)
-      for (let i = 0; i < 12; i++) { const wire = cyl(g, 0.003, 0.003, D, std('#3a3348', 0.4, { metalness: 0.6 }), -W / 2 + 0.05 + i * (W - 0.1) / 11, y0 + Hh + 0.022, 0, 4); wire.rotation.x = P / 2; wire.castShadow = false }
-      rbox(g, W - 0.04, 0.06, D - 0.04, std('#d9b77a', 1), 0, y0 + 0.03, 0, 0.01)
-      for (let i = 0; i < 26; i++) { const pb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.01 + (i % 3) * 0.004, 0), std(['#b8955e', '#8f7a5a', '#cdb48a'][i % 3], 1)); pb.position.set(-W / 2 + 0.06 + (((i * 37) % 100) / 100) * (W - 0.12), sand + 0.003, -D / 2 + 0.05 + (((i * 53) % 100) / 100) * (D - 0.1)); g.add(pb) }
-      // the log, laid along the back wall
-      const bark = std('#6b4a2f', 0.95)
-      const log = cyl(g, 0.045, 0.055, 0.85, bark, -0.05, sand + 0.05, -D / 2 + 0.08, 10); log.rotation.z = P / 2 - 0.08
-      const knob = cyl(g, 0.025, 0.03, 0.14, bark, 0.15, sand + 0.11, -D / 2 + 0.08, 8); knob.rotation.z = -0.6
-      for (const sx of [-1, 1]) { const end = new THREE.Mesh(new THREE.CircleGeometry(0.048, 12), std('#b88a5a', 0.9)); end.position.set(-0.05 + sx * 0.425, sand + 0.05 + sx * 0.034, -D / 2 + 0.08); end.rotation.y = sx * P / 2; g.add(end) }
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 1), std('#8b8a9b', 0.9, { flatShading: true })); rock.position.set(-0.5, sand + 0.04, -D / 2 + 0.1); rock.scale.y = 0.6; g.add(rock)
-      cyl(g, 0.08, 0.07, 0.035, std('#3a6ee8', 0.3), 0.5, sand + 0.018, -D / 2 + 0.1, 16)
-      cyl(g, 0.068, 0.068, 0.002, new THREE.MeshStandardMaterial({ color: '#7fd4ff', roughness: 0.05, transparent: true, opacity: 0.8 }), 0.5, sand + 0.03, -D / 2 + 0.1, 16)
-      for (let i = 0; i < 3; i++) { const pl = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.14 + i * 0.03, 5), std('#3f8f45', 0.8)); pl.position.set(0.32 + i * 0.03, sand + 0.07, -D / 2 + 0.06); pl.rotation.z = (i - 1) * 0.3; g.add(pl) }
-      const lampM = glow('#ff9a3c'); plane(g, 0.18, 0.18, lampM, -0.3, y0 + Hh - 0.005, 0).rotation.x = P / 2
-      const l = new THREE.PointLight('#ffb070', 1.4, 2.4, 1.6); l.position.set(-0.3, y0 + Hh - 0.1, 0); g.add(l)
-      // the snake
-      const N = 46, top = new THREE.Color(c === '#4a3220' ? '#3fae4a' : accent), dark = top.clone().multiplyScalar(0.5), bellyC = new THREE.Color('#e8e59a')
-      const rad = (i: number) => { const u = i / (N - 1); return u < 0.08 ? 0.03 + u * 0.18 : 0.044 * Math.pow(1 - (u - 0.08) / 0.92, 0.65) + 0.002 }
-      const body = taperTube(N, 10, rad, (i, a) => {
-        if (Math.cos(a) < -0.45) return bellyC
-        const band = Math.sin(i * 0.9) > 0.55, dia = Math.abs(Math.sin(a * 2 + i * 0.45)) > 0.85
-        return band || dia ? dark : top
-      })
-      g.add(body.mesh)
-      const pts = Array.from({ length: N }, () => new THREE.Vector3())
-      const head = new THREE.Group(); g.add(head)
-      const skin = new THREE.MeshStandardMaterial({ color: top, roughness: 0.45 })
-      const hm = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), skin); hm.scale.set(1.5, 0.7, 0.98); head.add(hm)
-      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), skin); snout.scale.set(1.2, 0.7, 1); snout.position.set(0.04, -0.004, 0); head.add(snout)
-      const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8, 0, P * 2, P / 2, P / 2), new THREE.MeshStandardMaterial({ color: bellyC, roughness: 0.5 })); jaw.scale.set(1.6, 0.5, 1); jaw.position.y = -0.002; head.add(jaw)
-      for (const sz of [-1, 1]) {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), std('#ffd23c', 0.15)); eye.position.set(0.022, 0.012, sz * 0.026); head.add(eye)
-        const slit = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.012, 0.002), std('#07050c', 0.2)); slit.position.set(0.025, 0.012, sz * 0.0335); head.add(slit)
-        const nos = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 6, 4), std('#07050c', 0.4)); nos.position.set(0.06, 0.006, sz * 0.008); head.add(nos)
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.004, 0.002), new THREE.MeshStandardMaterial({ color: dark })); stripe.position.set(0.005, 0.006, sz * 0.035); stripe.rotation.z = -0.15; head.add(stripe)
-      }
-      // forked tongue
-      const tongue = new THREE.Group(); tongue.position.set(0.06, -0.005, 0); head.add(tongue)
-      const tm = glow('#ff3b6b', { side: THREE.DoubleSide })
-      const t0 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.003, 0.004), tm); t0.position.x = 0.02; tongue.add(t0)
-      for (const sz of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.003, 0.003), tm); f.position.set(0.047, 0, sz * 0.005); f.rotation.y = -sz * 0.5; tongue.add(f) }
-      const prey = new THREE.Group(); g.add(prey); prey.visible = false
-      const pbd = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), std('#b9b4c4', 0.8)); pbd.scale.set(1.4, 0.8, 0.8); prey.add(pbd)
-      for (const sx of [-1, 1]) { const ea = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), std('#ffb3c8', 0.6)); ea.position.set(0.03, 0.025, sx * 0.015); prey.add(ea) }
-      const ptail = cyl(prey, 0.003, 0.002, 0.06, std('#ffb3c8', 0.6), -0.07, -0.005, 0, 4); ptail.rotation.z = P / 2
-      const preyAt = new THREE.Vector3(0.2, sand + 0.025, 0.1)
-      const bulge = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshStandardMaterial({ color: dark, roughness: 0.45 })); bulge.visible = false; g.add(bulge)
-      const off = new THREE.Vector3()
-      // the path: a loop around the open front part of the tank (the log, rock and dish are along the back)
-      const zMid = 0.07, zAmp = D / 2 - zMid - 0.07
-      const at = (u: number, out3: THREE.Vector3) => out3.set(Math.sin(u) * (W / 2 - 0.16), 0, zMid + Math.sin(u * 2) * zAmp * 0.8 + Math.sin(u * 9) * 0.02)
-      const v2 = new THREE.Vector3()
-      out.anim = (t) => {
-        // feeding: 0-1.2s the mouse drops in, then the snake glides over to it, gulps it at 4.5s, and a lump slides down
-        const age = 12000 - ((st.feedUntil || 0) - t), feeding = age >= 0 && age < 12000, sp = 4200
-        prey.visible = feeding && age < 4700
-        if (prey.visible) { prey.position.set(preyAt.x, preyAt.y + Math.max(0, 1 - age / 1200) * (Hh - 0.15), preyAt.z); prey.scale.setScalar(age > 4300 ? Math.max(0.01, (4700 - age) / 400) : 1) }
-        pts.forEach((p, i) => at(t / sp - i * 0.028, p))
-        const reach = !feeding ? 0 : age < 1200 ? 0 : age < 4300 ? (age - 1200) / 3100 : age < 8000 ? 1 : Math.max(0, 1 - (age - 8000) / 2500)
-        if (reach > 0) { off.subVectors(preyAt, pts[0]).multiplyScalar(reach * reach * (3 - 2 * reach)); off.y = 0; pts.forEach((p, i) => p.addScaledVector(off, Math.max(0, 1 - i / 22))) }
-        // stay in the open part, lying on the sand (thicker parts sit higher); the head lifts a little and leads
-        pts.forEach((p, i) => { p.x = Math.max(-W / 2 + 0.06, Math.min(W / 2 - 0.06, p.x)); p.z = Math.max(-D / 2 + 0.17, Math.min(D / 2 - 0.05, p.z)); p.y = sand + rad(i) * 0.85 })
-        pts[0].y += 0.012; pts[1].y += 0.006
-        body.update(pts)
-        head.position.copy(pts[0])
-        at(t / sp + 0.03, v2); if (reach > 0.95) v2.copy(preyAt)
-        head.rotation.set(0, Math.atan2(-(v2.z - pts[0].z), v2.x - pts[0].x), 0)
-        jaw.rotation.z = feeding && age > 4000 && age < 4800 ? -0.6 : 0
-        bulge.visible = feeding && age > 4700 && age < 11000
-        if (bulge.visible) { const k = Math.min(N - 4, Math.floor(2 + ((age - 4700) / 6300) * (N - 8))); bulge.position.copy(pts[k]); const bs = 1.05 - (k / N) * 0.5; bulge.scale.set(bs * 1.4, bs * 0.8, bs) ; bulge.rotation.y = Math.atan2(-(pts[k - 1].z - pts[k + 1].z), pts[k - 1].x - pts[k + 1].x) }
-        tongue.visible = (t % 1700) < 300; tongue.scale.x = 0.5 + Math.abs(Math.sin(t / 25)) * 0.6
-      }
-      break
-    }
-    case 'chameleon_tank': {
-      // a tall terrarium with a branch and leaves; the chameleon slowly changes color, rolls its eyes and zaps flies
-      const W = 0.75, D = 0.6, Hh = 1.15, y0 = 0.5
-      rbox(g, W + 0.08, y0, D + 0.08, std(c, 0.5), 0, y0 / 2, 0, 0.03)
-      const glassBox = new THREE.Mesh(new THREE.BoxGeometry(W, Hh, D), new THREE.MeshStandardMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false })); glassBox.position.y = y0 + Hh / 2; g.add(glassBox)
-      rbox(g, W + 0.04, 0.05, D + 0.04, std('#1d1726', 0.4), 0, y0 + Hh, 0, 0.01)
-      rbox(g, W - 0.04, 0.05, D - 0.04, std('#4a3220', 1), 0, y0 + 0.03, 0, 0.01)
-      const br = cyl(g, 0.025, 0.035, 0.95, std('#6b4a2f', 0.9), 0, y0 + 0.55, -0.05, 8); br.rotation.z = 0.9
-      const br2 = cyl(g, 0.015, 0.02, 0.45, std('#6b4a2f', 0.9), -0.12, y0 + 0.8, -0.14, 6); br2.rotation.z = -0.8
-      for (let i = 0; i < 2; i++) { const vine = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.006, 4, 24, P), std('#2a8f3e', 0.8)); vine.position.set(-0.18 + i * 0.34, y0 + Hh - 0.03, -D / 2 + 0.05); vine.rotation.z = P + i * 0.3; g.add(vine) }
-      for (let i = 0; i < 5; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 6), std(['#2bb85a', '#3fcf6a'][i % 2], 0.8)); lf.scale.set(1, 0.22, 0.5); lf.position.set(0.2 + (i % 2) * 0.06, y0 + 0.2 + i * 0.16, -0.2); lf.rotation.set(0.3, i, (i % 2 ? 1 : -1) * 0.6); g.add(lf) }
-      for (let i = 0; i < 9; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), std(i % 2 ? '#2bb85a' : '#1f8f45', 0.8)); lf.scale.set(1, 0.25, 0.5); lf.position.set(-0.25 + (i % 3) * 0.06, y0 + 0.12 + i * 0.09, -0.18 + (i % 2) * 0.05); lf.rotation.z = (i % 2 ? 1 : -1) * 0.6; g.add(lf) }
-      const skin = std('#3fae4a', 0.55)
-      const cham = new THREE.Group(); cham.position.set(0.05, y0 + 0.62, -0.02); cham.rotation.z = 0.9 - P / 2 + 0.2; g.add(cham)
-      const stripeM = std('#2a7a35', 0.5), lightM = std('#d8f27a', 0.5)
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), skin); body.scale.set(1.5, 0.95, 0.62); body.position.y = 0.06; body.castShadow = true; cham.add(body)
-      // a ridge of little spikes down its back, and stripes down its sides
-      for (let i = 0; i < 7; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.03, 4), skin); sp.position.set(-0.12 + i * 0.04, 0.155 - Math.abs(i - 3) * 0.006, 0); cham.add(sp) }
-      for (const sz of [-1, 1]) for (let i = 0; i < 3; i++) { const sr = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), i === 1 ? lightM : stripeM); sr.scale.set(0.5, 1.4, 0.2); sr.position.set(-0.07 + i * 0.07, 0.06, sz * 0.06); sr.rotation.z = 0.2; cham.add(sr) }
-      const head = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.16, 12), skin); head.rotation.z = -P / 2; head.position.set(0.19, 0.08, 0); cham.add(head)
-      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 8), skin); crest.position.set(0.15, 0.145, 0); crest.rotation.z = 0.7; cham.add(crest)
-      const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.003, 4, 12, P * 0.6), stripeM); mouth.position.set(0.21, 0.06, 0); mouth.rotation.set(P / 2, 0, -0.3); cham.add(mouth)
-      // a tight curled tail (two coils)
-      const tail = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.018, 8, 22, P * 1.75), skin); tail.position.set(-0.2, -0.01, 0); tail.rotation.z = 0.4; cham.add(tail)
-      const tailIn = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.011, 6, 16, P * 1.5), skin); tailIn.position.set(-0.2, -0.005, 0); tailIn.rotation.z = 2.2; cham.add(tailIn)
-      // legs with two-toed feet gripping the branch
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const lg = cyl(cham, 0.012, 0.01, 0.09, skin, sx * 0.07, -0.01, sz * 0.05, 6); lg.rotation.x = sz * 0.3
-        for (const tz of [-1, 1]) { const toe = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.02, 3, 6), skin); toe.position.set(sx * 0.07 + tz * 0.012, -0.06, sz * 0.065); toe.rotation.z = tz * 0.7; cham.add(toe) }
-      }
-      // turret eyes: a ring around a pinhole pupil
-      const eyes = [-1, 1].map((sz) => {
-        const e = new THREE.Group(); e.position.set(0.17, 0.1, sz * 0.05); cham.add(e)
-        e.add(new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), skin))
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 14), lightM); ring.position.set(0.026, 0, sz * 0.012); ring.rotation.y = P / 2 - sz * 0.4; e.add(ring)
-        const pu = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), std('#111', 0.3)); pu.position.set(0.03, 0, sz * 0.014); e.add(pu)
-        return e
-      })
-      const tongue = cyl(cham, 0.008, 0.008, 1, glow('#ff6fa8'), 0, 0, 0, 6); tongue.rotation.z = -P / 2; tongue.visible = false
-      const tball = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), glow('#ff6fa8')); tball.visible = false; cham.add(tball)
-      // a fly with buzzing wings
-      const fly = new THREE.Group(); g.add(fly)
-      fly.add(new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), std('#1d1726', 0.4)))
-      const fw = [-1, 1].map((sx) => { const w = new THREE.Mesh(new THREE.CircleGeometry(0.012, 8), new THREE.MeshBasicMaterial({ color: '#e8f4ff', transparent: true, opacity: 0.6, side: THREE.DoubleSide })); w.position.set(0, 0.008, sx * 0.01); fly.add(w); return w })
-      const hsl = new THREE.Color(), base = new THREE.Color(accent)
-      out.anim = (t) => {
-        const fed = (st.feedUntil || 0) > t
-        // color drifts between green and your accent, faster when it's excited
-        const u = (Math.sin(t / (fed ? 900 : 6000)) + 1) / 2
-        hsl.set('#3fae4a').lerp(base, u); skin.color.copy(hsl); stripeM.color.copy(hsl).multiplyScalar(0.6)
-        body.scale.y = 0.95 + Math.sin(t / 1600) * 0.03
-        fw.forEach((w, k) => (w.rotation.x = (k ? 1 : -1) * (0.6 + Math.sin(t / 15) * 0.6)))
-        eyes.forEach((e, k) => { e.rotation.y = Math.sin(t / (700 + k * 400) + k * 2) * 0.9; e.rotation.z = Math.cos(t / (900 + k * 300)) * 0.5 })
-        cham.position.y = y0 + 0.62 + Math.sin(t / 1400) * 0.01
-        const zap = (t % (fed ? 1800 : 7000)) / 300
-        fly.visible = zap > 1.4
-        fly.position.set(0.15 + Math.sin(t / 500) * 0.15, y0 + 0.85 + Math.sin(t / 380) * 0.1, Math.cos(t / 450) * 0.15)
-        tongue.visible = tball.visible = zap < 1; const len = Math.sin(Math.min(1, zap) * P) * 0.3
-        tongue.scale.y = Math.max(0.001, len); tongue.position.set(0.26 + len / 2, 0.08, 0); tball.position.set(0.26 + len, 0.08, 0)
-      }
-      break
-    }
-    case 'bird_cage': {
-      // a domed cage on a stand; the little bird hops between perches, bobs its head and flaps
-      const metal = std(c, 0.3, { metalness: 0.7 })
-      cyl(g, 0.22, 0.25, 0.04, metal, 0, 0.02, 0, 18)
-      cyl(g, 0.02, 0.02, 1.05, metal, 0, 0.55, 0, 8)
-      const yb = 1.08, R = 0.28, Hc = 0.5
-      cyl(g, R + 0.02, R + 0.02, 0.05, std('#2a2234', 0.5), 0, yb, 0, 24)
-      for (let i = 0; i < 18; i++) { const a = (i / 18) * P * 2; const bar = cyl(g, 0.005, 0.005, Hc, metal, Math.cos(a) * R, yb + Hc / 2, Math.sin(a) * R, 4); bar.castShadow = false }
-      for (const y of [yb + 0.02, yb + Hc]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.008, 6, 32), metal); ring.rotation.x = P / 2; ring.position.y = y; g.add(ring) }
-      for (let i = 0; i < 4; i++) { const arc = new THREE.Mesh(new THREE.TorusGeometry(R, 0.006, 6, 24, P), metal); arc.position.y = yb + Hc; arc.rotation.y = (i / 4) * P; g.add(arc) }
-      const hook = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 14), metal); hook.position.y = yb + Hc + R + 0.03; g.add(hook)
-      const perches = [[-0.12, yb + 0.18], [0.1, yb + 0.3]] as const
-      for (const [x, y] of perches) { const pr = cyl(g, 0.01, 0.01, R * 1.6, std('#8b5a2b', 0.8), x, y, 0, 6); pr.rotation.x = P / 2 }
-      cyl(g, R - 0.01, R - 0.01, 0.005, std('#e9dcc0', 1), 0, yb + 0.028, 0, 24)
-      rbox(g, 0.12, 0.16, 0.006, std(c, 0.3, { metalness: 0.7, transparent: true, opacity: 0.5 }), 0, yb + 0.12, R - 0.005, 0.003)
-      // a swing from the dome, a mirror with a bell, a water cup
-      const swing = new THREE.Group(); swing.position.set(0, yb + Hc + 0.05, -0.08); g.add(swing)
-      for (const sz of [-1, 1]) cyl(swing, 0.002, 0.002, 0.24, metal, 0, -0.12, sz * 0.05, 4)
-      const sbar = cyl(swing, 0.007, 0.007, 0.11, std('#ff7a1a', 0.6), 0, -0.24, 0, 6); sbar.rotation.x = P / 2
-      const mirror = new THREE.Group(); mirror.position.set(-0.2, yb + 0.33, 0.1); mirror.rotation.y = 0.9; g.add(mirror)
-      cyl(mirror, 0.04, 0.04, 0.008, std('#ff4fa3', 0.5), 0, 0, 0, 16).rotation.x = P / 2
-      cyl(mirror, 0.033, 0.033, 0.01, std('#cfe8ff', 0.12, { metalness: 0.25, emissive: new THREE.Color('#5a7a9a'), emissiveIntensity: 0.4 }), 0, 0, 0.002, 16).rotation.x = P / 2
-      const bellB = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8, 0, P * 2, 0, P * 0.6), std('#ffd36e', 0.2, { metalness: 0.9, side: THREE.DoubleSide })); bellB.position.y = -0.06; mirror.add(bellB)
-      cyl(g, 0.035, 0.03, 0.05, std('#7fd4ff', 0.2, { transparent: true, opacity: 0.7 }), R - 0.05, yb + 0.25, -0.08, 12)
-      const dish = new THREE.Group(); dish.position.set(0.05, yb + 0.03, 0.12); g.add(dish)
-      const dm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.03, 16, 1, true), std('#e9e4f5', 0.4, { side: THREE.DoubleSide })); dish.add(dm)
-      cyl(dish, 0.05, 0.05, 0.005, std('#e9e4f5', 0.4), 0, -0.013, 0, 16)
-      const seedPile = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 6, 0, P * 2, 0, P / 2), std('#d9b45a', 1)); seedPile.scale.y = 0.35; seedPile.position.y = -0.01; dish.add(seedPile)
-      const feather = std(accent, 0.6), bellyM = std('#ffd36e', 0.6), wingTip = std('#' + new THREE.Color(accent).multiplyScalar(0.55).getHexString(), 0.6), cheek = std('#ff8a5c', 0.6), legM = std('#ff9a3c', 0.5)
-      const bird = new THREE.Group(); g.add(bird)
-      const bd = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), feather); bd.scale.set(0.85, 1, 1.25); bd.position.y = 0.05; bird.add(bd)
-      const bl = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), bellyM); bl.position.set(0, 0.04, 0.025); bird.add(bl)
-      const hd = new THREE.Group(); hd.position.set(0, 0.11, 0.035); bird.add(hd)
-      hd.add(new THREE.Mesh(new THREE.SphereGeometry(0.033, 12, 10), feather))
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.03, 6), std('#ff9a3c', 0.5)); beak.rotation.x = P / 2; beak.position.set(0, -0.004, 0.038); hd.add(beak)
-      const beakLo = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.018, 6), std('#e07a20', 0.5)); beakLo.rotation.x = P / 2 + 0.25; beakLo.position.set(0, -0.012, 0.034); hd.add(beakLo)
-      for (let k = 0; k < 3; k++) { const cr = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.04 - k * 0.006, 5), feather); cr.position.set(0, 0.035, -0.008 - k * 0.01); cr.rotation.x = -0.5 - k * 0.25; hd.add(cr) }
-      for (const sx of [-1, 1]) {
-        const e = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), std('#111', 0.2)); e.position.set(sx * 0.022, 0.008, 0.024); hd.add(e)
-        const sh = new THREE.Mesh(new THREE.SphereGeometry(0.0025, 4, 4), glow('#ffffff')); sh.position.set(sx * 0.025, 0.012, 0.03); hd.add(sh)
-        const ck = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 6), cheek); ck.scale.set(0.3, 1, 1); ck.position.set(sx * 0.03, -0.006, 0.012); hd.add(ck)
-      }
-      // layered wings: a covert feather + 3 long flight feathers
-      const wings = [-1, 1].map((sx) => {
-        const w = new THREE.Group(); w.position.set(sx * 0.042, 0.075, 0); bird.add(w)
-        const wm = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), feather); wm.scale.set(0.25, 0.7, 1.1); wm.position.set(0, -0.015, -0.01); w.add(wm)
-        for (let k = 0; k < 3; k++) { const fth = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.05 - k * 0.008, 3, 6), wingTip); fth.rotation.x = P / 2 + 0.35; fth.position.set(sx * 0.004, -0.03 - k * 0.006, -0.045 + k * 0.012); w.add(fth) }
-        return w
-      })
-      // a fanned tail and little feet
-      for (let k = -2; k <= 2; k++) { const tf = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.06, 3, 6), k % 2 ? wingTip : feather); tf.position.set(k * 0.008, 0.03, -0.085); tf.rotation.set(-P / 2 + 0.6, 0, k * 0.18); bird.add(tf) }
-      for (const sx of [-1, 1]) { cyl(bird, 0.003, 0.003, 0.02, legM, sx * 0.015, 0.012, 0, 4); for (const tz of [-1, 0, 1]) { const toe = cyl(bird, 0.0025, 0.002, 0.018, legM, sx * 0.015 + tz * 0.004, 0.002, 0.008, 4); toe.rotation.x = P / 2 - 0.3; toe.rotation.z = tz * 0.4 } }
-      out.anim = (t) => {
-        const age = 9000 - ((st.feedUntil || 0) - t), fed = age >= 0 && age < 9000
-        seedPile.visible = fed; if (fed) seedPile.scale.set(1 - age / 12000, 0.35 * (1 - age / 10000), 1 - age / 12000)
-        swing.rotation.x = Math.sin(t / 900) * 0.25
-        mirror.rotation.z = Math.sin(t / 1300) * 0.08
-        if (fed && age > 1500) {
-          // hops down to the dish and pecks
-          bird.position.set(dish.position.x - 0.07, yb + 0.02, dish.position.z - 0.02); bird.rotation.y = 0.9
-          hd.rotation.x = Math.max(0, Math.sin(t / 110)) * 0.9; hd.rotation.y = 0
-          wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * Math.max(0, Math.sin(t / 300)) * 0.2))
-          return
-        }
-        // every so often it rides the swing for a bit
-        if (!fed && (t % 26000) > 19000) {
-          const a = swing.rotation.x
-          bird.position.set(0, swing.position.y - Math.cos(a) * 0.24 + 0.008, swing.position.z + Math.sin(a) * 0.24); bird.rotation.y = 0.2
-          hd.rotation.x = Math.sin(t / 700) * 0.2; hd.rotation.y = Math.sin(t / 1100) * 0.6
-          wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * (Math.sin(t / 2400) > 0.9 ? Math.abs(Math.sin(t / 40)) : 0)))
-          return
-        }
-        const cyc = t / (fed ? 1200 : 4000), k = Math.floor(cyc) % 2, u = cyc % 1
-        const [x0, y0] = perches[k], [x1, y1] = perches[1 - k]
-        const hop = u > 0.85 ? (u - 0.85) / 0.15 : 0
-        bird.position.set(x0 + (x1 - x0) * hop, y0 + 0.01 + (y1 - y0) * hop + Math.sin(hop * P) * 0.08, 0)
-        bird.rotation.y = (k ? -1 : 1) * 0.5 + Math.sin(t / 1700) * 0.4
-        hd.rotation.x = Math.max(0, Math.sin(t / (fed ? 120 : 600))) * 0.4
-        hd.rotation.y = Math.sin(t / 900) * 0.5
-        const flap = hop > 0 || fed ? Math.sin(t / 40) * 0.9 : 0
-        wings.forEach((w, i) => (w.rotation.z = (i ? -1 : 1) * Math.abs(flap)))
-      }
       break
     }
     case 'punching_bag': {
@@ -1440,16 +1052,21 @@ export function buildItem(it: RoomItem, accent: string, phase: Phase = 'night'):
 export type Shell = { group: THREE.Group; walls: { mesh: THREE.Object3D; side: 'back' | 'front' | 'left' | 'right' }[]; floorMat: THREE.MeshStandardMaterial; wallMat: THREE.MeshStandardMaterial; led: THREE.MeshBasicMaterial; ledLights: THREE.PointLight[] }
 export function buildShell(layout: Required<RoomLayout>): Shell {
   const g = new THREE.Group()
+  // wood planks. The canvas is filled solid first: faint grain drawn on a see-through canvas used to show up as solid black lines
+  let seed = 7
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const floorTex = canvasTex(512, 512, (x, w, h) => {
-    const planks = 8
+    const planks = 8, ph = h / planks
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h)
     for (let i = 0; i < planks; i++) {
-      const v = 0.85 + Math.random() * 0.3
-      x.fillStyle = `rgba(255,255,255,${(v - 0.85) * 0.5})`; x.fillRect(0, (i * h) / planks, w, h / planks)
-      x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, (i * h) / planks, w, 2)
-      x.fillRect(Math.random() * w, (i * h) / planks, 2, h / planks)
-      for (let k = 0; k < 10; k++) { x.fillStyle = `rgba(0,0,0,${0.015 + Math.random() * 0.035})`; x.fillRect(0, (i * h) / planks + 3 + Math.random() * (h / planks - 6), w, 1 + Math.random() * 2) }
+      const v = Math.round(222 + rand() * 33)
+      x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(0, i * ph, w, ph)
+      for (let k = 0; k < 14; k++) { x.fillStyle = `rgba(60,40,20,${0.04 + rand() * 0.06})`; x.fillRect(0, i * ph + 3 + rand() * (ph - 6), w, 1 + rand() * 1.5) }
+      x.fillStyle = 'rgba(40,25,10,0.45)'; x.fillRect(0, i * ph, w, 2)
+      const j = rand() * w; x.fillRect(j, i * ph, 2, ph); x.fillRect((j + w / 2) % w, i * ph, 2, ph)
     }
   })
+  floorTex.anisotropy = 8
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(2, 2)
   const floorMat = std(layout.floor, 0.8, { map: floorTex })
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), floorMat)
@@ -1487,7 +1104,7 @@ function glowTex() {
 }
 
 /** a pet food bowl on the floor: kibble shows up when it's fed and goes down as the pet eats. anim() says if it's eating now. */
-function petBowl(g: THREE.Group, x: number, z: number, color: string, kib: string) {
+export function petBowl(g: THREE.Group, x: number, z: number, color: string, kib: string) {
   const b = new THREE.Group(); b.position.set(x, 0, z); g.add(b)
   const m = std(color, 0.4)
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.06, 18, 1, true), new THREE.MeshStandardMaterial({ color, roughness: 0.4, side: THREE.DoubleSide })); wall.position.y = 0.03; wall.castShadow = true; b.add(wall)
@@ -1501,39 +1118,4 @@ function petBowl(g: THREE.Group, x: number, z: number, color: string, kib: strin
       return on && age > 1800
     },
   }
-}
-
-/** a smooth tapered tube along a moving line of points (the snake's body): one mesh, rebuilt in place each frame.
- *  rad(i) = thickness at point i, col(i, angle) = colour at point i around the body (angle PI = underneath). */
-function taperTube(n: number, radial: number, rad: (i: number) => number, col: (i: number, a: number) => THREE.Color) {
-  const ring = radial + 1
-  const pos = new Float32Array(n * ring * 3), nor = new Float32Array(n * ring * 3), clr = new Float32Array(n * ring * 3)
-  const idx: number[] = []
-  for (let i = 0; i < n; i++) for (let j = 0; j < ring; j++) {
-    const c = col(i, (j / radial) * Math.PI * 2); clr.set([c.r, c.g, c.b], (i * ring + j) * 3)
-    if (i < n - 1 && j < radial) { const a = i * ring + j, b = a + ring; idx.push(a, b, a + 1, b, b + 1, a + 1) }
-  }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(clr, 3))
-  geo.setIndex(idx)
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.05 }))
-  mesh.castShadow = true; mesh.frustumCulled = false
-  const T = new THREE.Vector3(), S = new THREE.Vector3(), Nn = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3()
-  const update = (p: THREE.Vector3[]) => {
-    for (let i = 0; i < n; i++) {
-      T.subVectors(p[Math.min(n - 1, i + 1)], p[Math.max(0, i - 1)]).normalize()
-      S.crossVectors(T, up); if (S.lengthSq() < 1e-6) S.set(1, 0, 0); S.normalize()
-      Nn.crossVectors(S, T).normalize()
-      const r = rad(i)
-      for (let j = 0; j < ring; j++) {
-        const a = (j / radial) * Math.PI * 2
-        o.copy(Nn).multiplyScalar(Math.cos(a)).addScaledVector(S, Math.sin(a))
-        const k = (i * ring + j) * 3
-        pos[k] = p[i].x + o.x * r; pos[k + 1] = p[i].y + o.y * r * 0.82; pos[k + 2] = p[i].z + o.z * r
-        nor[k] = o.x; nor[k + 1] = o.y; nor[k + 2] = o.z
-      }
-    }
-    geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true
-  }
-  return { mesh, update }
 }

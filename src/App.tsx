@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { sfx } from './lib/sounds'
 import { armBack, useBack } from './lib/back'
 import { BotRoomHost } from './ui/BotRoomHost'
 import { CmdBoardHost } from './ui/CmdBoard'
@@ -184,7 +185,8 @@ export default function App() {
   useEffect(() => {
     if (!lvl) return
     if (lastLvl && lvl > lastLvl) {
-      confetti({ count: 180 })
+      confetti({ count: 180, style: 'fireworks' })
+      sfx('levelup')
       toast(`Glow up! Level ${lvl}`, '🆙')
     }
     setLastLvl(lvl)

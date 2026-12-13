@@ -320,44 +320,134 @@ export function keepLevel(r: Rig, p: Prop, tilt = 0) {
   o.quaternion.copy(q1.invert().multiply(q2))
 }
 
-/** the face on its screen: an LED dot-matrix display (24 x 15 pixels), with blocky eyes and an equalizer mouth */
-const EYES: Record<string, string[]> = {
-  look: ['.####.', '######', '##..##', '##..##', '######', '.####.'],
-  blink: ['......', '......', '......', '######', '######', '......'],
-  happy: ['......', '.####.', '##..##', '#....#', '......', '......'],
-  love: ['##.##.', '######', '######', '.####.', '..##..', '......'],
-  tired: ['......', '......', '######', '######', '.####.', '......'],
-  wow: ['.####.', '#....#', '#.##.#', '#.##.#', '#....#', '.####.'],
-  sad: ['......', '#.....', '###...', '######', '.####.', '......'],
-  grumpy: ['######', '.#####', '..####', '..####', '.####.', '......'],
-}
-const MOUTHS: Record<string, string[]> = {
-  look: ['........', '#......#', '.######.'],
-  happy: ['#......#', '##....##', '.######.'],
-  talk: ['..####..', '.######.', '..####..'],
-  wow: ['..####..', '.#....#.', '..####..'],
-  flat: ['........', '########', '........'],
-  sad: ['.######.', '##....##', '#......#'],
-  grumpy: ['........', '.######.', '#......#'],
-}
+/** the face on its screen. Old still pictures, still used where nothing animates (kept for callers that want one). */
 export function faceTex(mood: Mood, color: string) {
-  const cv = document.createElement('canvas'); cv.width = 192; cv.height = 120
-  const x = cv.getContext('2d')!
-  const C = 8, on = new Set<string>()
-  const put = (rows: string[], c0: number, r0: number, flip = false) => rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === '#') on.add((flip ? c0 + row.length - 1 - c : c0 + c) + ',' + (r0 + r)) }))
-  const eye = EYES[mood === 'sleep' ? 'blink' : mood === 'talk' ? 'look' : mood] || EYES.look
-  put(eye, 3, 2); put(eye, 15, 2, true)
-  const mouth = MOUTHS[mood === 'love' ? 'happy' : mood === 'tired' || mood === 'sleep' || mood === 'blink' ? 'flat' : mood] || MOUTHS.look
-  put(mouth, 8, 10)
-  if (mood === 'sleep') { put(['###', '..#', '.#.', '###'], 20, 0) }
-  for (let c = 0; c < 24; c++) for (let r = 0; r < 15; r++) {
-    const lit = on.has(c + ',' + r)
-    x.shadowBlur = lit ? 10 : 0; x.shadowColor = color
-    x.fillStyle = lit ? color : 'rgba(150,170,255,.07)'
-    x.fillRect(c * C + 1, r * C + 1, C - 2, C - 2)
+  const f = new LiveFace(color); for (let k = 0; k < 40; k++) f.update(k * 50, 0.05, mood); return f.tex
+}
+
+type FaceP = { open: number; w: number; h: number; r: number; slant: number; smile: number; heart: number; mw: number; mo: number; mc: number; ma: number; sq: number }
+const FACE_T: Record<Mood, Partial<FaceP>> = {
+  look: {}, blink: {}, talk: {},
+  happy: { smile: 1, mc: 0.8, ma: 1, mw: 1 },
+  love: { heart: 1, mc: 0.7, ma: 1, mw: 0.8 },
+  wow: { w: 1.08, h: 1.12, r: 1, mo: 0.75, mc: 0, ma: 1, mw: 0.45 },
+  sad: { slant: -1, h: 0.82, mc: -0.7, ma: 1, mw: 0.7 },
+  grumpy: { slant: 1, h: 0.7, mc: -0.25, ma: 1, mw: 0.85 },
+  tired: { open: 0.48, mc: 0, ma: 0.6, mw: 0.5 },
+  sleep: { open: 0, mc: 0.1, ma: 0.5, mw: 0.35 },
+}
+const FACE_BASE: FaceP = { open: 1, w: 1, h: 1, r: 0.42, slant: 0, smile: 0, heart: 0, mw: 0.7, mo: 0, mc: 0.15, ma: 0, sq: 0 }
+/** a living face: the eyes, the lids, where it looks and the mouth all move on their own, and blend smoothly between moods */
+export class LiveFace {
+  tex: THREE.CanvasTexture
+  private cv: HTMLCanvasElement
+  private x: CanvasRenderingContext2D
+  private p: FaceP = { ...FACE_BASE }
+  private gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0 }
+  private blinkAt = 1500; private blink = 0; private twice = false
+  private quirk = { v: 0, t: 0, next: 4000 }
+  private last = -1
+  constructor(private color: string) {
+    this.cv = document.createElement('canvas'); this.cv.width = 384; this.cv.height = 240
+    this.x = this.cv.getContext('2d')!
+    this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4
   }
-  // scanlines so it reads as a screen
-  x.shadowBlur = 0; x.fillStyle = 'rgba(0,0,0,.18)'
-  for (let y = 0; y < 120; y += 3) x.fillRect(0, y, 192, 1)
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t
+  /** t = ms clock, dt = seconds since last call, talking = the mouth moves with speech, look = where to look (-1..1) */
+  update(t: number, dt: number, mood: Mood, talking = false, look?: { x: number; y: number }) {
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a)
+    if (mood === 'talk') { talking = true; mood = 'look' }
+    if (mood === 'blink') { if (this.blink <= 0) this.blinkAt = t; mood = 'look' }
+    const tgt: FaceP = { ...FACE_BASE, ...FACE_T[mood] }
+    // eyes and mouth ease at their own speeds, so they don't move as one block
+    const ke = 1 - Math.exp(-dt * 9), km = 1 - Math.exp(-dt * 14), p = this.p
+    for (const k of ['open', 'w', 'h', 'r', 'slant', 'smile', 'heart'] as const) p[k] += (tgt[k] - p[k]) * ke
+    for (const k of ['mw', 'mc', 'ma'] as const) p[k] += (tgt[k] - p[k]) * km
+    // speech: syllables of different sizes, with tiny pauses
+    let mo = tgt.mo
+    if (talking && mood !== 'sleep') {
+      const syl = Math.abs(Math.sin(t / 95) * 0.6 + Math.sin(t / 53 + 1.3) * 0.35 + Math.sin(t / 211) * 0.25)
+      mo = Math.sin(t / 777) > 0.85 ? 0.05 : 0.15 + syl * 0.7
+      p.ma += (1 - p.ma) * km
+      p.mw += (0.55 + syl * 0.25 - p.mw) * km
+    }
+    p.mo += (mo - p.mo) * (1 - Math.exp(-dt * 22))
+    // blinks: every few seconds, now and then a double blink
+    if (t >= this.blinkAt && this.blink <= 0) { this.blink = 1; this.twice = !this.twice && Math.random() < 0.18 }
+    let lid = 1
+    if (this.blink > 0) {
+      this.blink -= dt / 0.16; const u = 1 - Math.max(0, this.blink); lid = Math.abs(u * 2 - 1)
+      if (this.blink <= 0) this.blinkAt = t + (this.twice ? 140 : rnd(2200, 5600))
+    }
+    // where it looks: quick glances, then it holds still for a bit
+    const gz = this.gaze
+    if (look) { gz.tx = look.x; gz.ty = look.y } else if (t > gz.next) { gz.tx = Math.random() < 0.45 ? 0 : rnd(-1, 1); gz.ty = rnd(-0.6, 0.5); gz.next = t + rnd(talking ? 500 : 900, talking ? 1600 : 3200) }
+    const kg = 1 - Math.exp(-dt * 18); gz.x += (gz.tx - gz.x) * kg; gz.y += (gz.ty - gz.y) * kg
+    // small quirks: a one-sided smirk or a squint now and then
+    const q = this.quirk
+    if (t > q.next) { q.t = Math.random() < 0.5 ? rnd(-1, 1) : 0; q.next = t + rnd(3000, 8000) }
+    q.v += (q.t - q.v) * (1 - Math.exp(-dt * 4))
+    // only redraw ~30 times a second
+    if (t - this.last < 33) return
+    this.last = t
+    this.draw(t, lid, mood === 'sleep')
+  }
+  private draw(t: number, lid: number, asleep: boolean) {
+    const x = this.x, W = 384, p = this.p, color = p.heart > 0.5 ? '#ff8fd0' : this.color
+    x.clearRect(0, 0, W, 240)
+    const light = '#' + new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.6).getHexString()
+    x.shadowColor = color; x.shadowBlur = 22
+    const EX = 104, EY = 102 + this.gaze.y * 10, gx = this.gaze.x * 16
+    const open = Math.max(0, p.open * lid)
+    for (const side of [-1, 1]) {
+      const cx = W / 2 + side * EX + gx
+      const ew = 62 * p.w * (1 + this.quirk.v * side * 0.04), eh = Math.max(6, 82 * p.h * open)
+      x.save()
+      if (p.heart > 0.5) {
+        const s = 0.9 + Math.sin(t / 160) * 0.06
+        x.beginPath(); x.moveTo(cx, EY + 34 * s)
+        x.bezierCurveTo(cx - 50 * s, EY - 2 * s, cx - 28 * s, EY - 44 * s, cx, EY - 18 * s)
+        x.bezierCurveTo(cx + 28 * s, EY - 44 * s, cx + 50 * s, EY - 2 * s, cx, EY + 34 * s)
+        x.fillStyle = color; x.fill(); x.restore(); continue
+      }
+      if (asleep || open < 0.12) {
+        // closed: a thin soft line, curved down when asleep
+        x.beginPath()
+        if (asleep) x.arc(cx, EY - 14, 30, Math.PI * 0.2, Math.PI * 0.8); else { x.moveTo(cx - ew / 2, EY + 2); x.lineTo(cx + ew / 2, EY + 2) }
+        x.lineWidth = 8; x.lineCap = 'round'; x.strokeStyle = color; x.stroke(); x.restore(); continue
+      }
+      // the eye: a rounded capsule, lit from the top
+      const g = x.createLinearGradient(0, EY - eh / 2, 0, EY + eh / 2); g.addColorStop(0, light); g.addColorStop(1, color)
+      x.beginPath(); x.roundRect(cx - ew / 2, EY - eh / 2, ew, eh, Math.min(ew, eh) * p.r)
+      x.clip()
+      x.fillStyle = g; x.fillRect(cx - ew, EY - eh, ew * 2, eh * 2)
+      x.globalCompositeOperation = 'destination-out'; x.shadowBlur = 0
+      // happy: the bottom is cut by a curve (cheeks pushing up)
+      if (p.smile > 0.05) { x.beginPath(); x.ellipse(cx, EY + eh * 0.95, ew * 0.9, eh * 0.62 * p.smile, 0, 0, Math.PI * 2); x.fill() }
+      // sad / grumpy: a slanted lid across the top
+      if (Math.abs(p.slant) > 0.05) {
+        const yi = EY - eh / 2 + eh * 0.42 * Math.max(0, p.slant) , yo = EY - eh / 2 + eh * 0.42 * Math.max(0, -p.slant)
+        const yIn = p.slant > 0 ? yi : EY - eh / 2 + eh * 0.05, yOut = p.slant > 0 ? EY - eh / 2 + eh * 0.05 : yo
+        x.beginPath(); x.moveTo(cx - side * ew, EY - eh); x.lineTo(cx + side * ew, EY - eh); x.lineTo(cx + side * ew, side > 0 ? yOut : yIn); x.lineTo(cx - side * ew, side > 0 ? yIn : yOut); x.closePath()
+        x.globalAlpha = Math.min(1, Math.abs(p.slant) * 1.5); x.fill(); x.globalAlpha = 1
+      }
+      // a quirk squint on one side
+      if (this.quirk.v * side > 0.4) { x.fillRect(cx - ew, EY + eh / 2 - eh * 0.18 * this.quirk.v * side, ew * 2, eh) }
+      x.globalCompositeOperation = 'source-over'
+      // a small, sharp highlight that follows the gaze
+      x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.roundRect(cx - ew * 0.26 + gx * 0.3, EY - eh * 0.32, ew * 0.16, Math.max(3, eh * 0.18), 4); x.fill()
+      x.restore()
+    }
+    if (asleep) { x.font = '600 26px system-ui, sans-serif'; x.fillStyle = color; const u = (t / 2400) % 1; x.globalAlpha = 1 - u; x.fillText('z', W - 78 + u * 14, 70 - u * 34); x.globalAlpha = 1 }
+    // the mouth: a thin line that curves, widens and opens on its own
+    if (p.ma > 0.03) {
+      const MY = 194, mw = 68 * p.mw, curve = p.mc * 16 + this.quirk.v * 4, op = p.mo * 26
+      x.globalAlpha = Math.min(1, p.ma)
+      x.shadowBlur = 14; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = color; x.fillStyle = color
+      const l = W / 2 - mw / 2 + gx * 0.4, r = W / 2 + mw / 2 + gx * 0.4, tilt = this.quirk.v * 5
+      x.beginPath(); x.moveTo(l, MY - curve * 0.35 + tilt); x.quadraticCurveTo(W / 2 + gx * 0.4, MY + curve, r, MY - curve * 0.35 - tilt)
+      if (op > 2) { x.quadraticCurveTo(W / 2 + gx * 0.4, MY + curve + op * 1.6, l, MY - curve * 0.35 + tilt); x.globalAlpha *= 0.9; x.fill() }
+      x.lineWidth = 7; x.stroke(); x.globalAlpha = 1
+    }
+    this.tex.needsUpdate = true
+  }
 }

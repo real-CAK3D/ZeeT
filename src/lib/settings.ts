@@ -28,6 +28,8 @@ export type Settings = {
   voiceFx: 'none' | 'robot' | 'radio' | 'cave' | 'alien'
   // notifications
   sounds: boolean
+  /** soft clicks when you tap buttons */
+  tapSounds?: boolean
   notifyFriends: boolean
   notifyDMs: boolean
   notifyEvents: boolean
@@ -87,6 +89,7 @@ export const defaultSettings: Settings = {
   bgColor: '#1d1640',
   voiceFx: 'none',
   sounds: true,
+  tapSounds: true,
   notifyFriends: true,
   notifyDMs: true,
   notifyEvents: true,

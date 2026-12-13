@@ -1708,3 +1708,56 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .fpv-line { align-self: flex-start; max-width: 100%; padding: 4px 10px; border-radius: 12px; font-size: 13px; line-height: 1.35; background: color-mix(in srgb, var(--bg) 72%, transparent); overflow-wrap: anywhere; }
 .fpv-chat .in { background: color-mix(in srgb, var(--bg) 82%, transparent); }
 .fpv-recenter { position: absolute; top: 52px; left: 50%; translate: -50% 0; pointer-events: auto; background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.emote-wheel { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; translate: -50% -50%; z-index: 440; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--bg) 82%, transparent) 55%, transparent 72%); animation: pop .18s ease-out; }
+.emote-btn { position: absolute; translate: -50% -50%; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 2px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 18px rgba(0,0,0,.35); transition: transform .12s; }
+.emote-btn:hover, .emote-btn:focus-visible { transform: scale(1.1); border-color: var(--accent); }
+.emote-btn svg { width: 22px; height: 22px; }
+.emote-close { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+.carequests { margin-top: 10px; border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent); padding-top: 8px; }
+.carequests-h { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.carequests ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.carequests li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.carequests li.got { opacity: .7; }
+.carequests li.bonus { border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
+.carequests-ms { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* first-person D-pad (v0.32) */
+.fpv-pad { position: absolute; right: 14px; bottom: calc(118px + env(safe-area-inset-bottom)); width: 132px; height: 132px; pointer-events: auto; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 2px; }
+.fpv-pad-btn { border-radius: 14px; border: 1px solid color-mix(in srgb, rgba(255,255,255,1) 28%, transparent); background: rgba(14,10,28,.62); color: #fff; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; backdrop-filter: blur(6px); }
+.fpv-pad-btn:active { background: color-mix(in srgb, var(--accent, #b026ff) 45%, transparent); }
+.fpv-pad-btn.up { grid-area: 1 / 2; } .fpv-pad-btn.left { grid-area: 2 / 1; } .fpv-pad-btn.right { grid-area: 2 / 3; } .fpv-pad-btn.down { grid-area: 3 / 2; }
+
+/* profile card layout (v0.32): a banner strip on top, the avatar sitting on its edge, everything centred under it */
+.pc-header { height: 150px; }
+.pc-id { flex-direction: column; align-items: center; text-align: center; gap: 6px; margin-top: -58px; }
+.pc-names { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 16px 2px; max-width: 100%; }
+.pc-names h2 { text-align: center; }
+.pc-title { justify-content: center; }
+.pc-badges, .pc-actions { justify-content: center; }
+.pc-lvl { right: auto; left: 4px; bottom: 4px; }
+.pc-status, .pc-live { text-align: center; justify-content: center; }
+
+/* holo card editor (v0.32): the preview is a mini version of the real card, the controls breathe */
+.holoed { gap: 22px; }
+@media (min-width: 760px) { .holoed { grid-template-columns: 300px 1fr; } }
+.holoed-preview { width: min(300px, 78vw); aspect-ratio: 5 / 7; position: sticky; top: 0; }
+.holoed-face { justify-content: flex-start; padding: 0 0 18px; gap: 4px; overflow: hidden; }
+.holoed-banner { width: 100%; height: 34%; flex-shrink: 0; }
+.holoed-ava { position: relative; margin-top: -40px; }
+.holoed-ava .avatar { border: 4px solid var(--bg2); }
+.holoed-ava .pc-lvl { position: absolute; left: -4px; bottom: -2px; }
+.holoed-name { font-size: 1.25em; margin-top: 6px; }
+.holoed-title { font-size: .8em; font-weight: 800; color: var(--pc); }
+.holoed-tip { margin-top: auto; opacity: .7; }
+.holoed-controls { display: flex; flex-direction: column; gap: 14px; }
+.holoed-group { background: var(--bg2); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.holoed-group h4 { margin: 0; font-size: .8em; letter-spacing: .08em; text-transform: uppercase; color: var(--sub); }
+.holoed-knob { gap: 6px; }
+.holoed-save { position: sticky; bottom: 0; padding-top: 6px; background: linear-gradient(transparent, var(--bg) 40%); }
+/* avatar picker dropdown (v0.32) */
+.avapick { position: relative; }
+.avapick-btn { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: space-between; }
+.avapick-btn .ava-now { font-size: 26px; line-height: 1; }
+.avapick-menu { margin-top: 6px; max-height: 260px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; padding: 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg2); }
+.avapick-menu button { font-size: 22px; height: 44px; border-radius: 12px; border: 1px solid transparent; background: var(--bg); }
+.avapick-menu button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 25%, var(--bg)); }
