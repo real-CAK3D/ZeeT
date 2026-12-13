@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AppWindow, Armchair, ArrowLeft, BedDouble, Brain, Check, ChevronDown, ChevronUp, Circle, Clock, Coffee, Computer, DoorClosed, DoorOpen, Disc3, Fish, Footprints, Gamepad2, Guitar, Home, Image, Joystick, KeyRound, Lamp, LampFloor, Laptop, LibraryBig, Lightbulb, Lock, MapPin, MessageCircle, MessagesSquare, Monitor, Paintbrush, PcCase, Plus, Power, Refrigerator, RotateCw, Send, Sofa, Speaker, Sprout, Square, Table, Trash2, Tv, Undo2, Volume2, VolumeX, X, Zap,
-  Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, Bone, HandHeart, Eye, EyeOff, type LucideIcon } from 'lucide-react'
+  Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, Bone, HandHeart, Eye, EyeOff, LocateFixed, type LucideIcon } from 'lucide-react'
 import { app, toast } from '../lib/app'
 import { sb, privateChannel } from '../lib/supabase'
 import { useBack } from '../lib/back'
@@ -258,6 +258,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   const doRef = useRef<((id: string, act: 'pet' | 'feed') => void) | null>(null)
   const [fpv, setFpv] = useState(false)
   const fpvOri = useRef<{ a: number; b: number; g: number; o: number } | null>(null)
+  const recenter = useRef<(() => void) | null>(null)
   const [sensor, setSensor] = useState<boolean | null>(null)
   useEffect(() => {
     if (!fpv) { fpvOri.current = null; setSensor(null); return }
@@ -464,7 +465,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
           <View key={botColor + owner.style} layout={layout} botColor={botColor} botStyle={owner.style} socials={owner.socials} decorating={decor} selected={sel} onSelect={setSel}
             onMove={(id, x, z) => patch(id, { x, z })} onBotTap={() => { if (!decor) { care(); muse() } }} botMood={mine ? moodNow.mood : undefined} creaky={rusty} onAct={onAct} bubble={bubble} talking={!!say}
             grow={grow} tv={tv} tvEl={tvEl} onTv={setTvMode} guests={guests} guestEls={guestEls} onDoor={() => { roomSfx('door'); setPanel('door') }}
-            meId={me?.id} hostId={owner.id} fpv={fpv} fpvOri={fpvOri} poses={poses} onPose={onPose}
+            meId={me?.id} hostId={owner.id} fpv={fpv} fpvOri={fpvOri} recenterRef={recenter} poses={poses} onPose={onPose}
             doRef={doRef} onPetTap={(id, type, x, y) => setPetMenu({ id, type, x, y })} />
         </Suspense>
         <div ref={bubble} className={'botroom-bubble' + (say ? ' on' : '')} aria-live="polite">{say}</div>
@@ -474,7 +475,8 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
         })}
         {fpv && (
           <div className="fpv-hud">
-            <div className="fpv-hint chip small"><Ico i={Eye} /> {sensor ? 'Move your phone to look around' : 'Drag to look around'} · tap the floor to walk</div>
+            <div className="fpv-hint chip small"><Ico i={Eye} /> {sensor ? 'Move your phone or drag to look around' : 'Drag to look around'} · tap the floor to walk</div>
+            <button className="fpv-recenter btn ghost small" onClick={() => recenter.current?.()} aria-label="Look straight ahead"><Ico i={LocateFixed} /> Recenter</button>
             <div className="fpv-cross" aria-hidden />
             <div className="fpv-chat">
               <div className="fpv-lines" aria-live="polite">

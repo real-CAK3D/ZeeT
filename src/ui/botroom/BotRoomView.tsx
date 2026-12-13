@@ -60,6 +60,8 @@ export type ViewProps = {
   poses?: React.MutableRefObject<Record<string, Pose>>
   /** where your bot is and looks, ~6 times a second, for the gang */
   onPose?: (p: Pose) => void
+  /** BotRoom calls this to point first person straight ahead again */
+  recenterRef?: React.MutableRefObject<(() => void) | null>
 }
 export type Pose = { id: string; x: number; z: number; yaw: number; pitch: number; at?: number }
 
@@ -759,7 +761,8 @@ export default function BotRoomView(props: ViewProps) {
 
     // ---------- first person + tap to walk
     const D = Math.PI / 180
-    const fp = { yaw: 0, pitch: 0, cal: null as number | null, holdUntil: 0, sentAt: 0, on: false }
+    // yaw/pitch = where you look. The phone sets it live; a drag adds on top (and keeps gliding a bit, like a 360 photo)
+    const fp = { yaw: 0, pitch: 0, cal: null as number | null, pOff: 0, vy: 0, vp: 0, dragging: false, holdUntil: 0, sentAt: 0, on: false, last: 0 }
     const oq = new THREE.Quaternion(), oe = new THREE.Euler(), oq1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), oq0 = new THREE.Quaternion(), oz = new THREE.Vector3(0, 0, 1), ofw = new THREE.Vector3()
     /** where the phone's back camera points, as a yaw (same way the bot's yaw works) and a pitch (up is +) */
     const phoneDir = (o: { a: number; b: number; g: number; o: number }) => {
@@ -816,6 +819,10 @@ export default function BotRoomView(props: ViewProps) {
       a.holdUntil = now + 60000; walkGuest(a, x, z)
       return true
     }
+    if (live.current.recenterRef) live.current.recenterRef.current = () => {
+      fp.cal = null; fp.pOff = 0; fp.vy = fp.vp = 0
+      if (!live.current.fpvOri?.current) { fp.yaw = isHost() ? bot.yaw : myAgent()?.yaw ?? fp.yaw; fp.pitch = 0 }
+    }
     const fpvCam = new THREE.Vector3(), fpvDir = new THREE.Vector3()
     /** after everything moved: put the camera in your bot's head, and tell the gang where you look */
     const fpvFrame = (now: number) => {
@@ -836,7 +843,14 @@ export default function BotRoomView(props: ViewProps) {
       tapRing.scale.setScalar(1 + Math.min(1, ru) * 0.6)
       if (on && mine) {
         const o = live.current.fpvOri?.current
-        if (o) { const d = phoneDir(o); if (fp.cal === null) fp.cal = mine.yaw - d.yaw; fp.yaw = d.yaw + fp.cal; fp.pitch = Math.max(-1.1, Math.min(1.1, d.pitch)) }
+        // a flick keeps gliding after you let go, then slows down
+        const fdt = Math.min(0.1, (now - (fp.last || now)) / 1000); fp.last = now
+        if (!fp.dragging && (Math.abs(fp.vy) > 0.001 || Math.abs(fp.vp) > 0.001)) {
+          const k = Math.exp(-fdt * 4), dy = fp.vy * fdt, dp = fp.vp * fdt
+          if (o) { fp.cal = (fp.cal ?? 0) + dy; fp.pOff = Math.max(-1.2, Math.min(1.2, fp.pOff + dp)) } else { fp.yaw += dy; fp.pitch = Math.max(-1.1, Math.min(1.1, fp.pitch + dp)) }
+          fp.vy *= k; fp.vp *= k
+        }
+        if (o) { const d = phoneDir(o); if (fp.cal === null) fp.cal = mine.yaw - d.yaw; fp.yaw = d.yaw + fp.cal; fp.pitch = Math.max(-1.1, Math.min(1.1, d.pitch + fp.pOff)) }
         mine.rig.head.visible = false
         mine.rig.head.getWorldPosition(fpvCam); fpvCam.y += 0.3
         fpvDir.set(Math.sin(fp.yaw) * Math.cos(fp.pitch), Math.sin(fp.pitch), Math.cos(fp.yaw) * Math.cos(fp.pitch))
@@ -860,11 +874,12 @@ export default function BotRoomView(props: ViewProps) {
       return null
     }
     const pointers = new Map<number, { x: number; y: number }>()
-    let drag: { id: string | null; sx: number; sy: number; moved: boolean; pinch?: number } | null = null
+    let drag: { id: string | null; sx: number; sy: number; moved: boolean; pinch?: number; t?: number } | null = null
     const down = (e: PointerEvent) => {
       renderer.domElement.setPointerCapture(e.pointerId)
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (pointers.size === 2) { const [a, b] = [...pointers.values()]; drag = { id: null, sx: 0, sy: 0, moved: true, pinch: Math.hypot(a.x - b.x, a.y - b.y) }; return }
+      fp.vy = fp.vp = 0 // touching stops a glide
       toNdc(e)
       const id = live.current.decorating ? itemAt() : null
       drag = { id: id && id === live.current.selected ? id : null, sx: e.clientX, sy: e.clientY, moved: false }
@@ -888,7 +903,12 @@ export default function BotRoomView(props: ViewProps) {
           selBox.setFromObject(b.group)
         }
       } else if (live.current.fpv) {
-        if (!live.current.fpvOri?.current) { fp.yaw -= (e.clientX - prev.x) * 0.006; fp.pitch = Math.max(-1.1, Math.min(1.1, fp.pitch - (e.clientY - prev.y) * 0.005)) }
+        // drag to look: works on its own, or on top of the phone (it shifts where "ahead" is)
+        const dy = -(e.clientX - prev.x) * 0.006, dp = -(e.clientY - prev.y) * 0.005
+        if (live.current.fpvOri?.current) { fp.cal = (fp.cal ?? 0) + dy; fp.pOff = Math.max(-1.2, Math.min(1.2, fp.pOff + dp)) }
+        else { fp.yaw += dy; fp.pitch = Math.max(-1.1, Math.min(1.1, fp.pitch + dp)) }
+        const ms = Math.max(8, performance.now() - (drag.t || performance.now() - 16)); drag.t = performance.now()
+        fp.vy = fp.vy * 0.5 + (dy / ms) * 1000 * 0.5; fp.vp = fp.vp * 0.5 + (dp / ms) * 1000 * 0.5; fp.dragging = true
       } else {
         orbit.azTo = null
         orbit.az -= (e.clientX - prev.x) * 0.008
@@ -897,6 +917,8 @@ export default function BotRoomView(props: ViewProps) {
     }
     const up = (e: PointerEvent) => {
       pointers.delete(e.pointerId)
+      fp.dragging = false
+      if (drag?.t && performance.now() - drag.t > 90) fp.vy = fp.vp = 0 // held still before letting go: no glide
       if (!drag) return
       const d = drag
       if (pointers.size === 0) drag = null

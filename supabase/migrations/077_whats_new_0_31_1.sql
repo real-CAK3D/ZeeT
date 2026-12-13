@@ -1,0 +1,3 @@
+insert into public.zt_updates (version, title, items) values
+('0.31.1', 'Pets got a glow-up', '[{"k":"fix","t":"The snake is one smooth patterned body now (no more string of balls), and it stays out of the log instead of sliding through it"},{"k":"new","t":"More detail on every pet: the cat has whiskers, stripes, a bendy tail and a bell; the dog has floppy ears, spots, a collar tag and pants when it''s happy"},{"k":"new","t":"The chameleon got a crest, ringed eyes, two-toed feet and a curled tail; the bird got a crest, real wing feathers, a swing, a mirror and a water cup"},{"k":"new","t":"First person works like a live 360 view: move your phone AND drag to look around, flick to spin, and tap Recenter to face forward again"}]')
+on conflict (version) do nothing;

@@ -1707,3 +1707,4 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .fpv-lines { display: flex; flex-direction: column; gap: 3px; }
 .fpv-line { align-self: flex-start; max-width: 100%; padding: 4px 10px; border-radius: 12px; font-size: 13px; line-height: 1.35; background: color-mix(in srgb, var(--bg) 72%, transparent); overflow-wrap: anywhere; }
 .fpv-chat .in { background: color-mix(in srgb, var(--bg) 82%, transparent); }
+.fpv-recenter { position: absolute; top: 52px; left: 50%; translate: -50% 0; pointer-events: auto; background: color-mix(in srgb, var(--bg) 70%, transparent); }

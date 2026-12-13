@@ -88,14 +88,26 @@ try {
   await Q.waitForTimeout(3000)
   // phone moves (host): turn to the left by 35 degrees, then look down a bit
   await ori(P, 0, 90, 0); await P.waitForTimeout(500)
-  ok('a phone sensor takes over from drag', await vis(P.getByText(/Move your phone to look around/), 4000))
+  ok('a phone sensor turns on (drag still works too)', await vis(P.getByText(/Move your phone or drag to look around/), 4000))
   await ori(P, 35, 90, 0); await P.waitForTimeout(1500)
   const fh = await B_(P, 'fpv')
-  const fq = await B_(Q, 'fpv')
+  let fq = await B_(Q, 'fpv')
+  // the guest's copy walks over at a normal pace now: give it time to get there
+  for (let i = 0; i < 40 && Math.hypot(fq.bot[0] - fh.bot[0], fq.bot[1] - fh.bot[1]) >= 0.7; i++) { await Q.waitForTimeout(500); await ori(P, 35, 90, 0); fq = await B_(Q, 'fpv') }
   ok('phone turned: the host bot’s head turned', Math.abs(fh.headNy) > 0.35, J(fh))
   ok('the guest sees the host bot where the host has it…', Math.hypot(fq.bot[0] - fh.bot[0], fq.bot[1] - fh.bot[1]) < 0.7, J({ host: fh.bot, guest: fq.bot }))
   ok('…looking the same way', Math.abs(fq.headNy - fh.headNy) < 0.35, J({ host: fh.headNy, guest: fq.headNy }))
   await Q.screenshot({ path: SHOTS + '/3-guest-sees-host.png' })
+  // drag on top of the phone: like a 360 view
+  const yawB = (await B_(P, "fpv")).yaw
+  await P.mouse.move(640, 400); await P.mouse.down(); await P.mouse.move(500, 400, { steps: 6 }); await P.mouse.up(); await P.waitForTimeout(800)
+  const afterDrag = (await B_(P, 'fpv')).yaw
+  ok('drag still turns the view while the phone steers', Math.abs(afterDrag - yawB) > 0.4, J({ yawB, afterDrag }))
+  await ori(P, 35, 90, 0); await P.waitForTimeout(400)
+  ok('…and the phone keeps working from there', Math.abs((await B_(P, 'fpv')).yaw - afterDrag) < 0.15)
+  await P.getByRole('button', { name: 'Look straight ahead' }).click(); await P.waitForTimeout(300); await ori(P, 35, 90, 0); await P.waitForTimeout(400)
+  const rc = await B_(P, 'fpv')
+  ok('Recenter points you straight ahead again', Math.abs(Math.atan2(Math.sin(rc.yaw - yawB), Math.cos(rc.yaw - yawB))) < 0.9, J({ rc: rc.yaw, yawB }))
 
   // ---------- the guest in first person: the host sees it ----------
   await Q.getByRole('button', { name: 'First person' }).click(); await Q.waitForTimeout(1500)
