@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.9'
+export const LEGAL_VERSION = '2026-12-14.10'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Gamer cards: you can add an Exophase gamer card to your profile. We save only the card number and your Exophase username. The card picture loads from Exophase (card.exophase.com) when someone opens your profile card or your settings, so Exophase sees that a device asked for it, like any website does. Remove it any time in Settings.',
   'More phone notifications: gang requests, and new messages in room chats (turn them off in Settings, or per room with Alerts from this room). Like DM alerts, they say who and what kind ("sent a message"), never the message itself.',
   'Daily relay limit: we now keep how much call data each person sent through the relay each day (just a number, never the call itself) so relayed calls can go voice-only after 2 GB in a day. These daily totals are deleted after 60 days.',
   'Stonks buyouts: if you offer to buy someone else\'s pretend company, we store the offer (company, amount, who sent it, who it went to and the answer). The coins you offer are held until the owner answers and go back to you if they say no, you cancel, or nobody answers in 3 days. Finished offers stay visible to the two of you for 3 days.',
@@ -173,7 +174,7 @@ export function Privacy() {
       <H>What we store on our servers</H>
       <ul>
         <li>
-          <b>Your profile:</b> display name, username, avatar and colors, and anything you choose to add: about me, pronouns, birthday, gamer tags, social handles, profile picture and banner. Friends and people in your rooms can see your profile.
+          <b>Your profile:</b> display name, username, avatar and colors, and anything you choose to add: about me, pronouns, birthday, gamer tags, social handles, an Exophase gamer card, profile picture and banner. Friends and people in your rooms can see your profile.
         </li>
         <li>
           <b>Account:</b> a private sign-in ID, and if you set one, a scrambled (hashed) version of your password. We never see your actual password.

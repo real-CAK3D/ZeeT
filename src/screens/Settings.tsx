@@ -13,6 +13,7 @@ import { setHelp } from '../ui/Help'
 import { LegalSheet } from '../ui/Legal'
 import type { DocId } from '../lib/legal'
 import { BADGES, CARD_STYLES, SOCIALS, TAG_PLATFORMS, iconUrl } from '../lib/levels'
+import { gamerCardImg, isGamerCard, parseGamerCard, type GamerCard } from '../lib/gamercard'
 import { HeroFxPicker } from '../ui/HeroFx'
 import { settings, defaultSettings } from '../lib/settings'
 import { PALETTES, STYLES, HERO_STYLES, PARTICLE_COLORS, levelFor } from '../lib/theme'
@@ -180,6 +181,7 @@ function ProfileSec() {
       </Row>
       <TagsEditor />
       <SocialsEditor />
+      <GamerCardEditor />
       <CardEditor />
       <NowPlayingEditor open={np} onClose={() => setNp(false)} />
     </div>
@@ -395,6 +397,42 @@ function SocialsEditor() {
               {so.slug ? <img src={iconUrl(so.slug)} alt="" width={14} height={14} style={{ background: so.color, borderRadius: 4, padding: 1, verticalAlign: -2 }} /> : <Ico e="🌐" />} {so.name}
             </button>
           ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function GamerCardEditor() {
+  const me = app.use((s) => s.me)!
+  const [text, setText] = useState('')
+  const g = isGamerCard(me.gamercard) ? me.gamercard : null
+  const parsed = parseGamerCard(text)
+  async function save(v: GamerCard | null) {
+    await updateProfile({ gamercard: v })
+    await refreshMe()
+    setText('')
+    toast(v ? 'Bet, your gamer card is on your profile' : 'Gamer card removed', v ? '🎮' : '🗑️')
+  }
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <h3 style={{ margin: '10px 0 0' }}><Ico e="🎮" /> Gamer card</h3>
+      <div className="tiny sub">
+        Show off your trophies and recent games from Exophase on your profile card. On exophase.com open your profile, then Gamercard, and copy any of the codes (the image link, HTML or forum code all work). Exophase decides what's on the card.
+      </div>
+      {g && (
+        <div className="col" style={{ gap: 6 }}>
+          <img className="gamercard-img" src={gamerCardImg(g)} alt={`Exophase gamer card${g.user ? ' for ' + g.user : ''}`} referrerPolicy="no-referrer" />
+          <button className="btn small" onClick={() => save(null)}>Remove gamer card</button>
+        </div>
+      )}
+      <textarea className="in" rows={2} aria-label="Paste your Exophase gamercard code" placeholder="Paste your Exophase gamercard code" value={text} onChange={(e) => setText(e.target.value.slice(0, 600))} />
+      {text.trim() && !parsed && <div className="tiny" style={{ color: 'var(--danger)' }}>That doesn't look like an Exophase gamercard code. It should have card.exophase.com in it.</div>}
+      {parsed && (
+        <div className="col" style={{ gap: 6 }}>
+          <img className="gamercard-img" src={gamerCardImg(parsed)} alt="Preview of the gamer card" referrerPolicy="no-referrer" />
+          {!parsed.user && <div className="tiny sub">No profile link in that code, so tapping the card opens Exophase's home page. Paste the HTML or forum code to link your profile.</div>}
+          <button className="btn primary" onClick={() => save(parsed)}>{g ? 'Swap in this card' : 'Add to my profile'}</button>
         </div>
       )}
     </div>

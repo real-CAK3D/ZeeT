@@ -43,6 +43,8 @@ export type Profile = {
   pronouns: string
   gamertags: Record<string, string>
   socials: { id: string; handle: string }[]
+  /** an Exophase gamer card (lib/gamercard.ts): just the card number and username */
+  gamercard?: { src: 'exophase'; id: string; user: string } | null
   tags_public: boolean
   card_style: string
   points: number

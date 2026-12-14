@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { sb, type Profile } from '../lib/supabase'
 import { app, toast, copyText, sendToUserLive, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
+import { gamerCardImg, gamerCardLink, isGamerCard } from '../lib/gamercard'
 import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, socialHandle, streakMult, titleFor } from '../lib/levels'
 import { Avatar, Name, Sheet, TitleTag, RoleBadges, confetti } from './kit'
 import { BadgeShelf } from './Badges'
@@ -385,6 +386,21 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     ) : (
                       <div className="tiny sub"><Ico e="🔒" /> Gamertags are visible to the gang</div>
                     ))}
+                  {isGamerCard(p.gamercard) && (
+                    <div>
+                      <div className="label">Gamer card</div>
+                      <a
+                        className="gamercard-link"
+                        href={gamerCardLink(p.gamercard)}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        aria-label={`${p.display_name}'s Exophase gamer card. Opens Exophase`}
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.open(gamerCardLink(p.gamercard!), '_blank', 'noopener,noreferrer') }}
+                      >
+                        <img className="gamercard-img" src={gamerCardImg(p.gamercard)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => ((e.currentTarget.parentElement as HTMLElement).style.display = 'none')} />
+                      </a>
+                    </div>
+                  )}
                   {socials.length > 0 && (
                     <div>
                       <div className="label">Socials</div>
