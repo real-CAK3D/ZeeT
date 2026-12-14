@@ -132,6 +132,7 @@ export class RoomSession {
       },
       onState: (peerId, state) => this.setMedia(peerId, { state })
     })
+    if (import.meta.env.DEV) (window as any).__ses = this // test hook
   }
 
   // ---------- lifecycle ----------
@@ -672,6 +673,7 @@ export class RoomSession {
     // mesh: everyone uploads one copy per friend, so share the upload between them
     const kbps = Math.max(saver ? 150 : 450, Math.round(base / Math.sqrt(n)))
     this.engine.setVideoBitrate(kbps, saver ? 2 : 1)
+    this.engine.setRelayCap(s.relayQuality === 'same' ? null : s.relayQuality === 'medium' ? { kbps: 800, scale: 1 } : { kbps: 350, scale: 2 })
   }
 
   async shareScreen(on: boolean, hiFps = false) {

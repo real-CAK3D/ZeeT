@@ -1,7 +1,7 @@
 // Which servers a call uses to find a path between phones.
 // STUN (free, public) finds a direct path when there is one. TURN is a relay for when there isn't: phones on
 // mobile data, and Android phones on the same home Wi-Fi, often need it, or each side only sees its own video.
-// The relay passwords come from our edge function zt-turn (the real key stays on the server) and last a day.
+// The relay passwords come from our edge function zt-turn (the real key stays on the server) and last 2 hours.
 import { sb } from '../lib/supabase'
 
 const STUN: RTCIceServer[] = [
@@ -23,7 +23,7 @@ if (import.meta.env.VITE_TURN_URL) {
 
 /** fetch relay passwords if we don't have fresh ones. Never throws; gives up after 4 s so a call still starts. */
 export function loadIce(): Promise<void> {
-  if (Date.now() < until - 60 * 60 * 1000) return Promise.resolve()
+  if (Date.now() < until - 30 * 60 * 1000) return Promise.resolve()
   if (!pending) {
     pending = (async () => {
       try {
@@ -48,3 +48,29 @@ export function loadIce(): Promise<void> {
 }
 
 export const iceServers = (): RTCIceServer[] => [...STUN, ...relay]
+
+// bytes that went through the relay, sent to the monthly total once a minute (zt-turn stops the relay at 900 GB)
+let unsent = 0
+let flushT = 0
+export function reportRelay(bytes: number) {
+  if (!(bytes > 0)) return
+  unsent += bytes
+  if (!flushT) flushT = window.setTimeout(flushRelay, 60_000)
+}
+export function flushRelay() {
+  clearTimeout(flushT)
+  flushT = 0
+  const n = Math.round(unsent)
+  unsent = 0
+  if (n > 0) void sb.rpc('zt_relay_add', { p_bytes: n }).then(({ error }) => { if (error) unsent += n })
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushRelay)
+  if (import.meta.env.DEV) (window as any).__flushRelay = flushRelay // test hook
+}
+
+/** this month's relay use for everyone together, and the cap */
+export async function relayMonth(): Promise<{ bytes: number; cap: number } | null> {
+  const { data } = await sb.rpc('zt_relay_month')
+  return data ? { bytes: Number(data.bytes) || 0, cap: Number(data.cap) || 9e11 } : null
+}

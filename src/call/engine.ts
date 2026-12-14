@@ -11,6 +11,9 @@ export interface CallEngine {
   setVideo(track: MediaStreamTrack | null): void
   setScreen(stream: MediaStream | null): void
   setVideoBitrate(maxKbps: number, scaleDown: number): void
+  /** extra video cap for links that go through the relay, or null for none */
+  setRelayCap(cap: { kbps: number; scale: number } | null): void
+  relayedPeers(): string[]
   peers(): string[]
   stats(): Promise<Record<string, { rtt?: number; kbpsIn?: number; state: string }>>
   close(): void
@@ -23,7 +26,10 @@ export type EngineEvents = {
   sendSignal: (to: string, sig: Signal) => void
 }
 
-import { iceServers } from './ice'
+import { iceServers, reportRelay } from './ice'
+
+/** test switch: localStorage 'zeet:forceRelay' = '1' sends every call through the relay */
+const forceRelay = () => { try { return localStorage.getItem('zeet:forceRelay') === '1' } catch { return false } }
 
 /** Start calls sharp: Chrome/Android otherwise begin video at ~300 kbps and take a while to climb,
  *  which looks blurry and foggy. These hints in the remote description set the starting bitrate. */
@@ -54,8 +60,11 @@ class Peer {
   screenSenders: RTCRtpSender[] = []
   lastBytes = 0
   lastTs = 0
+  /** this link goes through the relay (TURN) right now */
+  relayed = false
+  relayBytes = 0
   constructor(public id: string, public polite: boolean, private ev: EngineEvents) {
-    this.pc = new RTCPeerConnection({ iceServers: iceServers(), bundlePolicy: 'max-bundle' })
+    this.pc = new RTCPeerConnection({ iceServers: iceServers(), bundlePolicy: 'max-bundle', iceTransportPolicy: forceRelay() ? 'relay' : 'all' })
     this.pc.onnegotiationneeded = async () => {
       try {
         this.makingOffer = true
@@ -136,7 +145,46 @@ export class P2PEngine implements CallEngine {
   private screen: MediaStream | null = null
   private local = new MediaStream()
   private bitrate = { kbps: 600, scale: 1 }
-  constructor(private myId: string, private ev: EngineEvents) {}
+  /** video cap for links that go through the relay (kbps, scale), or null for no extra cap */
+  private relayCap: { kbps: number; scale: number } | null = { kbps: 350, scale: 2 }
+  private relayTimer = 0
+  constructor(private myId: string, private ev: EngineEvents) {
+    this.relayTimer = window.setInterval(() => void this.checkRelay(), 10_000)
+  }
+  /** for tests: check relay state now */
+  checkRelayNow() {
+    return this.checkRelay()
+  }
+  setRelayCap(cap: { kbps: number; scale: number } | null) {
+    this.relayCap = cap
+    this.applyBitrate()
+  }
+  /** which links are relayed, how many bytes they moved (for the monthly cap), and turn their video down */
+  private async checkRelay() {
+    let changed = false
+    for (const p of this.map.values()) {
+      if (p.pc.connectionState !== 'connected') continue
+      try {
+        const r = await p.pc.getStats()
+        const byId = new Map<string, any>()
+        r.forEach((s: any) => byId.set(s.id, s))
+        let pair: any = null
+        r.forEach((s: any) => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = byId.get(s.selectedCandidatePairId) })
+        if (!pair) r.forEach((s: any) => { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s })
+        if (!pair) continue
+        const relayed = byId.get(pair.localCandidateId)?.candidateType === 'relay' || byId.get(pair.remoteCandidateId)?.candidateType === 'relay'
+        const bytes = (pair.bytesSent || 0) + (pair.bytesReceived || 0)
+        if (relayed && bytes > p.relayBytes) reportRelay(bytes - p.relayBytes)
+        p.relayBytes = bytes
+        if (relayed !== p.relayed) { p.relayed = relayed; changed = true }
+      } catch { /* closed meanwhile */ }
+    }
+    if (changed) this.applyBitrate()
+  }
+  /** links currently going through the relay */
+  relayedPeers() {
+    return [...this.map.values()].filter((p) => p.relayed).map((p) => p.id)
+  }
 
   private ensure(id: string) {
     let p = this.map.get(id)
@@ -208,8 +256,9 @@ export class P2PEngine implements CallEngine {
       if (!s || !s.track) continue
       const params = s.getParameters()
       if (!params.encodings || !params.encodings.length) params.encodings = [{}]
-      params.encodings[0].maxBitrate = this.bitrate.kbps * 1000
-      params.encodings[0].scaleResolutionDownBy = this.bitrate.scale
+      const cap = p.relayed ? this.relayCap : null
+      params.encodings[0].maxBitrate = (cap ? Math.min(cap.kbps, this.bitrate.kbps) : this.bitrate.kbps) * 1000
+      params.encodings[0].scaleResolutionDownBy = cap ? Math.max(cap.scale, this.bitrate.scale) : this.bitrate.scale
       params.encodings[0].maxFramerate = 30
       params.encodings[0].priority = 'high'
       params.encodings[0].networkPriority = 'high'
@@ -239,6 +288,7 @@ export class P2PEngine implements CallEngine {
     return out
   }
   close() {
+    clearInterval(this.relayTimer)
     for (const p of this.map.values()) p.close()
     this.map.clear()
   }

@@ -1,4 +1,5 @@
 import { openZtsDocs, openStudio } from '../lib/zts/slash'
+import { relayMonth } from '../call/ice'
 import { useEffect, useRef, useState } from 'react'
 import { WhatsNew } from '../ui/WhatsNew'
 import { COPYRIGHT, OWNER } from '../lib/brand'
@@ -666,6 +667,14 @@ function AVSec() {
           <option value="high">Full HD 1080p</option>
         </select>
       </Row>
+      <Row title="Video on the relay" desc="When phones can't connect directly, calls go through a relay that has a monthly data limit">
+        <select className="in" style={{ width: 'auto' }} value={s.relayQuality} onChange={(e) => settings.set({ relayQuality: e.target.value as never })}>
+          <option value="low">Low (saves the most)</option>
+          <option value="medium">Medium</option>
+          <option value="same">Same as above</option>
+        </select>
+      </Row>
+      <RelayUse />
       <Row title="Background" desc="Blur or replace what's behind you">
         <select className="in" style={{ width: 'auto' }} value={s.bgEffect} onChange={(e) => settings.set({ bgEffect: e.target.value as never })}>
           <option value="none">None</option>
@@ -1221,6 +1230,21 @@ function AvatarPick({ value, onPick }: { value: string; onPick: (e: string) => v
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** the gang's relay use this month (shared budget; at the cap the relay pauses until next month) */
+function RelayUse() {
+  const [u, setU] = useState<{ bytes: number; cap: number } | null>(null)
+  useEffect(() => { void relayMonth().then(setU) }, [])
+  if (!u) return null
+  const gb = (b: number) => (b / 1e9 < 10 ? (b / 1e9).toFixed(1) : Math.round(b / 1e9)).toString()
+  const full = u.bytes >= u.cap
+  return (
+    <div className="tiny sub" style={{ marginTop: -4 }}>
+      Relay used this month: {gb(u.bytes)} GB of {gb(u.cap)} GB.{' '}
+      {full ? 'The relay is paused until next month, so calls only work when phones can connect directly.' : 'If it runs out, calls that need the relay stop until next month.'}
     </div>
   )
 }

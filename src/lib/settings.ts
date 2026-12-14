@@ -16,6 +16,8 @@ export type Settings = {
   autoGain: boolean
   mirrorSelf: boolean
   videoQuality: 'low' | 'medium' | 'high'
+  /** video quality when a call has to go through the relay (it has a monthly data budget) */
+  relayQuality: 'low' | 'medium' | 'same'
   dataSaver: boolean
   /** keep the phone screen on while ZeeT is open */
   keepAwake: boolean
@@ -81,6 +83,7 @@ export const defaultSettings: Settings = {
   autoGain: true,
   mirrorSelf: true,
   videoQuality: 'medium',
+  relayQuality: 'low',
   dataSaver: false,
   keepAwake: true,
   batteryAuto: true,

@@ -1,0 +1,3 @@
+insert into public.zt_updates (version, title, items) values
+('0.34.3', 'The call relay is on', '[{"k":"new","t":"Calls and Bot Room voice now go through a relay when your phones can''t connect directly, so you see and hear each other on mobile data too"},{"k":"new","t":"Video through the relay is sent at Low quality to save the gang''s monthly relay data. Change it in Settings under Video on the relay"},{"k":"better","t":"Settings shows how much relay data the gang used this month. If it ever reaches the limit, calls that need the relay pause until next month (direct calls keep working)"}]')
+on conflict (version) do nothing;

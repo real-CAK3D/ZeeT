@@ -177,7 +177,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
   }, [set.voiceFx])
   useEffect(() => {
     if (st.status === 'live') ses.applyBitrate()
-  }, [set.dataSaver, set.videoQuality, Object.keys(st.peers).length])
+  }, [set.dataSaver, set.videoQuality, set.relayQuality, Object.keys(st.peers).length])
   useEffect(() => {
     if (st.status === 'live') ses.setCaptions(set.captions)
   }, [set.captions, st.status])
