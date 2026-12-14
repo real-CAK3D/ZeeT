@@ -109,7 +109,7 @@ function Overview() {
     ['🤝', fmtN(s.friendships) + ' gang links'],
     ['💬', fmtN(s.messages) + ' messages', `${s.mail_waiting} waiting for delivery`],
     ['📌', fmtN(s.posts) + ' board posts'],
-    ['🪙', fmtN(s.points_live) + ' aura held', `${fmtN(s.points_earned)} earned all time`],
+    ['✨', fmtN(s.points_live) + ' aura held', `${fmtN(s.points_earned)} earned all time`],
     ['🛍️', fmtN(s.items_owned) + ' drip owned', `${fmtN(s.points_on_flair)} aura spent`],
     ['🎁', fmtN(s.gifts) + ' gifts'],
     ['🚩', fmtN(s.reports) + ' old reports', 'new ones are in Tickets']

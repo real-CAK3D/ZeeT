@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { levelReward } from './lib/wallet'
 import { sfx } from './lib/sounds'
 import { armBack, useBack } from './lib/back'
 import { BotRoomHost } from './ui/BotRoomHost'
@@ -193,7 +194,10 @@ export default function App() {
     if (lastLvl && lvl > lastLvl) {
       confetti({ count: 180, style: 'fireworks' })
       sfx('levelup')
-      toast(`Glow up! Level ${lvl}`, '🆙')
+      let aura = 0, zp = 0, zc = 0
+      for (let l = lastLvl + 1; l <= lvl; l++) { const r = levelReward(l); aura += r.aura; zp += r.zp; zc += r.zc }
+      toast(`Glow up! Level ${lvl}: +${aura.toLocaleString()} aura, +${zp} ZP, +${zc} ZeeTCoin`, '🆙')
+      void refreshMe()
     }
     setLastLvl(lvl)
   }, [lvl])

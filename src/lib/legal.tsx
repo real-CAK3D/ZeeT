@@ -4,10 +4,12 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.5'
+export const LEGAL_VERSION = '2026-12-14.6'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Three currencies: aura, ZeeT Points (from levelling up and badges) and ZeeTCoin (the Stonks money). We store your balance of each, and when you swap aura for ZeeTCoin. None of them are real money and none can be cashed out.',
+  'Stonks is now a live pretend market: prices move on their own every 15 seconds, there are big ZSX-listed pretend companies, computer market makers that trade too, made-up headlines and small daily dividends in ZeeTCoin. The market mood uses how many people are online and the total buying and selling, never who.',
   'Streaming status: you can show that you are live (title, platform and link), set by hand or picked up from Discord if you linked it. You can attach what you are playing, listening to or streaming to a vibe, and it is saved with that vibe. Discord apps you mark as "not a game" are saved so they stay hidden.',
   'Camera rep counting in workout rooms runs only on your phone. The video is never sent or saved; only the rep count is shared with the room.',
   'The Feed: when you post a vibe you pick Everyone or My gang. Everyone means anyone with a ZeeT account can see it (text, mood, up to 4 photos, hearts and replies) until you delete it. Gang vibes stay with your gang. If a vibe gets reported 3 times it is hidden until staff check it, and staff can hide any vibe.',
@@ -126,7 +128,7 @@ export function Terms() {
       </p>
       <H>4b. The ZeeT Stock Exchange (Stonks)</H>
       <p>
-        Stonks is a pretend stock market played with aura only. It is not real investing, the companies are not real businesses, and shares can never be sold for real money. Anyone can open one company with a name and a 3 or 4 letter ticker; names, tickers and blurbs have to follow the Code of Conduct, and we can rename or remove any that don't. Prices are set by our server and move with every trade. Each trade has a fee, and a company's owner gets part of the fee when others trade their stock. You can lose aura as well as gain it. Trades are final. We may change prices, fees, limits and how the market works, reset it, and undo trades that came from cheating, extra accounts or bugs.
+        Stonks is a pretend stock market played with ZeeTCoin, a pretend in-app currency you get from levelling up or by swapping aura (one way only). It is not real investing, the companies (including the big ZSX-listed ones) are not real businesses, the headlines are made up, and shares, dividends and ZeeTCoin can never be sold or swapped for real money. Anyone can open one company with a name and a 3 or 4 letter ticker; names, tickers and blurbs have to follow the Code of Conduct, and we can rename or remove any that don't. Prices are set by our server: they move with every trade and on their own every 15 seconds, and computer market makers also trade, so prices can go down as well as up even when you do nothing. Some companies pay small daily dividends in ZeeTCoin. Each trade has a fee, and a company's owner gets part of the fee when others trade their stock. You can lose ZeeTCoin as well as gain it. Trades are final. We may change prices, fees, limits and how the market works, reset it, and undo trades that came from cheating, extra accounts or bugs.
       </p>
       <H>5. Staff, support and moderation</H>
       <p>

@@ -1,67 +1,107 @@
-// The ZeeT Stock Exchange (ZSX): every user can open one pretend company with a 3-4 letter ticker, and anyone can
-// buy and sell its shares with aura. Prices move with every trade. Nothing here is real money.
+// The ZeeT Stock Exchange (ZSX). Live: prices tick every 15 seconds on the server, around each company's fair value,
+// with house companies, market-maker bots, headlines and small daily dividends. Everything is bought with ZeeTCoin.
+// The market mood follows the real gang: how many people are online and whether they're buying or selling.
+// Nothing here is real money.
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, Building2, ChartLine, Minus, Pencil, Plus, Search, Star, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
+import { Activity, Building2, ChartLine, Coins, Minus, Newspaper, Pencil, Plus, Radio, Search, Star, TrendingDown, TrendingUp, Users, Wallet } from 'lucide-react'
 import { app, toast, refreshMe } from '../lib/app'
-import { autoTicker, cleanTicker, dayChange, editCompany, FEE, loadBoard, loadHistory, loadHoldings, loadInfo, loadMyTrades, loadSparks, loadTape, maxBuy, money, nameIsClean, OPEN_COST, openCompany, pct, quote, toggleWatch, trade, watchList, type Company, type Holding, type PricePoint, type Range, type StockInfo, type Tape } from '../lib/stocks'
-import { fmtPts } from '../lib/shop'
+import { autoTicker, cleanTicker, dayChange, editCompany, FEE, limitOf, loadBoard, loadHoldings, loadInfo, loadMarket, loadMyTrades, loadSparks, maxBuy, money, nameIsClean, OPEN_COST, openCompany, pct, quote, toggleWatch, trade, watchList, yearlyYield, type Company, type Holding, type Market, type Range, type StockInfo } from '../lib/stocks'
+import { fmtZc } from '../lib/wallet'
 import { sfx } from '../lib/sounds'
 import { Sheet, confetti, timeAgo } from './kit'
-import { Ico } from './icons'
+import { Ico, ZeetCoin } from './icons'
+import { RangeTabs, ZsxChart } from './ZsxChart'
 
-type Sort = 'top' | 'up' | 'down' | 'new' | 'watch'
+type Sort = 'top' | 'up' | 'down' | 'yield' | 'new' | 'watch'
+const ZC = () => <Ico i={ZeetCoin} />
 
 export function Exchange() {
   const me = app.use((s) => s.me)!
   const [board, setBoard] = useState<Company[] | null>(null)
+  const [mkt, setMkt] = useState<Market | null>(null)
   const [hold, setHold] = useState<Holding[]>([])
   const [sort, setSort] = useState<Sort>('top')
   const [open, setOpen] = useState<string | null>(null)
   const [setup, setSetup] = useState(false)
   const [sparks, setSparks] = useState<Map<string, number[]>>(new Map())
-  const [tape, setTape] = useState<Tape[]>([])
   const [q, setQ] = useState('')
   const [watch, setWatch] = useState<string[]>(watchList)
+  const [range, setRange] = useState<Range>('1D')
+  const [, setNow] = useState(0)
   const load = () => {
     loadBoard().then(setBoard).catch((e) => { toast(e.message, '⚠️'); setBoard([]) })
+    loadMarket().then(setMkt, () => {})
     loadHoldings(me.id).then(setHold)
-    loadSparks().then(setSparks, () => {})
-    loadTape().then(setTape, () => {})
   }
-  useEffect(load, [me.id])
-  // the board refreshes itself every 30 seconds while you look at it
-  useEffect(() => { const t = setInterval(() => { if (!document.hidden && !open) load() }, 30000); return () => clearInterval(t) })
+  useEffect(() => { load(); loadSparks().then(setSparks, () => {}) }, [me.id])
+  // the market ticks every 15 seconds; follow it while you're looking
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) load() }, 15000); return () => clearInterval(t) }, [me.id])
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t) }, [])
   const byT = useMemo(() => new Map((board || []).map((c) => [c.ticker, c])), [board])
   const mine = board?.find((c) => c.owner_id === me.id)
   const list = useMemo(() => {
     const f = q.trim().toUpperCase()
-    let l = (board || []).filter((c) => !f || c.ticker.includes(f) || c.name.toUpperCase().includes(f) || c.owner_name.toUpperCase().includes(f))
+    let l = (board || []).filter((c) => !f || c.ticker.includes(f) || c.name.toUpperCase().includes(f) || c.owner_name.toUpperCase().includes(f) || (c.sector || '').toUpperCase().includes(f))
     if (sort === 'watch') l = l.filter((c) => watch.includes(c.ticker))
-    if (sort === 'up') l.sort((a, b) => dayChange(b) - dayChange(a))
-    if (sort === 'down') l.sort((a, b) => dayChange(a) - dayChange(b))
-    if (sort === 'new') l.sort((a, b) => b.created_at.localeCompare(a.created_at))
+    if (sort === 'up') l = [...l].sort((a, b) => dayChange(b) - dayChange(a))
+    if (sort === 'down') l = [...l].sort((a, b) => dayChange(a) - dayChange(b))
+    if (sort === 'yield') l = [...l].filter((c) => c.div_rate > 0).sort((a, b) => b.div_rate - a.div_rate)
+    if (sort === 'new') l = [...l].sort((a, b) => b.created_at.localeCompare(a.created_at))
     return l
   }, [board, sort, q, watch])
-  // portfolio totals: what your shares are worth now vs what you paid
   const port = hold.map((h) => { const c = byT.get(h.ticker); const value = c ? c.price * h.shares : 0; return { h, c, value, gain: value - h.cost } })
   const worth = port.reduce((s, p) => s + p.value, 0), paid = port.reduce((s, p) => s + p.h.cost, 0)
-  const index = board?.length ? board.reduce((s, c) => s + dayChange(c), 0) / board.length : 0
-  const cap = (board || []).reduce((s, c) => s + c.price * c.shares_out, 0)
   const today = port.reduce((s, p) => s + (p.c ? (p.c.price - p.c.open_price) * p.h.shares : 0), 0)
-  const movers = [...(board || [])].filter((c) => c.volume > 0).sort((a, b) => dayChange(b) - dayChange(a))
+  const movers = [...(board || [])].sort((a, b) => dayChange(b) - dayChange(a))
   const best = movers[0], worst = movers.length > 1 ? movers[movers.length - 1] : null
   const PAL = ['#8b5cf6', '#22d3ee', '#f472b6', '#facc15', '#34d399', '#fb923c', '#60a5fa']
+  const idxCh = mkt && mkt.open ? (mkt.idx - mkt.open) / mkt.open : 0
+  const fresh = !!mkt?.at && Date.now() - new Date(mkt.at).getTime() < 60000
   return (
     <div className="col zsx" style={{ gap: 14 }}>
-      <div className="zsx-hero card">
-        <div>
-          <div className="tiny sub">ZeeT Stock Exchange</div>
-          <h2 style={{ margin: '2px 0' }}>ZSX today <span className={index >= 0 ? 'up' : 'down'}>{pct(index)}</span></h2>
-          <div className="tiny sub">{board?.length || 0} {board?.length === 1 ? 'company' : 'companies'} · worth {fmtPts(Math.round(cap))} aura in total</div>
+      <section className="card zsx-market">
+        <div className="row between" style={{ alignItems: 'flex-start' }}>
+          <div>
+            <div className="tiny sub row" style={{ gap: 6 }}>ZSX index {fresh ? <span className="zsx-live"><i /> LIVE</span> : <span className="tiny sub">market paused</span>}</div>
+            <div className="zsx-price">{mkt ? money(mkt.idx) : '…'}</div>
+            {mkt && <div className={'small ' + (idxCh >= 0 ? 'up' : 'down')}><Ico i={idxCh >= 0 ? TrendingUp : TrendingDown} /> {idxCh >= 0 ? '+' : ''}{money(mkt.idx - mkt.open)} ({pct(idxCh)}) today</div>}
+          </div>
+          {mkt && (
+            <div className="zsx-daybox tiny">
+              <span>Open <b>{money(mkt.open)}</b></span>
+              <span>Day high <b className="up">{money(mkt.high)}</b></span>
+              <span>Day low <b className="down">{money(mkt.low)}</b></span>
+            </div>
+          )}
         </div>
-        <Ico i={index >= 0 ? TrendingUp : TrendingDown} />
-      </div>
-      <div className="card tiny sub">Pretend stocks for fun. You buy shares with aura, and every share bought nudges the price up while every share sold nudges it down. Each trade has a {FEE * 100}% fee, and a company's owner gets a slice of the fee when others trade their stock. Aura is never real money.</div>
+        <RangeTabs value={range} onChange={setRange} />
+        <ZsxChart ticker="ZSX" range={range} refPrice={range === '1D' || range === '1H' ? mkt?.open : undefined} />
+        {mkt && (
+          <div className="zsx-breadth tiny">
+            <span><b className="up">{mkt.up}</b> up · <b className="down">{mkt.down}</b> down</span>
+            <span><Ico i={Users} /> {mkt.active} online · gang mood <b className={mkt.mood >= 0 ? 'up' : 'down'}>{mkt.mood >= 0 ? '+' : ''}{mkt.mood.toFixed(2)}% a day</b></span>
+          </div>
+        )}
+        <div className="tiny sub">The ZSX index follows the {(board || []).filter((c) => c.house).length} big ZSX-listed companies, starting from 1,000. Prices tick every 15 seconds. When more of the gang is online and buying, the whole market leans up; when people sell, it leans down.</div>
+      </section>
+
+      {mkt && (
+        <section className="card col" style={{ gap: 8 }}>
+          <h3 className="zsx-h"><Ico i={Coins} /> The gang today</h3>
+          <div className="zsx-flows">
+            <span><i>Put in</i><b><ZC /> {fmtZc(mkt.today.in)}</b></span>
+            <span><i>Cashed out</i><b><ZC /> {fmtZc(mkt.today.out)}</b></span>
+            <span><i>Dividends paid</i><b className="up"><ZC /> {fmtZc(mkt.today.divs)}</b></span>
+            <span><i>Trades</i><b>{mkt.today.trades} by {mkt.today.traders} {mkt.today.traders === 1 ? 'person' : 'people'}</b></span>
+          </div>
+          {!!mkt.divs.length && (
+            <div className="zsx-divs tiny">
+              {mkt.divs.slice(0, 4).map((d, i) => <span key={i}><b>{d.ticker}</b> paid {money(d.per_share)}/share · <ZC /> {fmtZc(d.total)} to {d.holders} {d.holders === 1 ? 'holder' : 'holders'} · {timeAgo(d.at)} ago</span>)}
+            </div>
+          )}
+          <div className="tiny sub">Only real people count here, not the market-maker bots.</div>
+        </section>
+      )}
 
       {(best || worst) && (
         <div className="zsx-movers">
@@ -70,25 +110,41 @@ export function Exchange() {
         </div>
       )}
 
+      {!!mkt?.news.length && (
+        <section className="col" style={{ gap: 8 }}>
+          <h3 className="zsx-h"><Ico i={Newspaper} /> Headlines</h3>
+          <div className="card zsx-news">
+            {mkt.news.slice(0, 6).map((n, i) => (
+              <button key={i} className="zsx-news-row" onClick={() => byT.get(n.ticker) && setOpen(n.ticker)}>
+                <span className="zsx-tk sm">{n.ticker}</span>
+                <span className="grow small">{n.headline}</span>
+                <span className={'tiny ' + (n.move >= 0 ? 'up' : 'down')}>{n.move >= 0 ? '▲' : '▼'} {Math.abs(n.move * 100).toFixed(1)}%</span>
+                <span className="tiny sub">{timeAgo(n.at)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="col" style={{ gap: 8 }}>
         <h3 className="zsx-h"><Ico i={Wallet} /> Your portfolio</h3>
-        {!hold.length ? <div className="card sub small">You don't own any shares yet. Tap a company below to buy some.</div> : (
+        {!hold.length ? <div className="card sub small">You don't own any shares yet. Tap a company below to buy some with ZeeTCoin.</div> : (
           <div className="card col" style={{ gap: 10 }}>
-            <div className="row between"><span className="sub small">Worth now</span><b>{fmtPts(Math.round(worth))} aura</b></div>
-            <div className="row between"><span className="sub small">Today</span><b className={today >= 0 ? 'up' : 'down'}>{today >= 0 ? '+' : ''}{fmtPts(Math.round(today))}</b></div>
-            <div className="row between"><span className="sub small">Paid in</span><b>{fmtPts(Math.round(paid))} aura</b></div>
-            <div className="row between"><span className="sub small">Gain / loss overall</span><b className={worth - paid >= 0 ? 'up' : 'down'}>{worth - paid >= 0 ? '+' : ''}{fmtPts(Math.round(worth - paid))} ({pct(paid ? (worth - paid) / paid : 0)})</b></div>
+            <div className="row between"><span className="sub small">Worth now</span><b><ZC /> {fmtZc(worth)}</b></div>
+            <div className="row between"><span className="sub small">Today</span><b className={today >= 0 ? 'up' : 'down'}>{today >= 0 ? '+' : ''}{fmtZc(today)}</b></div>
+            <div className="row between"><span className="sub small">Paid in</span><b><ZC /> {fmtZc(paid)}</b></div>
+            <div className="row between"><span className="sub small">Gain / loss overall</span><b className={worth - paid >= 0 ? 'up' : 'down'}>{worth - paid >= 0 ? '+' : ''}{fmtZc(worth - paid)} ({pct(paid ? (worth - paid) / paid : 0)})</b></div>
             {worth > 0 && (
               <div className="zsx-alloc" role="img" aria-label={'What your portfolio is made of: ' + port.map((p) => `${p.h.ticker} ${Math.round((p.value / worth) * 100)}%`).join(', ')}>
                 {port.map((p, i) => <span key={p.h.ticker} style={{ flex: p.value, background: PAL[i % PAL.length] }} title={`${p.h.ticker} ${Math.round((p.value / worth) * 100)}%`} />)}
               </div>
             )}
             <div className="zsx-rows">
-              {port.map(({ h, c, value, gain }) => (
+              {port.map(({ h, c, value, gain }, i) => (
                 <button key={h.ticker} className="zsx-row" onClick={() => setOpen(h.ticker)}>
-                  <span className="zsx-tk" style={{ borderColor: PAL[port.findIndex((x) => x.h.ticker === h.ticker) % PAL.length] }}>{h.ticker}</span>
+                  <span className="zsx-tk" style={{ borderColor: PAL[i % PAL.length] }}>{h.ticker}</span>
                   <span className="grow tiny sub">{h.shares} shares · avg {money(h.cost / h.shares)}</span>
-                  <span className="col" style={{ alignItems: 'flex-end' }}><b className="small">{fmtPts(Math.round(value))}</b><span className={'tiny ' + (gain >= 0 ? 'up' : 'down')}>{gain >= 0 ? '+' : ''}{fmtPts(Math.round(gain))}</span></span>
+                  <span className="col" style={{ alignItems: 'flex-end' }}><b className="small">{fmtZc(value)}</b><span className={'tiny ' + (gain >= 0 ? 'up' : 'down')}>{gain >= 0 ? '+' : ''}{fmtZc(gain)}</span></span>
                   {!c && <span className="tiny sub">closed</span>}
                 </button>
               ))}
@@ -96,6 +152,48 @@ export function Exchange() {
           </div>
         )}
       </section>
+
+      <section className="col" style={{ gap: 8 }}>
+        <div className="row between wrap" style={{ gap: 8 }}>
+          <h3 className="zsx-h"><Ico i={ChartLine} /> The board</h3>
+          <div className="seg small">
+            {([['top', 'Biggest'], ['up', 'Gainers'], ['down', 'Losers'], ['yield', 'Dividends'], ['new', 'Newest'], ['watch', 'Watching']] as const).map(([k, l]) => <button key={k} className={sort === k ? 'on' : ''} onClick={() => setSort(k)}>{l}</button>)}
+          </div>
+        </div>
+        <label className="zsx-search"><Ico i={Search} /><input className="in" placeholder="Search tickers, companies, owners or sectors" aria-label="Search the board" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        {!board && <div className="card sub">Loading the board…</div>}
+        {board && sort === 'watch' && !list.length && <div className="card sub small">Tap the star on a stock to watch it here.</div>}
+        {board && !!board.length && !!q && !list.length && <div className="card sub small">Nothing matches “{q}”.</div>}
+        <div className="zsx-rows">
+          {list.map((c) => (
+            <button key={c.ticker} className="card zsx-row" onClick={() => setOpen(c.ticker)}>
+              <span className="zsx-tk">{c.ticker}</span>
+              <span className="grow" style={{ minWidth: 0 }}>
+                <b className="small ellipsis">{c.name}</b>
+                <div className="tiny sub ellipsis">{c.house ? c.sector : 'by ' + c.owner_name}{c.div_rate > 0 ? ` · ${(yearlyYield(c) * 100).toFixed(1)}% a year` : ''}</div>
+              </span>
+              <Spark pts={sparks.get(c.ticker)} />
+              <span className="col" style={{ alignItems: 'flex-end' }}><b className="small">{money(c.price)}</b><span className={'zsx-chg tiny ' + (dayChange(c) >= 0 ? 'up' : 'down')}>{pct(dayChange(c))}</span></span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {!!mkt?.tape.length && (
+        <section className="col" style={{ gap: 8 }}>
+          <h3 className="zsx-h"><Ico i={Activity} /> Live trades</h3>
+          <div className="card zsx-tape">
+            {mkt.tape.map((t, i) => (
+              <button key={i} className="zsx-tape-row" onClick={() => byT.get(t.ticker) && setOpen(t.ticker)}>
+                <span className={'zsx-side ' + t.side}>{t.side === 'ipo' ? 'LISTED' : t.side === 'buy' ? 'BUY' : 'SELL'}</span>
+                <b>{t.ticker}</b><span className="grow tiny sub">{t.shares} {t.shares === 1 ? 'share' : 'shares'} at {money(t.price)}</span>
+                <span className="tiny sub">{timeAgo(t.at)} ago</span>
+              </button>
+            ))}
+            <div className="tiny sub" style={{ marginTop: 6 }}><Ico i={Radio} /> Trades are anonymous. Market-maker bots trade too, so there's always action.</div>
+          </div>
+        </section>
+      )}
 
       <section className="col" style={{ gap: 8 }}>
         <h3 className="zsx-h"><Ico i={Building2} /> Your company</h3>
@@ -107,51 +205,13 @@ export function Exchange() {
           </button>
         ) : (
           <div className="card col" style={{ gap: 8 }}>
-            <div className="small">Start your own company and list it on the ZSX. You pick the name and a 3 or 4 letter ticker. It costs {fmtPts(OPEN_COST)} aura for 50 founder shares at 100 aura each.</div>
-            <button className="btn primary" onClick={() => setSetup(true)} disabled={me.points < OPEN_COST}><Ico i={Plus} /> {me.points < OPEN_COST ? `Need ${fmtPts(OPEN_COST)} aura` : 'Start a company'}</button>
+            <div className="small">Start your own company and list it on the ZSX next to the big names. Pick a name and a 3 or 4 letter ticker. It costs {OPEN_COST} ZeeTCoin for 50 founder shares at 10 each, and you get a cut of the fee every time someone else trades it.</div>
+            <button className="btn primary" onClick={() => setSetup(true)} disabled={+(me.zc || 0) < OPEN_COST}><Ico i={Plus} /> {+(me.zc || 0) < OPEN_COST ? `Need ${OPEN_COST} ZeeTCoin` : 'Start a company'}</button>
           </div>
         )}
       </section>
 
-      <section className="col" style={{ gap: 8 }}>
-        <div className="row between wrap" style={{ gap: 8 }}>
-          <h3 className="zsx-h"><Ico i={ChartLine} /> The board</h3>
-          <div className="seg small">
-            {([['top', 'Biggest'], ['up', 'Gainers'], ['down', 'Losers'], ['new', 'Newest'], ['watch', 'Watching']] as const).map(([k, l]) => <button key={k} className={sort === k ? 'on' : ''} onClick={() => setSort(k)}>{l}</button>)}
-          </div>
-        </div>
-        <label className="zsx-search"><Ico i={Search} /><input className="in" placeholder="Search tickers, companies or owners" aria-label="Search the board" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        {!board && <div className="card sub">Loading the board…</div>}
-        {board && sort === 'watch' && !list.length && <div className="card sub small">Tap the star on a stock to watch it here.</div>}
-        {board && !!board.length && !!q && !list.length && <div className="card sub small">Nothing matches “{q}”.</div>}
-        {board && !board.length && <div className="card sub">No companies yet. Be the first to list one.</div>}
-        <div className="zsx-rows">
-          {list.map((c) => (
-            <button key={c.ticker} className="card zsx-row" onClick={() => setOpen(c.ticker)}>
-              <span className="zsx-tk">{c.ticker}</span>
-              <span className="grow" style={{ minWidth: 0 }}><b className="small ellipsis">{c.name}</b><div className="tiny sub ellipsis">by {c.owner_name}</div></span>
-              <Spark pts={sparks.get(c.ticker)} />
-              <span className="col" style={{ alignItems: 'flex-end' }}><b className="small">{money(c.price)}</b><span className={'zsx-chg tiny ' + (dayChange(c) >= 0 ? 'up' : 'down')}>{pct(dayChange(c))}</span></span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {!!tape.length && (
-        <section className="col" style={{ gap: 8 }}>
-          <h3 className="zsx-h"><Ico i={Activity} /> Live trades</h3>
-          <div className="card zsx-tape">
-            {tape.map((t, i) => (
-              <button key={i} className="zsx-tape-row" onClick={() => byT.get(t.ticker) && setOpen(t.ticker)}>
-                <span className={'zsx-side ' + t.side}>{t.side === 'ipo' ? 'LISTED' : t.side === 'buy' ? 'BUY' : 'SELL'}</span>
-                <b>{t.ticker}</b><span className="grow tiny sub">{t.shares} {t.shares === 1 ? 'share' : 'shares'} at {money(t.price)}</span>
-                <span className="tiny sub">{timeAgo(t.at)} ago</span>
-              </button>
-            ))}
-            <div className="tiny sub" style={{ marginTop: 6 }}>Trades are anonymous: the tape never shows who traded.</div>
-          </div>
-        </section>
-      )}
+      <div className="card tiny sub">Pretend stocks for fun, bought with ZeeTCoin. Prices drift around what each company is worth and never crash to zero or go to the moon overnight: big ZSX companies can move at most 20% in a day. Each trade has a {FEE * 100}% fee. Some companies pay a small dividend every day. None of this is real money.</div>
 
       <SetupSheet open={setup} onClose={() => setSetup(false)} done={() => { setSetup(false); load(); refreshMe() }} />
       {open && byT.get(open) && <StockSheet c={byT.get(open)!} held={hold.find((h) => h.ticker === open)} mine={byT.get(open)!.owner_id === me.id} watching={watch.includes(open)} onWatch={() => { toggleWatch(open); setWatch(watchList()) }} onClose={() => setOpen(null)} changed={() => { load(); refreshMe() }} />}
@@ -194,72 +254,73 @@ function SetupSheet({ open, onClose, done, edit }: { open: boolean; onClose: () 
           <span className="small sub">What your company is about (optional)</span>
           <input className="in" maxLength={140} value={blurb} placeholder="Making the cleanest kickflips in the gang" onChange={(e) => setBlurb(e.target.value)} />
         </label>
-        <div className="tiny sub">No swears or mean words in names. {edit ? '' : `Opening costs ${fmtPts(OPEN_COST)} aura for 50 founder shares at 100 aura each.`}</div>
-        <button className="btn primary" disabled={!ok || busy} onClick={go}>{busy ? 'Saving…' : edit ? 'Save' : `List ${ticker || '…'} for ${fmtPts(OPEN_COST)} aura`}</button>
+        <div className="tiny sub">No swears or mean words in names. {edit ? '' : `Opening costs ${OPEN_COST} ZeeTCoin for 50 founder shares at 10 each.`}</div>
+        <button className="btn primary" disabled={!ok || busy} onClick={go}>{busy ? 'Saving…' : edit ? 'Save' : `List ${ticker || '…'} for ${OPEN_COST} ZeeTCoin`}</button>
       </div>
     </Sheet>
   )
 }
 
-/** one stock: chart, numbers, your position, buy and sell */
+/** one stock: live chart, numbers, your position, buy and sell */
 function StockSheet({ c, held, mine, watching, onWatch, onClose, changed }: { c: Company; held?: Holding; mine: boolean; watching: boolean; onWatch: () => void; onClose: () => void; changed: () => void }) {
   const me = app.use((s) => s.me)!
-  const [hist, setHist] = useState<PricePoint[]>([])
+  const zc = +(me.zc || 0)
   const [n, setN] = useState(1)
   const [busy, setBusy] = useState(false)
   const [edit, setEdit] = useState(false)
   const [trades, setTrades] = useState<Awaited<ReturnType<typeof loadMyTrades>>>([])
-  const [range, setRange] = useState<Range>(7)
+  const [range, setRange] = useState<Range>('1D')
   const [info, setInfo] = useState<StockInfo | null>(null)
-  useEffect(() => { loadHistory(c.ticker, range).then(setHist) }, [c.ticker, c.price, range])
-  useEffect(() => { loadInfo(c.ticker).then(setInfo, () => {}); loadMyTrades(me.id).then((t) => setTrades(t.filter((x) => x.ticker === c.ticker))) }, [c.ticker, c.price])
-  const buy = quote(c.price, 'buy', n), sell = quote(c.price, 'sell', Math.min(n, held?.shares || 0))
+  const [poke, setPoke] = useState(0)
+  const lim = limitOf(c)
+  useEffect(() => { loadInfo(c.ticker).then(setInfo, () => {}); loadMyTrades(me.id).then((t) => setTrades(t.filter((x) => x.ticker === c.ticker))) }, [c.ticker, poke])
+  const buy = quote(c, 'buy', n), sell = quote(c, 'sell', Math.min(n, held?.shares || 0))
   const ch = dayChange(c)
   async function go(side: 'buy' | 'sell') {
     setBusy(true)
     try {
       const r = await trade(c.ticker, side, n, c.price)
       sfx(side === 'buy' ? 'coins' : 'coin')
-      toast(side === 'buy' ? `Bought ${n} ${c.ticker} for ${fmtPts(r.total)} aura` : `Sold ${n} ${c.ticker} for ${fmtPts(r.total)} aura`, side === 'buy' ? '📈' : '💰')
-      changed()
+      toast(side === 'buy' ? `Bought ${n} ${c.ticker} for ${fmtZc(+r.total)} ZeeTCoin` : `Sold ${n} ${c.ticker} for ${fmtZc(+r.total)} ZeeTCoin`, side === 'buy' ? '📈' : '💰')
+      changed(); setPoke((p) => p + 1)
     } catch (e: any) { sfx('oops'); toast(e.message, '⚠️') }
     setBusy(false)
   }
   const value = held ? held.shares * c.price : 0
   return (
     <Sheet open onClose={onClose} title={`${c.ticker} · ${c.name}`} portal>
-      <div className="col" style={{ gap: 12 }}>
+      <div className="col zsx" style={{ gap: 12 }}>
         <div className="row between">
-          <div><div className="zsx-price">{money(c.price)} <span className="tiny sub">aura</span></div><div className={'small ' + (ch >= 0 ? 'up' : 'down')}>{ch >= 0 ? '+' : ''}{money(c.price - c.open_price)} ({pct(ch)}) today</div></div>
+          <div><div className="zsx-price">{money(c.price)} <span className="tiny sub">ZC</span></div><div className={'small ' + (ch >= 0 ? 'up' : 'down')}>{ch >= 0 ? '+' : ''}{money(c.price - c.open_price)} ({pct(ch)}) today</div></div>
           <div className="row" style={{ gap: 6 }}>
             <button className={'iconbtn' + (watching ? ' on' : '')} aria-pressed={watching} aria-label={watching ? 'Stop watching ' + c.ticker : 'Watch ' + c.ticker} onClick={onWatch}><Ico i={Star} /></button>
             {mine && <button className="btn small" onClick={() => setEdit(true)}><Ico i={Pencil} /> Edit</button>}
           </div>
         </div>
         {c.blurb && <div className="small">{c.blurb}</div>}
-        <div className="seg small zsx-range" role="tablist" aria-label="Chart range">
-          {([[1, '1D'], [7, '1W'], [30, '1M'], [3650, 'All']] as const).map(([d, l]) => <button key={d} role="tab" aria-selected={range === d} className={range === d ? 'on' : ''} onClick={() => setRange(d)}>{l}</button>)}
-        </div>
-        <Chart pts={hist} up={hist.length < 2 || hist[hist.length - 1].price >= hist[0].price} ref0={range === 1 ? c.open_price : undefined} />
+        <RangeTabs value={range} onChange={setRange} />
+        <ZsxChart ticker={c.ticker} range={range} refPrice={range === '1D' || range === '1H' ? c.open_price : undefined} poke={poke} />
         <div className="zsx-stats">
-          <span><i>Open</i>{money(c.open_price)}</span><span><i>High</i>{money(c.high)}</span><span><i>Low</i>{money(c.low)}</span>
-          <span><i>Volume</i>{c.volume}</span><span><i>Shares out</i>{c.shares_out}</span><span><i>Market cap</i>{fmtPts(Math.round(c.price * c.shares_out))}</span>
+          <span><i>Open</i>{money(c.open_price)}</span><span><i>Day high</i><b className="up">{money(c.high)}</b></span><span><i>Day low</i><b className="down">{money(c.low)}</b></span>
+          <span><i>Volume today</i>{c.volume.toLocaleString()}</span><span><i>Sector</i>{c.sector || 'Gang'}</span>
+          <span><i>Dividend</i>{c.div_rate > 0 ? `${(yearlyYield(c) * 100).toFixed(1)}% a year` : 'None'}</span>
           {info && <>
             <span><i>1 week</i><b className={info.week_ago && c.price >= info.week_ago ? 'up' : 'down'}>{info.week_ago ? pct((c.price - info.week_ago) / info.week_ago) : '—'}</b></span>
             <span><i>1 month</i><b className={info.month_ago && c.price >= info.month_ago ? 'up' : 'down'}>{info.month_ago ? pct((c.price - info.month_ago) / info.month_ago) : '—'}</b></span>
-            <span><i>Holders</i>{info.holders}</span>
+            <span><i>Gang holders</i>{info.holders}</span>
             <span><i>All-time high</i>{info.ath != null ? money(info.ath) : '—'}</span>
             <span><i>All-time low</i>{info.atl != null ? money(info.atl) : '—'}</span>
-            <span><i>Trades</i>{info.trades}{info.trades_today ? ` (${info.trades_today} today)` : ''}</span>
+            <span><i>Gang trades</i>{info.trades}{info.trades_today ? ` (${info.trades_today} today)` : ''}</span>
           </>}
         </div>
-        <div className="tiny sub">Listed by {c.owner_name} · {new Date(c.created_at).toLocaleDateString()}</div>
-        {mine && info?.fees_earned != null && <div className="card small row between"><span className="sub">Fees you’ve earned from people trading {c.ticker}</span><b className="up">+{fmtPts(info.fees_earned)} aura</b></div>}
+        <div className="tiny sub">{c.house ? 'A big ZSX-listed company' : `Listed by ${c.owner_name}`} · {new Date(c.created_at).toLocaleDateString()}</div>
+        {mine && info?.fees_earned != null && <div className="card small row between"><span className="sub">Fees you’ve earned from people trading {c.ticker}</span><b className="up">+{fmtZc(info.fees_earned)} ZC</b></div>}
         {held && (
           <div className="card col" style={{ gap: 4 }}>
             <div className="row between small"><span className="sub">You own</span><b>{held.shares} shares</b></div>
             <div className="row between small"><span className="sub">Average paid</span><b>{money(held.cost / held.shares)}</b></div>
-            <div className="row between small"><span className="sub">Gain / loss</span><b className={value - held.cost >= 0 ? 'up' : 'down'}>{value - held.cost >= 0 ? '+' : ''}{fmtPts(Math.round(value - held.cost))} ({pct(held.cost ? (value - held.cost) / held.cost : 0)})</b></div>
+            <div className="row between small"><span className="sub">Gain / loss</span><b className={value - held.cost >= 0 ? 'up' : 'down'}>{value - held.cost >= 0 ? '+' : ''}{fmtZc(value - held.cost)} ({pct(held.cost ? (value - held.cost) / held.cost : 0)})</b></div>
+            {c.div_rate > 0 && <div className="row between small"><span className="sub">Dividend, about</span><b className="up">+{fmtZc(Math.min(200, held.shares * c.price * c.div_rate))} ZC a day</b></div>}
           </div>
         )}
         <div className="zsx-trade card">
@@ -267,48 +328,27 @@ function StockSheet({ c, held, mine, watching, onWatch, onClose, changed }: { c:
             <span className="small sub">Shares</span>
             <div className="row" style={{ gap: 6 }}>
               <button className="btn small" aria-label="Fewer shares" onClick={() => setN(Math.max(1, n - 1))}><Ico i={Minus} /></button>
-              <input className="in" inputMode="numeric" aria-label="Number of shares" style={{ width: 64, textAlign: 'center' }} value={n} onChange={(e) => setN(Math.max(1, Math.min(100, +e.target.value.replace(/\D/g, '') || 1)))} />
-              <button className="btn small" aria-label="More shares" onClick={() => setN(Math.min(100, n + 1))}><Ico i={Plus} /></button>
-              <button className="btn small ghost" onClick={() => setN(Math.max(1, maxBuy(c.price, me.points)))} title="As many as you can afford">Max</button>
-              {held && <button className="btn small ghost" onClick={() => setN(Math.min(100, held.shares))} title="Everything you own (up to 100)">All mine</button>}
+              <input className="in" inputMode="numeric" aria-label="Number of shares" style={{ width: 64, textAlign: 'center' }} value={n} onChange={(e) => setN(Math.max(1, Math.min(lim, +e.target.value.replace(/\D/g, '') || 1)))} />
+              <button className="btn small" aria-label="More shares" onClick={() => setN(Math.min(lim, n + 1))}><Ico i={Plus} /></button>
+              <button className="btn small ghost" onClick={() => setN(Math.max(1, maxBuy(c, zc)))} title="As many as you can afford">Max</button>
+              {held && <button className="btn small ghost" onClick={() => setN(Math.min(lim, held.shares))} title={`Everything you own (up to ${lim})`}>All mine</button>}
             </div>
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn primary grow" disabled={busy || me.points < buy.total} onClick={() => go('buy')}>Buy for {fmtPts(buy.total)}</button>
-            <button className="btn grow" disabled={busy || !held || held.shares < n} onClick={() => go('sell')}>Sell for {fmtPts(held && held.shares >= n ? sell.total : 0)}</button>
+            <button className="btn primary grow" disabled={busy || zc < buy.total} onClick={() => go('buy')}>Buy for <ZC /> {fmtZc(buy.total)}</button>
+            <button className="btn grow" disabled={busy || !held || held.shares < n} onClick={() => go('sell')}>Sell for <ZC /> {fmtZc(held && held.shares >= n ? sell.total : 0)}</button>
           </div>
-          <div className="tiny sub">Includes the {FEE * 100}% fee. Buying {n} moves the price to about {money(buy.after)}. You can trade up to 100 shares at a time.</div>
+          <div className="tiny sub">You have <ZC /> {fmtZc(zc)}. Includes the {FEE * 100}% fee. Buying {n} moves the price to about {money(buy.after)}. Up to {lim} shares a trade.</div>
         </div>
         {!!trades.length && (
           <div className="col" style={{ gap: 4 }}>
-            <div className="small sub">Your trades</div>
-            {trades.slice(0, 8).map((t) => <div key={t.id} className="row between tiny"><span>{t.side === 'ipo' ? 'Founded' : t.side === 'buy' ? 'Bought' : 'Sold'} {t.shares}</span><span>{fmtPts(t.total)} aura · {timeAgo(t.at)} ago</span></div>)}
+            <div className="small sub">Your trades and dividends</div>
+            {trades.slice(0, 10).map((t) => <div key={t.id} className="row between tiny"><span>{t.side === 'ipo' ? 'Founded' : t.side === 'buy' ? 'Bought' : t.side === 'div' ? 'Dividend on' : 'Sold'} {t.shares}</span><span className={t.side === 'div' ? 'up' : ''}>{fmtZc(+t.total)} ZC · {timeAgo(t.at)} ago</span></div>)}
           </div>
         )}
       </div>
       {mine && edit && <SetupSheet open onClose={() => setEdit(false)} edit={c} done={() => { setEdit(false); changed() }} />}
     </Sheet>
-  )
-}
-
-/** a small price line with a soft fill under it */
-function Chart({ pts, up, ref0 }: { pts: PricePoint[]; up: boolean; ref0?: number }) {
-  const W = 320, H = 120
-  if (pts.length < 2) return <div className="zsx-chart empty tiny sub">The chart fills in as people trade.</div>
-  const ys = pts.map((p) => p.price), lo = Math.min(...ys, ref0 ?? Infinity), hi = Math.max(...ys, ref0 ?? -Infinity), span = hi - lo || 1
-  const xy = pts.map((p, i) => [(i / (pts.length - 1)) * W, H - 8 - ((p.price - lo) / span) * (H - 16)] as const)
-  const line = xy.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ')
-  const col = up ? 'var(--zsx-up)' : 'var(--zsx-down)'
-  return (
-    <div className="zsx-chartbox">
-    <span className="zsx-hilo hi">{money(hi)}</span><span className="zsx-hilo lo">{money(lo)}</span>
-    <svg className="zsx-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Price chart, ${pts.length} trades, from ${money(ys[0])} to ${money(ys[ys.length - 1])}`}>
-      <defs><linearGradient id="zsxg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={col} stopOpacity=".35" /><stop offset="1" stopColor={col} stopOpacity="0" /></linearGradient></defs>
-      <path d={line + ` L${W} ${H} L0 ${H} Z`} fill="url(#zsxg)" />
-      {ref0 != null && <line x1="0" x2={W} y1={H - 8 - ((ref0 - lo) / span) * (H - 16)} y2={H - 8 - ((ref0 - lo) / span) * (H - 16)} stroke="currentColor" strokeOpacity=".35" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
-      <path d={line} fill="none" stroke={col} strokeWidth="2.2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-    </svg>
-    </div>
   )
 }
 

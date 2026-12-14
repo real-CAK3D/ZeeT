@@ -121,7 +121,7 @@ function Tile({ label, value, suffix, hint, coin }: { label: string; value: numb
   return (
     <div className="stat-tile">
       <b>
-        {coin && <><Ico e="🪙" /> </>}
+        {coin && <><Ico e="✨" /> </>}
         <PointsCounter value={value || 0} />
         {suffix}
       </b>

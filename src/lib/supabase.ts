@@ -46,6 +46,11 @@ export type Profile = {
   tags_public: boolean
   card_style: string
   points: number
+  /** ZeeT Points (levels + badges) and ZeeTCoin (the ZSX money) */
+  zp?: number
+  zc?: number | string
+  zc_day?: string | null
+  zc_day_aura?: number
   active_streak: number
   best_streak: number
   last_active_day: string | null

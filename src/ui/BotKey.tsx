@@ -60,7 +60,7 @@ export function BotKeyCard() {
               openBotRoom()
             } catch (e) { toast((e as Error).message, '⚠️') }
           })}>
-          <Ico e="🪙" /> {st.price.toLocaleString()}
+          <Ico e="✨" /> {st.price.toLocaleString()}
         </button>
       ) : (
         <span className="chip small" aria-label="Locked"><Ico i={Lock} /> {cd.text}</span>
@@ -89,7 +89,7 @@ export function OilCard() {
         onClick={busyClick(async () => {
           try { const r = await buyOil(); if (!r.ok) return toast(r.reason || 'Couldn’t buy that', '⚠️'); setLeft(r.oil_left ?? left); refreshMe(); toast('Oil can bought. 30 more days of smooth moves', '🛢️') } catch (e) { toast((e as Error).message, '⚠️') }
         })}>
-        <Ico e="🪙" /> {OIL_PRICE}
+        <Ico e="✨" /> {OIL_PRICE}
       </button>
     </div>
   )

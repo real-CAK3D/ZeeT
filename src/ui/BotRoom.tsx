@@ -692,7 +692,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
               </div>
               <div className="row" style={{ alignItems: 'center', marginTop: 10 }}>
                 <label className="slbl grow" style={{ margin: 0 }}>Room shop</label>
-                <span className="botroom-aura"><Ico e="🪙" /> {points.toLocaleString()}</span>
+                <span className="botroom-aura"><Ico e="✨" /> {points.toLocaleString()}</span>
               </div>
               <div className="botroom-tabs" role="tablist">
                 {GROUPS.map((g) => <button key={g} role="tab" aria-selected={tab === g} className={'chip small' + (tab === g ? ' on' : '')} onClick={() => setTab(g)}>{g}</button>)}
@@ -711,7 +711,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
                       <span className="botroom-tile-ico" style={{ color: tint(c.color) }}><Ico i={ICON[c.type] || Square} size={22} /></span>
                       <span className="botroom-tile-name">{c.name}</span>
                       {c.season && <span className="botroom-tile-season">{SEASONS[c.season].name}</span>}
-                      <span className="botroom-tile-price">{own ? <><Ico i={Plus} /> Add</> : away ? <><Ico i={Lock} /> Back {seasonBack(c.season as SeasonKey)}</> : <><Ico e="🪙" /> {(s?.price ?? 0).toLocaleString()}</>}</span>
+                      <span className="botroom-tile-price">{own ? <><Ico i={Plus} /> Add</> : away ? <><Ico i={Lock} /> Back {seasonBack(c.season as SeasonKey)}</> : <><Ico e="✨" /> {(s?.price ?? 0).toLocaleString()}</>}</span>
                     </button>
                   )
                 })}
@@ -722,7 +722,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
                   <span className="botroom-tile-ico"><Ico i={ICON[buying.type] || Lock} size={26} /></span>
                   <div className="grow"><b>{buying.name}</b><div className="sub small">{points >= buying.price ? 'Buy it once, place it as many times as you want.' : `You need ${(buying.price - points).toLocaleString()} more aura`}</div></div>
                   <button className="btn ghost small" onClick={() => setBuying(null)}>Nah</button>
-                  <button className="btn small" disabled={points < buying.price} onClick={busyClick(() => buy(buying))}><Ico e="🪙" /> {buying.price.toLocaleString()}</button>
+                  <button className="btn small" disabled={points < buying.price} onClick={busyClick(() => buy(buying))}><Ico e="✨" /> {buying.price.toLocaleString()}</button>
                 </div>
               )}
             </>
@@ -803,7 +803,7 @@ function CareQuests({ name, rusty }: { name: string; rusty: number }) {
   const pay = (r: { ok: boolean; reason?: string; reward?: number }) => {
     if (!r.ok) { toast(r.reason || 'Not yet', '⚠️'); return }
     const me = app.get().me; if (me) app.set({ me: { ...me, points: (me.points || 0) + (r.reward || 0) } })
-    sfx('claim'); confetti({ count: 40, style: 'coins' }); toast(`+${r.reward} Aura`, '🪙'); load()
+    sfx('claim'); confetti({ count: 40, style: 'coins' }); toast(`+${r.reward} Aura`, '✨'); load()
   }
   const claim = async (id: string) => pay(await careClaim(id))
   const done = careDone()
@@ -861,7 +861,7 @@ function CarePanel({ name, mood, oil, rusty, onClose, onOil, onBuy }: { name: st
       </div>
       <div className="row" style={{ gap: 8, alignItems: 'center' }}>
         <div className="sub small grow">{oil.left <= 0 ? 'Out of oil!' : oil.left <= 5 ? 'Running low.' : 'One can lasts 30 days.'} You can hold 3 cans.</div>
-        <button className="btn small" disabled={oil.left > 60 || points < OIL_PRICE} onClick={busyClick(onBuy)}>Buy a can · <Ico e="🪙" /> {OIL_PRICE}</button>
+        <button className="btn small" disabled={oil.left > 60 || points < OIL_PRICE} onClick={busyClick(onBuy)}>Buy a can · <Ico e="✨" /> {OIL_PRICE}</button>
       </div>
       <div className="sub small" style={{ marginTop: 6 }}>Hang out, pet and feed its pets, fill the room and come back every day to keep it vibing.</div>
       <CareQuests name={name} rusty={rusty} />

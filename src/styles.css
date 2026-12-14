@@ -1945,3 +1945,47 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .vibe-live { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .vibe-live .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; color: var(--text); gap: 5px; }
 .vibe-live .chip img { width: 18px; height: 18px; border-radius: 4px; }
+
+/* v0.39 wallet: Aura, ZeeT Points, ZeeTCoin */
+.wallet-bar { display: inline-flex; gap: 6px; border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; color: inherit; flex-wrap: wrap; justify-content: flex-end; }
+.wallet-pill { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; background: var(--bg2); font-weight: 900; font-size: .95em; border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
+.wallet-pill i { font-style: normal; font-weight: 700; font-size: .7em; color: var(--sub); }
+.wallet-pill.w-zp { border-color: color-mix(in srgb, #facc15 45%, transparent); }
+.wallet-pill.w-zc { border-color: color-mix(in srgb, #d946ef 45%, transparent); }
+.wallet-row { display: flex; flex-direction: column; gap: 4px; }
+.wallet-row.w-zp { border-left: 3px solid #facc15; } .wallet-row.w-zc { border-left: 3px solid #d946ef; } .wallet-row.w-aura { border-left: 3px solid var(--accent); }
+
+/* v0.39 live ZSX */
+.zsx { --zsx-bg: var(--bg); }
+.zsx-market { display: flex; flex-direction: column; gap: 10px; background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--card, var(--bg2))), var(--card, var(--bg2))); }
+.zsx-live { display: inline-flex; align-items: center; gap: 5px; font-weight: 900; color: var(--zsx-up); letter-spacing: .06em; }
+.zsx-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--zsx-up); animation: livepulse 1.6s ease-in-out infinite; }
+.zsx-daybox { display: flex; flex-direction: column; gap: 2px; text-align: right; color: var(--sub); }
+.zsx-daybox b { color: var(--text); margin-left: 4px; }
+.zsx-breadth { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--sub); }
+.zsx-chart2 { position: relative; width: 100%; border-radius: 14px; background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 6px 4px 2px; box-sizing: border-box; user-select: none; }
+.zsx-chart2.loading { background: linear-gradient(90deg, var(--bg2), color-mix(in srgb, var(--bg2) 60%, var(--bg)), var(--bg2)); background-size: 200% 100%; animation: zsxshim 1.2s linear infinite; }
+.zsx-chart2.empty { display: grid; place-items: center; }
+@keyframes zsxshim { to { background-position: -200% 0; } }
+.zsx-chart-tools { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 4px; }
+.zsx-grid { stroke: var(--text); stroke-opacity: .07; stroke-width: 1; }
+.zsx-ref { stroke: var(--text); stroke-opacity: .3; stroke-dasharray: 4 4; stroke-width: 1; }
+.zsx-axis { font-size: 10px; fill: var(--sub); font-variant-numeric: tabular-nums; }
+.zsx-axis.live { fill: #fff; font-weight: 800; }
+.zsx-mark circle { fill: var(--text); fill-opacity: .8; }
+.zsx-mark text { font-size: 10px; font-weight: 800; fill: var(--text); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.zsx-cross { stroke: var(--text); stroke-opacity: .45; stroke-width: 1; }
+.zsx-livedot { animation: livepulse 1.6s ease-in-out infinite; }
+.zsx-tip { position: absolute; top: 30px; width: 150px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 92%, transparent); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); font-size: .72em; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.zsx-tip b { grid-column: 1 / -1; }
+.zsx-tip span { color: var(--sub); display: flex; justify-content: space-between; gap: 4px; }
+.zsx-tip i { font-style: normal; color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.zsx-flows { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.zsx-flows span { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: var(--bg2); }
+.zsx-flows i { font-style: normal; font-size: .75em; color: var(--sub); font-weight: 600; }
+.zsx-divs { display: flex; flex-direction: column; gap: 3px; color: var(--sub); }
+.zsx-news { display: flex; flex-direction: column; gap: 2px; }
+.zsx-news-row { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+.zsx-news-row:last-child { border-bottom: 0; }
+.zsx-tk.sm { font-size: .7em; padding: 3px 6px; }
+.zsx-price { font-variant-numeric: tabular-nums; }

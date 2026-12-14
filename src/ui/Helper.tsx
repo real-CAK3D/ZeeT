@@ -36,7 +36,7 @@ const TIPS: Record<string, string> = {
   chats: 'Type / in any chat to use my commands, like /hug or /rizz.',
   friends: 'Your gang lives here. Add people with their handle or gang code.',
   progress: 'Grind is where your levels, quests and badges stack up.',
-  shop: 'Spend aura on drip in the Swag shop, trade badges in the Drip market, or play Stonks.',
+  shop: 'Spend aura (and ZeeT Points for legendary drip) in the Swag shop, trade badges in the Drip market, or trade ZeeTCoin on the live ZSX in Stonks.',
   board: 'The board is for posts the whole gang can see.',
   settings: 'Change your look, your pic and your bot here. You can hide me here too.',
   admin: 'Staff tools. Be careful in here.',

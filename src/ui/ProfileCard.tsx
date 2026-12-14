@@ -346,7 +346,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     {!isMe && <Stat icon="🏠" v={String(extra?.rooms_shared ?? '–')} l="Shared rooms" />}
                     <Stat icon="🎁" v={String(p.gifts_received)} l="Gifts got" />
                     <Stat icon="💎" v={shortPts(p.flair_value || 0)} l="Drip value" />
-                    <Stat icon="🪙" v={shortPts(p.points_earned || 0)} l="Aura earned" />
+                    <Stat icon="✨" v={shortPts(p.points_earned || 0)} l="Aura earned" />
                   </div>
                   {tags.length > 0 &&
                     (tagsVisible ? (
@@ -559,20 +559,20 @@ export function GiftSheet({ open, onClose, to, onSent }: { open: boolean; onClos
     <Sheet open={open} onClose={onClose} title={`Send ${to.display_name} a gift`}>
       <div className="row between" style={{ marginBottom: 10 }}>
         <span className="sub">Your balance</span>
-        <b className="points"><Ico e="🪙" /> {bal.toLocaleString()}</b>
+        <b className="points"><Ico e="✨" /> {bal.toLocaleString()}</b>
       </div>
       <div className="giftgrid">
         {GIFTS.map((x) => (
           <motion.button key={x.id} className={'giftcell' + (pick === x.id ? ' on' : '') + (x.cost > bal ? ' poor' : '')} onClick={() => setPick(x.id)} whileTap={{ scale: 0.9 }} disabled={x.cost > bal}>
             <span className="ge">{x.emoji}</span>
             <span className="tiny">{x.name}</span>
-            <b className="tiny"><Ico e="🪙" /> {x.cost}</b>
+            <b className="tiny"><Ico e="✨" /> {x.cost}</b>
           </motion.button>
         ))}
       </div>
       <input className="in" placeholder="Add a note (optional)" value={note} maxLength={80} onChange={(e) => setNote(e.target.value)} style={{ marginTop: 12 }} />
       <button className="btn primary block" style={{ marginTop: 10 }} disabled={!g || busy} onClick={send}>
-        {g ? <>Send {g.emoji} for <Ico e="🪙" /> {g.cost}</> : 'Pick a gift'}
+        {g ? <>Send {g.emoji} for <Ico e="✨" /> {g.cost}</> : 'Pick a gift'}
       </button>
       <div className="tiny sub center" style={{ marginTop: 8 }}>Earn aura by hanging out, working out, studying, side quests and streaks.</div>
       <AnimatePresence>

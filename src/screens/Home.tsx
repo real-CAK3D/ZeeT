@@ -142,7 +142,7 @@ export default function Home() {
               </span>
               <span><Ico e="🔥" /> {Math.max(streak, me.active_streak)} day streak</span>
               {me.active_streak >= 3 && <span><Ico e="⚡" /> {streakMult(me.active_streak)}×</span>}
-              <span className="points"><Ico e="🪙" /> <PointsCounter value={me.points} /></span>
+              <span className="points"><Ico e="✨" /> <PointsCounter value={me.points} /></span>
             </div>
             <div className="xpbar" style={{ marginTop: 8 }}>
               <motion.div initial={{ width: 0 }} animate={{ width: pct + '%' }} transition={{ type: 'spring', stiffness: 60 }} />

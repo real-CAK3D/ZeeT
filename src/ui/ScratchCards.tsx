@@ -102,7 +102,7 @@ function Play({ card, ticket, onClose, onAgain }: { card: CatalogCard; ticket: T
         <motion.div className={'card sc-result' + (total > 0 ? ' won' : '')} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
           {total > 0 ? (
             <>
-              <h2 style={{ margin: 0 }}>Big W! You won <Ico e="🪙" /> {fmtPts(total)}</h2>
+              <h2 style={{ margin: 0 }}>Big W! You won <Ico e="✨" /> {fmtPts(total)}</h2>
               {ticket.lotto > 0 && <div className="small">Including <Ico e="🎰" /> {fmtPts(ticket.lotto)} from the ZeeT Lotto</div>}
             </>
           ) : (
@@ -147,7 +147,7 @@ function Pool() {
     <div className="card col sc-pool">
       <div className="row between">
         <h3 style={{ margin: 0 }}><Ico e="🏦" /> {month} pot</h3>
-        <b className="points"><Ico e="🪙" /> {fmtPts(info?.total || 0)}</b>
+        <b className="points"><Ico e="✨" /> {fmtPts(info?.total || 0)}</b>
       </div>
       <div className="tiny sub">
         Throw in the pot as much or as little aura as you like. Your first throw-in each week earns a ticket. On the 1st of next month one ticket is drawn and that
@@ -156,14 +156,14 @@ function Pool() {
       <div className="row tiny">
         <span className="chip"><Ico e="🎟" /> Your tickets: {info?.my_tickets ?? 0}</span>
         <span className="chip">All tickets: {info?.tickets ?? 0}</span>
-        <span className="chip">You threw in: <Ico e="🪙" /> {fmtPts(info?.my_total || 0)}</span>
+        <span className="chip">You threw in: <Ico e="✨" /> {fmtPts(info?.my_total || 0)}</span>
       </div>
       <div className="row">
         <input className="in grow" type="number" min={1} inputMode="numeric" placeholder="Aura to throw in the pot" value={amt} onChange={(e) => setAmt(e.target.value)} />
         <button className="btn primary" disabled={busy} onClick={put}>Throw in</button>
       </div>
       <div className="tiny sub">{info?.ticket_this_week ? <><Ico e="✅" /> You have this week's ticket. Throwing in more grows the pot.</> : <><Ico e="🎟" /> Throw anything in the pot this week to get a ticket.</>}</div>
-      {info?.last?.winner && <div className="tiny"><Ico e="🏆" /> Last winner: <b>{info.last.winner}</b> took <Ico e="🪙" /> {fmtPts(info.last.won)}</div>}
+      {info?.last?.winner && <div className="tiny"><Ico e="🏆" /> Last winner: <b>{info.last.winner}</b> took <Ico e="✨" /> {fmtPts(info.last.won)}</div>}
     </div>
   )
 }
@@ -201,11 +201,11 @@ export function ScratchShop() {
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
         <h1 style={{ margin: 0 }}>Scratch-offs</h1>
-        <b className="points" style={{ fontSize: '1.3em' }}><Ico e="🪙" /> <PointsCounter value={me.points} /></b>
+        <b className="points" style={{ fontSize: '1.3em' }}><Ico e="✨" /> <PointsCounter value={me.points} /></b>
       </div>
       <div className="card sc-jackpot">
         <div className="tiny sub"><Ico e="🎰" /> ZeeT Lotto jackpot</div>
-        <div className="sc-jackpot-n"><Ico e="🪙" /> {fmtPts(cat?.jackpot || 0)}</div>
+        <div className="sc-jackpot-n"><Ico e="✨" /> {fmtPts(cat?.jackpot || 0)}</div>
         <div className="tiny sub">Every ticket has a lotto spot. The pricier the card, the bigger your share if it hits. The jackpot grows every day.</div>
       </div>
       <div className="row between tiny">
@@ -226,7 +226,7 @@ export function ScratchShop() {
             <CardFace card={c} />
             <div className="row between tiny">
               <b>{c.name}</b>
-              <span><Ico e="🪙" /> {short(c.price)}</span>
+              <span><Ico e="✨" /> {short(c.price)}</span>
             </div>
           </button>
         ))}
@@ -238,9 +238,9 @@ export function ScratchShop() {
         {pick && (
           <div className="col">
             <CardFace card={pick} />
-            <div className="tiny sub">Win up to <Ico e="🪙" /> {fmtPts(Math.max(...pick.amounts))}, plus {Math.round(pick.lotto_share * 100)}% of the <Ico e="🎰" /> jackpot if the lotto spot hits.</div>
+            <div className="tiny sub">Win up to <Ico e="✨" /> {fmtPts(Math.max(...pick.amounts))}, plus {Math.round(pick.lotto_share * 100)}% of the <Ico e="🎰" /> jackpot if the lotto spot hits.</div>
             <button className="btn primary block" disabled={busy || left <= 0 || me.points < pick.price} onClick={() => buy(pick)}>
-              {left <= 0 ? 'No tickets left today' : me.points < pick.price ? <>You need <Ico e="🪙" /> {fmtPts(pick.price - me.points)} more aura</> : <>Buy for <Ico e="🪙" /> {fmtPts(pick.price)}</>}
+              {left <= 0 ? 'No tickets left today' : me.points < pick.price ? <>You need <Ico e="✨" /> {fmtPts(pick.price - me.points)} more aura</> : <>Buy for <Ico e="✨" /> {fmtPts(pick.price)}</>}
             </button>
           </div>
         )}

@@ -62,7 +62,7 @@ export function Landing() {
                 <div className="lp-mini-av">👽</div>
                 <div>
                   <b>Good evening, Zay</b>
-                  <div className="tiny">🪙 12,480 aura · 🔥 9 day streak</div>
+                  <div className="tiny">✨ 12,480 aura · 🔥 9 day streak</div>
                 </div>
               </div>
               <div className="lp-mini-card"><span className="dot live" /> <b>Study grind</b> · 4 here <span className="lp-mini-btn">Drop in</span></div>

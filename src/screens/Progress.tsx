@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { ZeetCoin } from '../ui/icons'
+import { fmtZc } from '../lib/wallet'
 import { sfx } from '../lib/sounds'
 import { motion } from 'motion/react'
 import { sb, APP_URL, type Profile } from '../lib/supabase'
@@ -91,7 +93,9 @@ export default function Progress() {
           </div>
         </div>
         <div className="prog-stats">
-          <div><b className="points"><Ico e="🪙" /> <PointsCounter value={me.points} /></b><i>aura</i></div>
+          <div><b className="points"><Ico e="✨" /> <PointsCounter value={me.points} /></b><i>aura</i></div>
+          <div><b><Ico e="⚡" /> {(me.zp || 0).toLocaleString()}</b><i>ZeeT Points</i></div>
+          <div><b><Ico i={ZeetCoin} /> {fmtZc(+(me.zc || 0))}</b><i>ZeeTCoin</i></div>
           <div><b><Ico e="🔥" /> {me.active_streak}</b><i>day streak</i></div>
           <div><b><Ico e="⚡" /> {sm}×</b><i>multiplier</i></div>
           <div><b><Ico e="🏅" /> {BADGES.filter((b) => b.has(me)).length}</b><i>badges</i></div>
@@ -198,7 +202,7 @@ export default function Progress() {
               <span className="rank">{i < 3 ? <Ico e={['🥇', '🥈', '🥉'][i]} /> : i + 1}</span>
               <Avatar emoji={p.avatar} color={p.color} size={32} url={p.avatar_url} flair={p.flair} uid={p.id} />
               <span className="grow ellipsis"><Name p={p} /> <span className="tiny sub">L{levelFor(p.xp)}</span></span>
-              <b>{board === 'xp' ? p.xp.toLocaleString() : board === 'aura' ? <><Ico e="✨" /> {p.points.toLocaleString()}</> : board === 'streak' ? p.active_streak + 'd' : board === 'flex' ? <><Ico e="🪙" /> {(p.flair_value || 0).toLocaleString()}</> : Math.round(key(p) / 6) / 10 + 'h'}</b>
+              <b>{board === 'xp' ? p.xp.toLocaleString() : board === 'aura' ? <><Ico e="✨" /> {p.points.toLocaleString()}</> : board === 'streak' ? p.active_streak + 'd' : board === 'flex' ? <><Ico e="✨" /> {(p.flair_value || 0).toLocaleString()}</> : Math.round(key(p) / 6) / 10 + 'h'}</b>
               {p.id !== me.id && (
                 <button className="iconbtn sm" aria-label={'Gift ' + p.display_name} onClick={() => setGiftTo(p)}>
                   <Ico e="🎁" />

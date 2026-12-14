@@ -3,7 +3,8 @@ import { BotKeyCard, OilCard } from '../ui/BotKey'
 import { AnimatePresence, motion } from 'motion/react'
 import { sb } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
-import { shopLive, SHOP, SLOTS, TIERS, fmtPts, shortPts, item, type Flair, type ShopItem, type Slot } from '../lib/shop'
+import { shopLive, SHOP, SLOTS, TIERS, fmtPts, shortPts, item, itemCur, itemCost, balFor, type Flair, type ShopItem, type Slot } from '../lib/shop'
+import { WalletBar, CurIco } from '../ui/Wallet'
 import { Avatar, Name, TitleTag, confetti, PointsCounter } from '../ui/kit'
 import { CardFx, ProfileFx } from '../ui/ProfileCard'
 import { sfx } from '../lib/sounds'
@@ -55,7 +56,7 @@ export default function Shop() {
         <>
           <div className="row between">
             <h1 style={{ margin: 0 }}>Stonks</h1>
-            <b className="points" style={{ fontSize: '1.3em' }}><Ico e="🪙" /> <PointsCounter value={me.points} /></b>
+            <WalletBar only={['zc', 'aura']} swap />
           </div>
           <Exchange />
         </>
@@ -67,7 +68,7 @@ export default function Shop() {
         <>
           <div className="row between">
             <h1 style={{ margin: 0 }}>Drip market</h1>
-            <b className="points" style={{ fontSize: '1.3em' }}><Ico e="🪙" /> <PointsCounter value={me.points} /></b>
+            <b className="points" style={{ fontSize: '1.3em' }}><Ico e="✨" /> <PointsCounter value={me.points} /></b>
           </div>
           <BadgeMarket />
         </>
@@ -92,11 +93,12 @@ function FlairShop() {
   const preview: Flair = sel ? { ...flair, [sel.slot]: sel.id } : flair
   const off = shopLive.use((x) => x.off)
   const items = SHOP.filter((i) => i.slot === slot && (!off.has(i.id) || owned.has(i.id))).sort((a, b) => a.price - b.price)
-  const next = useMemo(() => SHOP.filter((i) => !off.has(i.id) && !owned.has(i.id) && i.price > me.points).sort((a, b) => a.price - b.price)[0], [owned, me.points, off])
+  const next = useMemo(() => SHOP.filter((i) => !off.has(i.id) && !owned.has(i.id) && itemCur(i) === 'aura' && i.price > me.points).sort((a, b) => a.price - b.price)[0], [owned, me.points, off])
   const ownedCount = owned.size
 
   const buy = async (it: ShopItem) => {
-    if (!confirm(`Buy ${it.name} for ${fmtPts(it.price)} aura? Aura can't be refunded.`)) return
+    const zp = itemCur(it) === 'zp'
+    if (!confirm(`Buy ${it.name} for ${fmtPts(itemCost(it))} ${zp ? 'ZeeT Points' : 'aura'}? ${zp ? 'ZP' : 'Aura'} can't be refunded.`)) return
     setBusy(true)
     const { data, error } = await sb.rpc('zt_buy_item', { p_item: it.id })
     setBusy(false)
@@ -120,8 +122,9 @@ function FlairShop() {
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
         <h1 style={{ margin: 0 }}>Swag shop</h1>
-        <b className="points" style={{ fontSize: '1.3em' }}><Ico e="🪙" /> <PointsCounter value={me.points} /></b>
+        <WalletBar only={['aura', 'zp']} />
       </div>
+      <div className="tiny sub" style={{ marginTop: -8 }}>Common to epic drip costs aura. Legendary and mythic drip costs <Ico e="⚡" /> ZeeT Points, which you get from levelling up and badges.</div>
 
       <BotKeyCard />
       <OilCard />
@@ -166,7 +169,7 @@ function FlairShop() {
             </div>
             <TitleTag flair={preview} />
             <div className="tiny sub" style={{ marginTop: 6 }}>
-              {ownedCount} drip owned · collection worth <Ico e="🪙" /> {fmtPts(me.flair_value || 0)}
+              {ownedCount} drip owned · collection worth <Ico e="✨" /> {fmtPts(me.flair_value || 0)}
             </div>
             {item(preview.bubble)?.v && (
               <div className="bubble-prev" style={{ background: item(preview.bubble)!.v, display: 'inline-block', marginTop: 6 }}>
@@ -182,7 +185,7 @@ function FlairShop() {
         <div className="card">
           <div className="row between small">
             <span>Next up: <b>{next.name}</b> <span className={'tier-' + next.tier}>· {TIERS[next.tier].name}</span></span>
-            <span className="sub"><Ico e="🪙" /> {fmtPts(next.price - me.points)} to go</span>
+            <span className="sub"><Ico e="✨" /> {fmtPts(next.price - me.points)} to go</span>
           </div>
           <div className="xpbar thin" style={{ height: 8 }}>
             <motion.i initial={{ width: 0 }} animate={{ width: Math.min(100, (me.points / next.price) * 100) + '%' }} transition={{ duration: 0.9 }} />
@@ -202,7 +205,7 @@ function FlairShop() {
         {items.map((it, i) => {
           const has = owned.has(it.id)
           const on = flair[it.slot] === it.id
-          const can = me.points >= it.price
+          const can = balFor(it, me) >= itemCost(it)
           const streakLock = it.req_streak && me.best_streak < it.req_streak
           return (
             <motion.button
@@ -221,9 +224,9 @@ function FlairShop() {
               {has ? (
                 <span className="tiny sub">{on ? 'Equipped' : 'Owned'}</span>
               ) : streakLock ? (
-                <span className="tiny"><Ico e="🔥" /> {it.req_streak}-day streak · <Ico e="🪙" /> {shortPts(it.price)}</span>
+                <span className="tiny"><Ico e="🔥" /> {it.req_streak}-day streak · <CurIco c={itemCur(it)} /> {shortPts(itemCost(it))}</span>
               ) : (
-                <span className={'price' + (can ? '' : ' cant')}><Ico e="🪙" /> {fmtPts(it.price)}</span>
+                <span className={'price' + (can ? '' : ' cant')}><CurIco c={itemCur(it)} /> {fmtPts(itemCost(it))}{itemCur(it) === 'zp' ? ' ZP' : ''}</span>
               )}
             </motion.button>
           )
@@ -247,10 +250,10 @@ function FlairShop() {
               <button className="btn" disabled>Needs {sel.req_streak}-day streak</button>
             ) : off.has(sel.id) ? (
               <button className="btn" disabled>Not for sale</button>
-            ) : me.points >= sel.price ? (
-              <button className="btn primary" disabled={busy} onClick={() => buy(sel)}>Buy · <Ico e="🪙" /> {fmtPts(sel.price)}</button>
+            ) : balFor(sel, me) >= itemCost(sel) ? (
+              <button className="btn primary" disabled={busy} onClick={() => buy(sel)}>Buy · <CurIco c={itemCur(sel)} /> {fmtPts(itemCost(sel))}{itemCur(sel) === 'zp' ? ' ZP' : ''}</button>
             ) : (
-              <button className="btn" disabled>Need <Ico e="🪙" /> {fmtPts(sel.price - me.points)} more</button>
+              <button className="btn" disabled>Need <CurIco c={itemCur(sel)} /> {fmtPts(itemCost(sel) - balFor(sel, me))} more{itemCur(sel) === 'zp' ? ' ZP' : ''}</button>
             )}
           </motion.div>
         )}

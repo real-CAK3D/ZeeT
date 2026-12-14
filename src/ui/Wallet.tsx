@@ -1,0 +1,77 @@
+// Your three balances in one strip. Tap it to see what each one is for and to swap aura for ZeeTCoin.
+import { useState } from 'react'
+import { ArrowRightLeft } from 'lucide-react'
+import { app, toast, refreshMe } from '../lib/app'
+import { buyZc, CUR, fmtZc, ZC_DAY_CAP, ZC_RATE, type Cur } from '../lib/wallet'
+import { sfx } from '../lib/sounds'
+import { Sheet, PointsCounter } from './kit'
+import { Ico, ZeetCoin } from './icons'
+
+export function CurIco({ c }: { c: Cur }) {
+  return c === 'zc' ? <Ico i={ZeetCoin} /> : <Ico e={CUR[c].emoji} />
+}
+
+export function WalletBar({ only, swap }: { only?: Cur[]; swap?: boolean }) {
+  const me = app.use((s) => s.me)!
+  const [open, setOpen] = useState(false)
+  const show = only || (['aura', 'zp', 'zc'] as Cur[])
+  const val = (c: Cur) => (c === 'aura' ? me.points : c === 'zp' ? me.zp || 0 : +(me.zc || 0))
+  return (
+    <>
+      <button className="wallet-bar" onClick={() => setOpen(true)} aria-label={'Your wallet: ' + show.map((c) => `${fmtZc(val(c))} ${CUR[c].name}`).join(', ')}>
+        {show.map((c) => (
+          <span key={c} className={'wallet-pill w-' + c} title={CUR[c].name}>
+            <CurIco c={c} /> {c === 'zc' ? fmtZc(val(c)) : <PointsCounter value={val(c)} />}
+            <i>{CUR[c].short}</i>
+          </span>
+        ))}
+      </button>
+      {open && <WalletSheet onClose={() => setOpen(false)} swap={swap} />}
+    </>
+  )
+}
+
+export function WalletSheet({ onClose, swap = true }: { onClose: () => void; swap?: boolean }) {
+  const me = app.use((s) => s.me)!
+  const today = new Date().toISOString().slice(0, 10)
+  const used = (me as any).zc_day === today ? (me as any).zc_day_aura || 0 : 0
+  const left = ZC_DAY_CAP - used
+  const [amt, setAmt] = useState(Math.min(1000, Math.max(100, Math.floor(Math.min(left, me.points) / 10) * 10)))
+  const [busy, setBusy] = useState(false)
+  const val = (c: Cur) => (c === 'aura' ? me.points : c === 'zp' ? me.zp || 0 : +(me.zc || 0))
+  async function go() {
+    setBusy(true)
+    try {
+      const r = await buyZc(amt)
+      sfx('coins')
+      toast(`Swapped ${amt.toLocaleString()} aura for ${fmtZc(r.zc)} ZeeTCoin`, '🪙')
+      await refreshMe()
+    } catch (e: any) { sfx('oops'); toast(e.message, '⚠️') }
+    setBusy(false)
+  }
+  const can = amt >= 100 && amt <= left && amt <= me.points
+  return (
+    <Sheet open onClose={onClose} title="Your wallet" portal>
+      <div className="col" style={{ gap: 10 }}>
+        {(['aura', 'zp', 'zc'] as Cur[]).map((c) => (
+          <div key={c} className={'card wallet-row w-' + c}>
+            <div className="row between"><b><CurIco c={c} /> {CUR[c].name}</b><b>{fmtZc(val(c))}</b></div>
+            <div className="tiny sub"><b>Earn it:</b> {CUR[c].earn}</div>
+            <div className="tiny sub"><b>Spend it:</b> {CUR[c].spend}</div>
+          </div>
+        ))}
+        <div className="tiny sub">Every level you hit pays a little of all three. None of these are real money.</div>
+        {swap && (
+          <div className="card col" style={{ gap: 8 }}>
+            <b className="small"><Ico i={ArrowRightLeft} /> Swap aura for ZeeTCoin</b>
+            <div className="tiny sub">{ZC_RATE} aura = 1 ZC. One way only, up to {ZC_DAY_CAP.toLocaleString()} aura a day ({left.toLocaleString()} left today).</div>
+            <input type="range" min={100} max={Math.max(100, Math.min(left, Math.floor(me.points / 10) * 10))} step={10} value={amt} aria-label="Aura to swap" onChange={(e) => setAmt(+e.target.value)} disabled={left < 100 || me.points < 100} />
+            <button className="btn primary" disabled={busy || !can} onClick={go}>
+              {left < 100 ? 'Daily swap limit reached' : me.points < 100 ? 'You need 100 aura to swap' : <>Swap {amt.toLocaleString()} aura for <Ico i={ZeetCoin} /> {fmtZc(amt / ZC_RATE)}</>}
+            </button>
+          </div>
+        )}
+      </div>
+    </Sheet>
+  )
+}

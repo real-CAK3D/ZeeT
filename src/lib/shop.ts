@@ -14,11 +14,20 @@ export const item = (id?: string | null) => (id ? byId.get(id) : undefined)
 
 /** live switches from the database: items staff turned off, and current prices */
 export const shopLive = createStore({ off: new Set<string>(), loaded: false })
+/** which currency an item costs: legendary and mythic drip costs ZeeT Points (the database has the final say) */
+const zpItems = new Set<string>()
+export const itemCur = (it: ShopItem): 'aura' | 'zp' => (shopLive.get().loaded ? (zpItems.has(it.id) ? 'zp' : 'aura') : it.tier === 'legendary' || it.tier === 'mythic' ? 'zp' : 'aura')
+/** what it costs in its own currency: ZP items cost their aura value / 1000, rounded up */
+export const itemCost = (it: ShopItem) => (itemCur(it) === 'zp' ? Math.ceil(it.price / 1000) : it.price)
+/** your balance in the item's currency */
+export const balFor = (it: ShopItem, me: { points: number; zp?: number }) => (itemCur(it) === 'zp' ? me.zp || 0 : me.points)
 export async function loadShopLive() {
-  const { data } = await sb.from('zt_shop_items').select('id,price,active')
+  const { data } = await sb.from('zt_shop_items').select('id,price,active,currency')
   if (!data) return
   const off = new Set<string>()
-  for (const r of data as { id: string; price: number; active: boolean }[]) {
+  zpItems.clear()
+  for (const r of data as { id: string; price: number; active: boolean; currency?: string }[]) {
+    if (r.currency === 'zp') zpItems.add(r.id)
     const it = byId.get(r.id)
     if (it) it.price = r.price
     if (!r.active) off.add(r.id)

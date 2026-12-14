@@ -265,9 +265,9 @@ export function BadgeMarket() {
                 <b>{b.name}</b>
                 <span className={'chip rarity tiny ' + rarity(b).cls}>{rarity(b).label}</span>
                 <div className="tiny sub ellipsis">{own ? 'Your listing' : l.seller}</div>
-                {vals[l.badge_key] ? <ValueTag v={vals[l.badge_key]} price={l.price} /> : ls && <div className="tiny sub">Last sold <Ico e="🪙" /> {fmtPts(ls.price)}</div>}
+                {vals[l.badge_key] ? <ValueTag v={vals[l.badge_key]} price={l.price} /> : ls && <div className="tiny sub">Last sold <Ico e="✨" /> {fmtPts(ls.price)}</div>}
                 <button className="btn primary sm" disabled={own || me.points < l.price} onClick={() => buy(l)}>
-                  <Ico e="🪙" /> {fmtPts(l.price)}
+                  <Ico e="✨" /> {fmtPts(l.price)}
                 </button>
               </div>
             )
@@ -291,7 +291,7 @@ export function BadgeMarket() {
                   <div className="tiny sub">
                     {rarity(b).label} · got it {timeAgo(o.awarded_at)} ago{o.via === 'trade' ? ' (bought)' : ''}
                   </div>
-                  {listed && <div className="tiny">Listed for <Ico e="🪙" /> {fmtPts(listed.price)}</div>}
+                  {listed && <div className="tiny">Listed for <Ico e="✨" /> {fmtPts(listed.price)}</div>}
                   {b.tradable && vals[o.badge_key] && <MarketLine v={vals[o.badge_key]} />}
                 </div>
                 {!b.tradable ? (
@@ -330,7 +330,7 @@ export function BadgeMarket() {
                     · {t.seller_name || 'someone'} → {t.buyer_name || 'someone'}
                   </span>
                 </span>
-                <b><Ico e="🪙" /> {fmtPts(t.price)}</b>
+                <b><Ico e="✨" /> {fmtPts(t.price)}</b>
                 <span className="tiny sub">{timeAgo(t.at)}</span>
               </div>
             )

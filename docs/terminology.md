@@ -8,7 +8,9 @@ what a button does.
 
 | Old | ZeeT word | Notes |
 |---|---|---|
-| Points | **Aura** (aura points) | the currency. "🪙 2,500 aura", "You need 500 more aura", "+150 aura" |
+| Points | **Aura** (aura points) | the everyday currency, sparkle icon. "2,500 aura", "You need 500 more aura", "+150 aura" |
+| Level/badge points | **ZeeT Points** (ZP) | lightning icon. From glow ups (10 x level) and badges (20). Legendary + mythic drip costs ZP |
+| Stock money | **ZeeTCoin** (ZC) | the ZeeT coin icon. Stonks only. Swap aura for it (10:1, one way, 5,000 aura a day) or get it on glow up (5 x level) |
 | Flair shop / Shop | **Swag shop** | tab, headings, help |
 | Flair (the items) | **Drip** | "Your drip", "Equip drip" |
 | Daily reward | **Daily W** | |

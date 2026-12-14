@@ -577,7 +577,7 @@ export function ShopAdmin() {
                   if (v != null && n > 0 && n !== it.price) set(it.id, { p_price: n })
                 }}
               >
-                <Ico e="🪙" /> {fmtPts(it.price)}
+                <Ico e="✨" /> {fmtPts(it.price)}
               </button>
               <Toggle on={!off.has(it.id)} onChange={(v) => set(it.id, { p_active: v })} />
             </div>

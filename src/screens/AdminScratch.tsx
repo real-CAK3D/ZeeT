@@ -52,8 +52,8 @@ export function ScratchAdmin() {
       {sold && (
         <div className="card row wrap tiny">
           <span className="chip">Last 7 days: {sold.n} tickets</span>
-          <span className="chip">Spent <Ico e="🪙" /> {fmtPts(sold.in)}</span>
-          <span className="chip">Won <Ico e="🪙" /> {fmtPts(sold.out)}</span>
+          <span className="chip">Spent <Ico e="✨" /> {fmtPts(sold.in)}</span>
+          <span className="chip">Won <Ico e="✨" /> {fmtPts(sold.out)}</span>
           <span className="chip">{sold.in ? Math.round((100 * sold.out) / sold.in) : 0}% paid back</span>
         </div>
       )}
