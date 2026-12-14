@@ -4,10 +4,12 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.3'
+export const LEGAL_VERSION = '2026-12-14.4'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'The Feed: when you post a vibe you pick Everyone or My gang. Everyone means anyone with a ZeeT account can see it (text, mood, up to 4 photos, hearts and replies) until you delete it. Gang vibes stay with your gang. If a vibe gets reported 3 times it is hidden until staff check it, and staff can hide any vibe.',
+  'Card colors and the crystal ball daily spin: we save the two colors you pick for your profile card, and how many times you spun the ball each day and what you won.',
   'Rule updates: you only tick the agree box once, when you join. When the rules change later, you get a note saying what changed (like this one) instead of having to accept again. Keeping on using ZeeT means you agree to the new version.',
   'Room chat: rooms now have a text chat you can use without joining a call. Text messages, GIFs and stickers sent in a room (including from a call in that room) are saved in the room for 30 days (the newest 500), so members can read them later. Only people in the room can see them. Photos sent in a call still only go to the people in the call.',
   'Call relay: if your device can’t connect straight to the others in a call or Bot Room voice (common on mobile data), the audio and video go through Cloudflare’s relay instead. It only passes the encrypted stream along, can’t see or hear it, and records nothing.',
@@ -188,6 +190,12 @@ export function Privacy() {
           <b>Your bot and its Bot Room:</b> your bot's name, look and level, the commands you make or add from the command board, the ZeeTScript code you write, and what your bot remembers about you from its chat (you can see and delete those in its Memory tab). Also your room's layout and what you've bought for it, and room chat with your gang: those messages stay in the room for 3 days and are also kept in the 90-day safety record above. Bot care side quests save which care jobs you did each day (like oiling your bot or feeding a pet) and which rewards you claimed, so the right aura gets paid. Who's in a Bot Room right now is shown to the others there, not saved. In first person, your phone's motion sensor is only read on your device. The others in the room just get where your bot is standing and which way it's looking, live, and that isn't saved either. If you tap Talk, your voice goes directly to the others in that room (peer-to-peer, like calls, using the same relay when needed) and is never sent to or recorded by our servers.
         </li>
         <li>
+          <b>Vibes and the Feed:</b> what you post (text, mood, background, up to 4 photos), who you picked to see it (Everyone on ZeeT, or only your gang), hearts and replies, and reports. A vibe set to Everyone can be seen, hearted and replied to by anyone with a ZeeT account until you delete it. 3 reports hide a vibe until staff check it.
+        </li>
+        <li>
+          <b>Card colors and daily spins:</b> the two colors you pick for your profile card, and how many crystal ball spins you used each day and what you won.
+        </li>
+        <li>
           <b>The command board:</b> commands you share, their status, a note if staff turn one down, and which staff member checked it.
         </li>
         <li>
@@ -229,7 +237,7 @@ export function Privacy() {
       </p>
       <H>Who can see what</H>
       <p>
-        Other users see your profile, your badges and what you share with them. ZeeT staff with the right permissions can see profiles, roles, app statistics, support tickets and saved messages, so they can keep the app safe. Staff actions are recorded in an audit log that the creators review. We only share data with authorities if the law requires it or someone is in danger.
+        Other users see your profile, your badges and what you share with them. Vibes you post to Everyone can be seen by anyone with a ZeeT account. ZeeT staff with the right permissions can see profiles, roles, app statistics, support tickets and saved messages, so they can keep the app safe. Staff actions are recorded in an audit log that the creators review. We only share data with authorities if the law requires it or someone is in danger.
       </p>
       <H>Kids</H>
       <p>ZeeT isn't for children under {MIN_AGE}. If we learn an account belongs to someone under {MIN_AGE}, we delete it.</p>

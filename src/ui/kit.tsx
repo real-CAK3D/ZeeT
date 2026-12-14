@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AvatarDeco } from './AvatarDeco'
 import { useBack } from '../lib/back'
 import { motion, AnimatePresence } from 'motion/react'
 import { createPortal } from 'react-dom'
@@ -43,6 +44,7 @@ export function Avatar({ emoji, color, size = 44, online, live, url, uid, flair 
           ))}
         </span>
       )}
+      <AvatarDeco flair={flair} size={size} />
       {(online || live) && <i className={'dot' + (live ? ' live' : '')} />}
     </div>
   )

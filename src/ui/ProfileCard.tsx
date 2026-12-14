@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { BigName, BIG_NAME_FX } from './BigName'
 import { useBack } from '../lib/back'
 import { SocialPreviews } from './SocialPreview'
 import { AnimatePresence, motion } from 'motion/react'
@@ -9,7 +10,7 @@ import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, 
 import { Avatar, Name, Sheet, TitleTag, RoleBadges, confetti } from './kit'
 import { BadgeShelf } from './Badges'
 import { ReportSheet } from './Support'
-import { item, shortPts, type Flair } from '../lib/shop'
+import { cardTheme, item, shortPts, type Flair } from '../lib/shop'
 import { NowPlayingLine } from './NowPlaying'
 import { sfx } from '../lib/sounds'
 import { Ico } from './icons'
@@ -139,6 +140,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const socials = (p.socials || []).filter((x) => x.handle)
   const ring = 2 * Math.PI * 52
   const style = p.card_style || 'default'
+  const theme = cardTheme(p.flair)
 
   // the holo card runs with React Bits HoloCard's own defaults; a bought holo style picks the foil pattern
   const holoKey = p.flair?.holo_fx?.replace('ho_', '') as HoloPreset | undefined
@@ -151,7 +153,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   )
 
   const front = (
-      <div className={'pcard style-' + style} style={{ ['--pc' as string]: p.color }}>
+      <div className={'pcard style-' + style + (theme ? ' themed' : '')} style={{ ['--pc' as string]: p.color, ...(theme ? { ['--ct1' as string]: theme[0], ['--ct2' as string]: theme[1] } : {}) }}>
         <CardFx flair={p.flair} />
         <ProfileFx flair={p.flair} />
         {p.flair?.header_fx && (
@@ -190,9 +192,13 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
             </motion.span>
           </motion.div>
           <div className="pc-names">
-            <h2>
-              <Name p={p} />
-            </h2>
+            {p.flair?.name_fx && BIG_NAME_FX.has(p.flair.name_fx) ? (
+              <BigName fx={p.flair.name_fx} text={p.display_name} photo={p.avatar_url} color={p.color} fallback={<h2><Name p={p} /></h2>} />
+            ) : (
+              <h2>
+                <Name p={p} />
+              </h2>
+            )}
             <RoleBadges p={p} size={58} />
             <TitleTag flair={p.flair} burst />
             <div className="sub">

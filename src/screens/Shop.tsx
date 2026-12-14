@@ -30,7 +30,7 @@ export function entranceBurst(glyph: string) {
 }
 
 const SLOT_GROUPS: { id: string; label: string; ids: string[] }[] = [
-  { id: 'pfp', label: '⭕ Avatar', ids: ['frame', 'avatar_fx'] },
+  { id: 'pfp', label: '⭕ Avatar', ids: ['frame', 'avatar_deco', 'avatar_fx'] },
   { id: 'name', label: '✨ Name & title', ids: ['name_color', 'name_fx', 'title'] },
   { id: 'card', label: '🪪 Profile card', ids: ['card_fx', 'header_fx', 'holo_fx', 'profile_fx'] },
   { id: 'rooms', label: '🚪 In rooms', ids: ['entrance', 'bubble'] }
@@ -261,10 +261,10 @@ function FlairShop() {
 
 function Swatch({ it, me, flair }: { it: ShopItem; me: NonNullable<ReturnType<typeof app.get>['me']>; flair: Flair }) {
   const f: Flair = { ...flair, [it.slot]: it.id }
-  if (it.slot === 'frame' || it.slot === 'avatar_fx')
+  if (it.slot === 'frame' || it.slot === 'avatar_fx' || it.slot === 'avatar_deco')
     return (
       <div className="shop-swatch">
-        <Avatar emoji={me.avatar} color={me.color} size={48} url={me.avatar_url} flair={it.slot === 'frame' ? { frame: it.id } : { avatar_fx: it.id, frame: flair.frame }} />
+        <Avatar emoji={me.avatar} color={me.color} size={48} url={me.avatar_url} flair={it.slot === 'frame' ? { frame: it.id } : it.slot === 'avatar_deco' ? { avatar_deco: it.id, frame: flair.frame } : { avatar_fx: it.id, frame: flair.frame }} />
       </div>
     )
   if (it.slot === 'name_color' || it.slot === 'name_fx')

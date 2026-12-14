@@ -2,10 +2,11 @@ import raw from './shop.json'
 import { createStore } from './store'
 import { sb } from './supabase'
 
-export type Slot = 'frame' | 'avatar_fx' | 'name_color' | 'name_fx' | 'title' | 'card_fx' | 'entrance' | 'bubble' | 'header_fx' | 'holo_fx' | 'profile_fx'
+export type Slot = 'frame' | 'avatar_fx' | 'name_color' | 'name_fx' | 'title' | 'card_fx' | 'entrance' | 'bubble' | 'header_fx' | 'holo_fx' | 'profile_fx' | 'avatar_deco'
 export type Tier = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
-export type ShopItem = { id: string; slot: Slot; name: string; price: number; tier: Tier; req_streak?: number; v?: string; anim?: string; glyphs?: string[] }
-export type Flair = Partial<Record<Slot, string>>
+export type ShopItem = { id: string; slot: Slot; name: string; price: number; tier: Tier; req_streak?: number; v?: string; anim?: string; glyphs?: string[]; ball?: boolean }
+/** card_theme: your own two card colors, "#rrggbb,#rrggbb" (free, set in the card editor) */
+export type Flair = Partial<Record<Slot | 'card_theme', string>>
 
 export const SHOP = raw as ShopItem[]
 const byId = new Map(SHOP.map((i) => [i.id, i]))
@@ -28,6 +29,7 @@ export async function loadShopLive() {
 export const SLOTS: { id: Slot; icon: string; name: string; desc: string }[] = [
   { id: 'frame', icon: '⭕', name: 'Frames', desc: 'A border around your picture' },
   { id: 'avatar_fx', icon: '💫', name: 'Avatar FX', desc: 'Make your picture move' },
+  { id: 'avatar_deco', icon: '🐱', name: 'Decorations', desc: 'Ears, halos, headsets and more on your picture' },
   { id: 'name_color', icon: '🎨', name: 'Name color', desc: 'Color your display name' },
   { id: 'name_fx', icon: '✨', name: 'Name FX', desc: 'Animate your display name' },
   { id: 'title', icon: '🏷️', name: 'Titles', desc: 'A tag under your name' },
@@ -73,4 +75,10 @@ export const bubbleBg = (f?: Flair | null) => item(f?.bubble)?.v
 export const entranceGlyph = (f?: Flair | null) => {
   const e = item(f?.entrance)
   return e ? e.glyphs?.[0] || '🎉' : null
+}
+
+/** your own card colors ("#rrggbb,#rrggbb" in flair.card_theme), or null */
+export function cardTheme(f?: Flair | null): [string, string] | null {
+  const m = /^(#[0-9a-f]{6}),(#[0-9a-f]{6})$/i.exec(f?.card_theme || '')
+  return m ? [m[1], m[2]] : null
 }

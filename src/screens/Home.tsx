@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CrystalBall from '../ui/CrystalBall'
 import { Bot as BotIcon, DoorOpen, Terminal } from 'lucide-react'
 import { myBot, botLevel, type Bot } from '../lib/commands'
 import { openBotRoom, openCmdBoard } from '../lib/brain/client'
@@ -49,6 +50,7 @@ export default function Home() {
   const [streak, setStreak] = useState(0)
   const [events, setEvents] = useState<Ev[]>([])
   const [create, setCreate] = useState(false)
+  const [ball, setBall] = useState(false)
   const [join, setJoin] = useState(false)
   const [scan, setScan] = useState(false)
   const [np, setNp] = useState(false)
@@ -107,6 +109,15 @@ export default function Home() {
       <WhatsNewCard />
       <IdeaNews />
       <DailyReward compact />
+      <button className="card row ballcard" onClick={() => setBall(true)} aria-label="Crystal ball daily spin">
+        <span className="ballcard-orb" aria-hidden />
+        <div className="grow" style={{ textAlign: 'left' }}>
+          <b>Crystal ball spin</b>
+          <div className="tiny sub">3 free spins a day for Aura, and a rare drop you can only get here</div>
+        </div>
+        <span className="chip small">Spin</span>
+      </button>
+      <CrystalBall open={ball} onClose={() => setBall(false)} start="spin" />
       {!me.has_login && (
         <div className="card row" style={{ gap: 12, borderColor: 'var(--accent)' }}>
           <Ico e="🔐" size={28} />
@@ -241,7 +252,7 @@ export default function Home() {
         )}
       </section>
 
-      <Vibes />
+      <Vibes scope="gang" limit={5} more={() => go('feed')} />
 
       {events.length > 0 && (
         <section>

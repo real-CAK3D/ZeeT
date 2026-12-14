@@ -69,6 +69,9 @@ export type ViewProps = {
   emotes?: React.MutableRefObject<Record<string, EmoteAt>>
   /** first-person D-pad: f = forward (+1) / back (-1), r = turn right (+1) / left (-1) */
   dpad?: React.MutableRefObject<{ f: number; r: number }>
+  /** first-person zoom, 1 = normal; pinch / wheel in first person change it through onZoom */
+  zoom?: React.MutableRefObject<number>
+  onZoom?: (z: number) => void
 }
 export type Pose = { id: string; x: number; z: number; yaw: number; pitch: number; at?: number }
 /** emotes from the emote wheel: how long each one lasts (ms) */
@@ -794,7 +797,7 @@ export default function BotRoomView(props: ViewProps) {
       walkTo: (p: { x: number; z: number }) => walkTo(p.x, p.z),
       /** live voice levels by user id (0..1) */
       voice: () => ({ ...(live.current.voice?.current || {}) }),
-      fpv: () => ({ on: fp.on, yaw: +fp.yaw.toFixed(2), pitch: +fp.pitch.toFixed(2), cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], headNy: +cur.ny.toFixed(2), bot: [+bot.x.toFixed(2), +bot.z.toFixed(2)], guests: [...agents.values()].map((a) => ({ id: a.id, x: +a.x.toFixed(2), z: +a.z.toFixed(2), ny: +a.cur.ny.toFixed(2), ctl: !!a.ctl })) }),
+      fpv: () => ({ on: fp.on, fov: +camera.fov.toFixed(1), yaw: +fp.yaw.toFixed(2), pitch: +fp.pitch.toFixed(2), cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], headNy: +cur.ny.toFixed(2), bot: [+bot.x.toFixed(2), +bot.z.toFixed(2)], guests: [...agents.values()].map((a) => ({ id: a.id, x: +a.x.toFixed(2), z: +a.z.toFixed(2), ny: +a.cur.ny.toFixed(2), ctl: !!a.ctl })) }),
       /** where an item shows on screen (tests tap it) */
       screen: (type: string) => { const b = Object.values(built).find((x) => x.item.type === type); if (!b) return null; const v = new THREE.Box3().setFromObject(b.group).getCenter(new THREE.Vector3()).project(camera); const r = renderer.domElement.getBoundingClientRect(); if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) return null; return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } },
       feed: (type: string) => { const s = spotOf(type); if (s) interrupt({ ...s, act: 'feed' }, performance.now()); return !!s },
@@ -878,6 +881,7 @@ export default function BotRoomView(props: ViewProps) {
     const tapRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }))
     tapRing.rotation.x = -Math.PI / 2; tapRing.position.y = 0.02; scene.add(tapRing)
     let tapAt = 0
+    let zoomAt = 0
     /** tap the floor: your bot walks there and hangs out a bit */
     const walkTo = (x: number, z: number) => {
       const now = performance.now()
@@ -917,7 +921,7 @@ export default function BotRoomView(props: ViewProps) {
       if (on !== fp.on) {
         fp.on = on; fp.cal = null
         if (mine) mine.rig.head.visible = !on
-        camera.fov = on ? 72 : 42; camera.updateProjectionMatrix()
+        camera.fov = on ? 72 / (live.current.zoom?.current || 1) : 42; camera.updateProjectionMatrix()
         if (on && mine) {
           fp.yaw = mine.yaw; fp.pitch = 0
           if (isHost()) { reset(); bot.spot = { x: bot.x, z: bot.z, yaw: bot.yaw, face: 0, act: 'look', item: '', seat: -1 }; arrive(now) }
@@ -927,6 +931,14 @@ export default function BotRoomView(props: ViewProps) {
       const ru = (now - tapAt) / 900
       ;(tapRing.material as THREE.MeshBasicMaterial).opacity = ru < 1 ? 0.8 * (1 - ru) : 0
       tapRing.scale.setScalar(1 + Math.min(1, ru) * 0.6)
+      if (on) {
+        // zoom: ease the lens toward 72deg / zoom
+        const want = 72 / Math.max(1, Math.min(8, live.current.zoom?.current || 1))
+        // time-based, so a slow phone gets there as fast as a quick one (about 0.3 s)
+        const k = 1 - Math.exp(-Math.min(250, now - (zoomAt || now)) / 90)
+        zoomAt = now
+        if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * (k || 0.18); camera.updateProjectionMatrix() }
+      }
       if (on && mine) {
         const o = live.current.fpvOri?.current
         // a flick keeps gliding after you let go, then slows down
@@ -976,6 +988,10 @@ export default function BotRoomView(props: ViewProps) {
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (drag.pinch && pointers.size === 2) {
         const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y)
+        if (live.current.fpv && live.current.zoom) {
+          const z = Math.min(8, Math.max(1, live.current.zoom.current * (d / drag.pinch)))
+          live.current.zoom.current = z; live.current.onZoom?.(z); drag.pinch = d; return
+        }
         orbit.r = Math.min(24, Math.max(4, orbit.r * (drag.pinch / d))); drag.pinch = d; return
       }
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 10) drag.moved = true
@@ -990,7 +1006,9 @@ export default function BotRoomView(props: ViewProps) {
         }
       } else if (live.current.fpv) {
         // drag to look: works on its own, or on top of the phone (it shifts where "ahead" is)
-        const dy = -(e.clientX - prev.x) * 0.006, dp = -(e.clientY - prev.y) * 0.005
+        // zoomed in, a drag turns less so you can aim at the TV or a clock
+        const zk = 1 / Math.max(1, live.current.zoom?.current || 1)
+        const dy = -(e.clientX - prev.x) * 0.006 * zk, dp = -(e.clientY - prev.y) * 0.005 * zk
         if (live.current.fpvOri?.current) { fp.cal = (fp.cal ?? 0) + dy; fp.pOff = Math.max(-1.2, Math.min(1.2, fp.pOff + dp)) }
         else { fp.yaw += dy; fp.pitch = Math.max(-1.1, Math.min(1.1, fp.pitch + dp)) }
         const ms = Math.max(8, performance.now() - (drag.t || performance.now() - 16)); drag.t = performance.now()
@@ -1027,7 +1045,13 @@ export default function BotRoomView(props: ViewProps) {
         }
       }
     }
-    const wheel = (e: WheelEvent) => { e.preventDefault(); orbit.r = Math.min(24, Math.max(4, orbit.r * (1 + Math.sign(e.deltaY) * 0.08))) }
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      if (live.current.fpv && live.current.zoom) {
+        const z = Math.min(8, Math.max(1, live.current.zoom.current * (e.deltaY > 0 ? 0.9 : 1.11)))
+        live.current.zoom.current = z; live.current.onZoom?.(z); return
+      }
+      orbit.r = Math.min(24, Math.max(4, orbit.r * (1 + Math.sign(e.deltaY) * 0.08))) }
     const cv = renderer.domElement
     cv.style.touchAction = 'none'
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up)

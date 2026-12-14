@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AppWindow, Armchair, ArrowLeft, BedDouble, Brain, Check, ChevronDown, ChevronUp, Circle, Clock, Coffee, Computer, DoorClosed, DoorOpen, Disc3, Fish, Footprints, Gamepad2, Guitar, Home, Image, Joystick, KeyRound, Lamp, LampFloor, Laptop, LibraryBig, Lightbulb, Lock, MapPin, MessageCircle, MessagesSquare, Monitor, Paintbrush, PcCase, Plus, Power, Refrigerator, RotateCw, Send, Sofa, Speaker, Sprout, Square, Table, Trash2, Tv, Undo2, Volume2, VolumeX, X, Zap,
-  Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, Bone, HandHeart, Eye, EyeOff, LocateFixed, Hand, ArrowUpFromLine, FaceGrinning, BicepsFlexed, HandsFolded, FaceSlightlySmiling, ListChecks, Trophy, ChevronLeft, ChevronRight, Mic, MicOff, PhoneOff, type LucideIcon } from 'lucide-react'
+  Bug, Bird, Candy, Cat, Dog, Turtle, Worm, Clover, Dumbbell, Egg, Flower, Flower2, Ghost, Gift, Heart, Leaf, Palette, PartyPopper, Snowflake, Sparkles, Sun, Telescope, TreePalm, TreePine, Shell, Droplet, Bone, HandHeart, Eye, EyeOff, LocateFixed, Hand, ArrowUpFromLine, FaceGrinning, BicepsFlexed, HandsFolded, FaceSlightlySmiling, ListChecks, Trophy, ChevronLeft, ChevronRight, Mic, MicOff, PhoneOff, type LucideIcon, ZoomIn, ZoomOut } from 'lucide-react'
 import { app, toast } from '../lib/app'
 import { sb, privateChannel } from '../lib/supabase'
 import { useBack } from '../lib/back'
@@ -265,6 +265,11 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
   const [fpv, setFpv] = useState(false)
   const fpvOri = useRef<{ a: number; b: number; g: number; o: number } | null>(null)
   const recenter = useRef<(() => void) | null>(null)
+  // first-person zoom (1x-8x): pinch, mouse wheel or the slider
+  const [zoom, setZoomS] = useState(1)
+  const zoomRef = useRef(1)
+  const setZoom = (z: number) => { const v = Math.min(8, Math.max(1, Math.round(z * 10) / 10)); zoomRef.current = v; setZoomS(v) }
+  useEffect(() => { if (!fpv) setZoom(1) }, [fpv])
   const dpad = useRef({ f: 0, r: 0 })
   const [sensor, setSensor] = useState<boolean | null>(null)
   useEffect(() => {
@@ -516,7 +521,7 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
           <View key={botColor + owner.style} layout={layout} botColor={botColor} botStyle={owner.style} socials={owner.socials} decorating={decor} selected={sel} onSelect={setSel}
             onMove={(id, x, z) => patch(id, { x, z })} onBotTap={() => { if (!decor) { care(); muse() } }} botMood={mine ? moodNow.mood : undefined} creaky={rusty} onAct={onAct} bubble={bubble} talking={!!say}
             grow={grow} tv={tv} tvEl={tvEl} onTv={setTvMode} guests={guests} guestEls={guestEls} onDoor={() => { roomSfx('door'); setPanel('door') }}
-            meId={me?.id} hostId={owner.id} fpv={fpv} fpvOri={fpvOri} recenterRef={recenter} poses={poses} onPose={onPose} emotes={emotes} dpad={dpad} voice={levels}
+            meId={me?.id} hostId={owner.id} fpv={fpv} fpvOri={fpvOri} recenterRef={recenter} zoom={zoomRef} onZoom={(z) => setZoomS(Math.round(z * 10) / 10)} poses={poses} onPose={onPose} emotes={emotes} dpad={dpad} voice={levels}
             doRef={doRef} onPetTap={(id, type, x, y) => setPetMenu({ id, type, x, y })} />
         </Suspense>
         <div ref={bubble} className={'botroom-bubble' + (say ? ' on' : '')} aria-live="polite">{say}</div>
@@ -529,6 +534,12 @@ function RoomInside({ owner, onClose, onLook }: { owner: Owner; onClose: () => v
             <div className="fpv-hint chip small"><Ico i={Eye} /> {sensor ? 'Move your phone or drag to look around' : 'Drag to look around'} · tap the floor or a thing, or use the pad</div>
             <button className="fpv-recenter btn ghost small" onClick={() => recenter.current?.()} aria-label="Look straight ahead"><Ico i={LocateFixed} /> Recenter</button>
             <div className="fpv-cross" aria-hidden />
+            <div className="fpv-zoom" role="group" aria-label="Zoom">
+              <button className="iconbtn" onClick={() => setZoom(zoomRef.current * 1.5)} aria-label="Zoom in"><Ico i={ZoomIn} /></button>
+              <input type="range" min={1} max={8} step={0.1} value={zoom} onChange={(e) => setZoom(+e.target.value)} aria-label="Zoom level" />
+              <button className="iconbtn" onClick={() => setZoom(zoomRef.current / 1.5)} aria-label="Zoom out"><Ico i={ZoomOut} /></button>
+              <button className="chip small fpv-zoom-val" onClick={() => setZoom(1)} aria-label="Reset zoom">{zoom.toFixed(1)}x</button>
+            </div>
             <div className="fpv-pad" role="group" aria-label="Walk and turn">
               {([['up', 'Walk forward', ChevronUp, { f: 1, r: 0 }], ['left', 'Turn left', ChevronLeft, { f: 0, r: -1 }], ['right', 'Turn right', ChevronRight, { f: 0, r: 1 }], ['down', 'Walk back', ChevronDown, { f: -1, r: 0 }]] as const).map(([k, label, ic, v]) => (
                 <button key={k} className={'fpv-pad-btn ' + k} aria-label={label}

@@ -224,5 +224,50 @@
   "parallax": 0.5,
   "pulseOnClick": true,
   "holdToGather": true
+ },
+ "hd_antigrav": {
+  "count": 700,
+  "magnetRadius": 9,
+  "ringRadius": 7,
+  "particleSize": 1.1,
+  "colors": [
+   "#b44dff",
+   "#ff4dd8",
+   "#31d8ff"
+  ],
+  "rotationSpeed": 0.4,
+  "autoAnimate": true,
+  "intro": true
+ },
+ "hd_terminal": {
+  "scale": 1.4,
+  "gridMul": [
+   2,
+   1
+  ],
+  "digitSize": 1.3,
+  "timeScale": 0.4,
+  "scanlineIntensity": 0.4,
+  "curvature": 0.15,
+  "tint": "#b44dff",
+  "glow": 0.8,
+  "glyphs": "characters",
+  "mouseReact": true,
+  "pageLoadAnimation": true,
+  "brightness": 1.1
+ },
+ "hd_letters": {
+  "glitchColors": [
+   "#b44dff",
+   "#31d8ff",
+   "#ff4dd8"
+  ],
+  "fontSize": 13,
+  "baseOpacity": 0.22,
+  "glitchAmount": 0.6,
+  "speed": 1,
+  "flow": 0.6,
+  "edgeFade": 0.08,
+  "cursorRadius": 110
  }
 }

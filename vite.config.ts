@@ -59,7 +59,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/version\.json/],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // role badge art is big; fetch it when first shown, then keep it
-        globIgnores: ['badges/**'],
+        globIgnores: ['badges/**', '**/roboto-flex-*'],
         runtimeCaching: [
           { urlPattern: /\/badges\/.*\.png$/, handler: 'CacheFirst', options: { cacheName: 'zeet-badges', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 } } }
         ],

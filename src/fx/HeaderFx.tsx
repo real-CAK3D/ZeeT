@@ -18,7 +18,10 @@ const FX: Record<string, Fx> = {
   hd_ghost: { load: () => import('./bits/GhostFibers') },
   hd_molten: { load: () => import('./bits/MoltenMetal') },
   hd_ferro: { load: () => import('./bits/Ferrofluid') },
-  hd_aero: { load: () => import('./bits/AeroShards') }
+  hd_aero: { load: () => import('./bits/AeroShards') },
+  hd_antigrav: { load: () => import('./bits/Antigravity') },
+  hd_terminal: { load: () => import('./bits/FaultyTerminal') },
+  hd_letters: { load: () => import('./bits/LetterGlitch') }
 }
 // the app's own animated backgrounds, sold as headers
 const SCENES: Record<string, string> = { hd_blobs: 'blobs', hd_stars: 'stars', hd_tide: 'waves', hd_grid: 'grid', hd_bubbles: 'bubbles' }

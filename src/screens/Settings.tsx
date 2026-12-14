@@ -1,4 +1,5 @@
 import { openZtsDocs, openStudio } from '../lib/zts/slash'
+import { cardTheme } from '../lib/shop'
 import { relayMonth } from '../call/ice'
 import { useEffect, useRef, useState } from 'react'
 import { WhatsNew } from '../ui/WhatsNew'
@@ -421,6 +422,7 @@ function CardEditor() {
           )
         })}
       </div>
+      <CardColors />
       <div className="small sub">Showcase up to 3 badges on your card</div>
       <div className="row wrap" style={{ gap: 6 }}>
         {earned.map((b) => {
@@ -1245,6 +1247,39 @@ function RelayUse() {
     <div className="tiny sub" style={{ marginTop: -4 }}>
       Relay used this month: {gb(u.bytes)} GB of {gb(u.cap)} GB.{' '}
       {full ? 'The relay is paused until next month, so calls only work when phones can connect directly.' : 'If it runs out, calls that need the relay stop until next month.'}
+    </div>
+  )
+}
+
+/** your own two card colors (like a profile theme): free for everyone */
+function CardColors() {
+  const me = app.use((x) => x.me)!
+  const cur = cardTheme(me.flair)
+  const [a, setA] = useState(cur?.[0] || '#b44dff')
+  const [b, setB] = useState(cur?.[1] || '#31d8ff')
+  const [busy, setBusy] = useState(false)
+  const save = async (v: string | null) => {
+    setBusy(true)
+    const { error } = await sb.rpc('zt_set_card_theme', { p_theme: v })
+    setBusy(false)
+    if (error) return toast('Could not save your colors', '⚠️')
+    await refreshMe()
+    toast(v ? 'Card colors saved' : 'Card colors reset', '🎨')
+  }
+  return (
+    <div className="card cardcolors">
+      <div className="row between">
+        <b>Card colors</b>
+        <div className="cardcolors-prev" style={{ background: `linear-gradient(135deg, ${a}, ${b})` }} aria-hidden />
+      </div>
+      <div className="small sub">Pick two colors for your profile card. Free for everyone.</div>
+      <div className="row" style={{ gap: 10, marginTop: 8 }}>
+        <label className="row small" style={{ gap: 6 }}><input type="color" value={a} onChange={(e) => setA(e.target.value)} aria-label="Card color 1" /> Top</label>
+        <label className="row small" style={{ gap: 6 }}><input type="color" value={b} onChange={(e) => setB(e.target.value)} aria-label="Card color 2" /> Bottom</label>
+        <span className="grow" />
+        {cur && <button className="btn sm ghost" disabled={busy} onClick={() => save(null)}>Reset</button>}
+        <button className="btn sm primary" disabled={busy} onClick={() => save(`${a},${b}`)}>Save colors</button>
+      </div>
     </div>
   )
 }

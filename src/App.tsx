@@ -33,6 +33,7 @@ import { LEGAL_VERSION } from './lib/legal'
 import { item } from './lib/shop'
 import Onboarding from './screens/Onboarding'
 import Home from './screens/Home'
+import Feed from './screens/Feed'
 import Rooms, { joinByCode, RoomDetail } from './screens/Rooms'
 import Chats from './screens/Chats'
 import Board from './screens/Board'
@@ -53,6 +54,7 @@ import { checkRinging } from './lib/calls'
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'home', icon: '🏠', label: 'Home' },
+  { id: 'feed', icon: '✨', label: 'Feed' },
   { id: 'rooms', icon: '🚪', label: 'Rooms' },
   { id: 'chats', icon: '💬', label: 'Chats' },
   { id: 'board', icon: '📌', label: 'Board' },
@@ -284,7 +286,7 @@ export default function App() {
   } else {
     const staff = isStaff(s.me.roles)
     const f = cfg.features
-    const Page = { home: Home, rooms: Rooms, chats: Chats, board: f.board ? Board : Home, friends: Friends, settings: Settings, progress: Progress, shop: f.shop ? Shop : Home, admin: staff ? Admin : Home }[s.tab]
+    const Page = { home: Home, feed: Feed, rooms: Rooms, chats: Chats, board: f.board ? Board : Home, friends: Friends, settings: Settings, progress: Progress, shop: f.shop ? Shop : Home, admin: staff ? Admin : Home }[s.tab]
     const tabs = TABS.filter((t) => t.id !== 'board' || f.board)
     content = (
       <div className="shell">
