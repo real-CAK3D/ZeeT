@@ -1,0 +1,3 @@
+insert into public.zt_updates (version, title, items) values
+('0.44.0', 'Swipe up for the gamer card', '[{"k":"new","t":"Swipe up on anyone''s profile card to pull up their gamer card. The ZeeT card is the main one, with their Exophase cards under it if they added any"},{"k":"new","t":"Live now playing on the ZeeT card: a green dot when they''re on right now, the game, what they''re doing in it and how long they''ve been at it. Streams and music show too"},{"k":"better","t":"If you linked Discord, ZeeT picks up the game''s rich presence (like the mode or map) and when you started"},{"k":"better","t":"The back of the card is back to just stats, tags, socials and badges, no cramming"}]')
+on conflict (version) do nothing;

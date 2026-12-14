@@ -89,6 +89,8 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const [flipped, setFlipped] = useState(false)
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
   const swiped = useRef(0)
+  const [gcOpen, setGcOpen] = useState(false)
+  const vswipe = useRef<{ x: number; y: number; ok: boolean } | null>(null)
   const anim = settings.use((x) => x.animations)
 
   const load = () => {
@@ -148,6 +150,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const holoKey = p.flair?.holo_fx?.replace('ho_', '') as HoloPreset | undefined
   const shine = shineSetting !== false
   const tune = holoTune(p.holo)
+  const hasGamerCard = p.zcard !== false || gamerCards(p).length > 0
   const flipBtn = (label: string) => (
     <button className="btn sm pc-flip" data-help="flip-card" onClick={() => { sfx('tick'); setFlipped((v) => !v) }}>
       ↻ {label}
@@ -307,6 +310,11 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         <div className="pc-fliprow">
           {flipBtn('Flip or swipe for stats, badges & gifts')}
         </div>
+        {hasGamerCard && (
+          <button className="pc-gcbtn" onClick={() => { sfx('tick'); setGcOpen(true) }} aria-label="Open gamer card">
+            <Ico e="⬆" /> <span>Swipe up for gamer card</span>
+          </button>
+        )}
       </div>
   )
 
@@ -387,26 +395,6 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     ) : (
                       <div className="tiny sub"><Ico e="🔒" /> Gamertags are visible to the gang</div>
                     ))}
-                  {(p.zcard !== false || gamerCards(p).length > 0) && (
-                    <div className="col" style={{ gap: 8 }}>
-                      <div className="label">Gamer card{p.zcard !== false && gamerCards(p).length ? 's' : ''}</div>
-                      {p.zcard !== false && <ZeetCard p={p} canSave={isMe} />}
-                      {gamerCards(p).map((g, i) => (
-                        <a
-                          key={g.id + i}
-                          className="gamercard-link"
-                          href={gamerCardLink(g)}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          aria-label={`${p.display_name}'s ${g.label ? g.label + ' ' : ''}Exophase gamer card. Opens Exophase`}
-                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.open(gamerCardLink(g), '_blank', 'noopener,noreferrer') }}
-                        >
-                          {g.label && <span className="gamercard-tag">{g.label}</span>}
-                          <img className="gamercard-img" src={gamerCardImg(g)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => ((e.currentTarget.parentElement as HTMLElement).style.display = 'none')} />
-                        </a>
-                      ))}
-                    </div>
-                  )}
                   {socials.length > 0 && (
                     <div>
                       <div className="label">Socials</div>
@@ -523,6 +511,21 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         // a swipe that ends over a button shouldn't also press it
         onClickCapture={(e) => { if (performance.now() - swiped.current < 500) { e.stopPropagation(); e.preventDefault() } }}
         onPointerCancel={() => { swipe.current = null }}
+        // swipe up on the front face opens the gamer card (only when the face isn't mid-scroll)
+        onTouchStart={(e) => {
+          const t = e.touches[0]
+          const face = (e.target as HTMLElement).closest('.pcard') as HTMLElement | null
+          const atEnd = !face || face.scrollHeight - face.scrollTop - face.clientHeight < 4
+          vswipe.current = { x: t.clientX, y: t.clientY, ok: !flipped && hasGamerCard && atEnd && e.touches.length === 1 }
+        }}
+        onTouchEnd={(e) => {
+          const s0 = vswipe.current
+          vswipe.current = null
+          const t = e.changedTouches[0]
+          if (!s0?.ok || !t) return
+          const dx = t.clientX - s0.x, dy = t.clientY - s0.y
+          if (dy < -70 && Math.abs(dy) > Math.abs(dx) * 1.5) { swiped.current = performance.now(); sfx('whoosh'); setGcOpen(true) }
+        }}
       >
         <HoloFlip
           front={front}
@@ -545,9 +548,44 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         {/* the holo switch lives in the card's lower-left corner */}
         <button className={'iconbtn pc-shine' + (shine ? ' on' : '')} onClick={() => settings.set({ holoShine: !shine })} aria-label={shine ? 'Turn holo shine off' : 'Turn holo shine on'} title="Holo shine"><Ico e="✨" /></button>
       </motion.div>
+      <GamerCardSheet open={gcOpen} onClose={() => setGcOpen(false)} p={p} isMe={isMe} onRefresh={load} />
       {!isMe && <GiftSheet open={giftOpen} onClose={() => setGiftOpen(false)} to={p} onSent={load} />}
       {!isMe && reportOpen && <ReportSheet target={p} onClose={() => setReportOpen(false)} />}
     </motion.div>
+  )
+}
+
+/** the gamer card panel: the ZeeT card first, then any Exophase cards. Refreshes while open so "now playing" stays live */
+function GamerCardSheet({ open, onClose, p, isMe, onRefresh }: { open: boolean; onClose: () => void; p: Profile; isMe: boolean; onRefresh: () => void }) {
+  useEffect(() => {
+    if (!open) return
+    onRefresh()
+    const t = setInterval(onRefresh, 30000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+  const ex = gamerCards(p)
+  return (
+    <Sheet open={open} onClose={onClose} title={`${p.display_name}'s gamer card`}>
+      <div className="col" style={{ gap: 12 }}>
+        {p.zcard !== false && <ZeetCard p={p} canSave={isMe} live />}
+        {ex.map((g, i) => (
+          <a
+            key={g.id + i}
+            className="gamercard-link"
+            href={gamerCardLink(g)}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label={`${p.display_name}'s ${g.label ? g.label + ' ' : ''}Exophase gamer card. Opens Exophase`}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.open(gamerCardLink(g), '_blank', 'noopener,noreferrer') }}
+          >
+            {g.label && <span className="gamercard-tag">{g.label}</span>}
+            <img className="gamercard-img" src={gamerCardImg(g)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => ((e.currentTarget.parentElement as HTMLElement).style.display = 'none')} />
+          </a>
+        ))}
+        {isMe && <div className="tiny sub center">Change what shows here in Settings, Profile, Gamer cards.</div>}
+      </div>
+    </Sheet>
   )
 }
 

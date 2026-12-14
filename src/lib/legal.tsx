@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.11'
+export const LEGAL_VERSION = '2026-12-14.12'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Game rich presence: if you linked Discord and show what you play, we now also save what you are doing in the game as Discord reports it (like the mode or map) and when you started, and show it on your gamer card with a live dot while you are online. Turn off showing your game in Settings any time.',
   'ZeeT gamer card: your profile card can show a ZeeT gamer card made from things already on your profile (name, username, avatar, level, top badges, gaming time, best streak, what you are playing, and the icons of the platforms and socials you added, not the tags themselves). You can turn it off in Settings. Save as picture makes the image on your device; we don\'t upload it.',
   'Gamer cards: you can add up to 3 Exophase gamer cards (each with a label like PSN or Xbox) to your profile. We save only each card\'s number, label and your Exophase username. The card picture loads from Exophase (card.exophase.com) when someone opens your profile card or your settings, so Exophase sees that a device asked for it, like any website does. Remove it any time in Settings.',
   'More phone notifications: gang requests, and new messages in room chats (turn them off in Settings, or per room with Alerts from this room). Like DM alerts, they say who and what kind ("sent a message"), never the message itself.',

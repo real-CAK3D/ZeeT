@@ -223,7 +223,12 @@ async function pollDiscord() {
   if (me.show_game && !steamGame && !manualFresh) {
     if (act) {
       const platform = DISCORD_PLATFORM[act.platform || 'desktop'] || 'PC'
-      if (!cur || cur.title !== act.name || cur.platform !== platform) patch.game = { title: act.name, platform, at: Date.now(), source: 'discord' }
+      // rich presence: what they're doing in the game, and when they started (Discord's own start time if it has one)
+      const detail = [act.details, act.state].filter((x: unknown) => typeof x === 'string' && x).join(' · ').slice(0, 80) || undefined
+      const started = Number(act.timestamps?.start) || 0
+      const same = cur && cur.title === act.name && cur.platform === platform
+      const at = started > 0 && started <= Date.now() ? started : same ? cur!.at : Date.now()
+      if (!same || cur!.detail !== detail || (started && cur!.at !== at)) patch.game = { title: act.name, platform, at, source: 'discord', ...(detail ? { detail } : {}) }
     } else if (cur?.source === 'discord') patch.game = null
   }
 

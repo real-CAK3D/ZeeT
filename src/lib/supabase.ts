@@ -101,7 +101,8 @@ export async function uploadImage(userId: string, kind: 'avatar' | 'header' | 'v
 }
 export type Listening = { track: string; artist: string; art?: string; url?: string; at: number; source: 'spotify' | 'manual' | 'discord' }
 export type Stream = { title: string; platform: string; url?: string; at: number; source: 'manual' | 'discord' }
-export type Game = { title: string; platform: string; at: number; source: 'manual' | 'steam' | 'discord' }
+/** at = when they started playing; detail = rich presence from Discord ("Competitive · Dust II") */
+export type Game = { title: string; platform: string; at: number; source: 'manual' | 'steam' | 'discord'; detail?: string }
 
 export type Room = {
   id: string

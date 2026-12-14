@@ -360,7 +360,14 @@ html[data-compact='1'] h1 { font-size: 1.5em; margin: 0; }
 .zcard-stats > div { background: #0005; border-radius: 2.6cqw; padding: 1.6cqw 2.2cqw; display: flex; flex-direction: column; }
 .zcard-stats b { font-size: 4.6cqw; font-weight: 900; line-height: 1.1; }
 .zcard-stats small { font-size: 2.3cqw; opacity: .75; }
-.zcard-now { font-size: 2.8cqw; opacity: .9; display: flex; gap: 1cqw; align-items: center; position: absolute; left: 4.8%; right: 30%; bottom: 17.5%; }
+.zcard-now { display: flex; gap: 1.6cqw; align-items: center; position: absolute; left: 4.8%; right: 26%; bottom: 17.5%; font-size: 2.7cqw; min-width: 0; }
+.zcard-now.live { background: #0006; border-radius: 99px; padding: .5cqw 2.4cqw .5cqw 1.8cqw; right: auto; max-width: 70%; }
+.zcard-nowtxt { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.zcard-nowtxt b { font-size: 2.9cqw; }
+.zcard-nowtxt span { font-size: 2.3cqw; opacity: .8; }
+.zcard-dot { flex: none; width: 1.8cqw; height: 1.8cqw; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 0 #22c55eaa; animation: zcard-pulse 1.6s ease-out infinite; }
+@keyframes zcard-pulse { 70% { box-shadow: 0 0 0 1.6cqw #22c55e00; } 100% { box-shadow: 0 0 0 0 #22c55e00; } }
+@media (prefers-reduced-motion: reduce) { .zcard-dot { animation: none; } }
 .zcard-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
 .zcard-plats { display: flex; gap: 1.4cqw; align-items: center; flex-wrap: wrap; min-width: 0; }
 .zcard-ic { width: 6cqw; height: 6cqw; border-radius: 50%; display: grid; place-items: center; font-size: 3.2cqw; box-shadow: 0 0 0 .4cqw #fff3; }
@@ -674,6 +681,10 @@ html.helpmode [data-help]:not([data-help-ui]) { outline: 2px dashed color-mix(in
 .holo-flip[data-ready] .holo-flip__face--front .pc-header-art { display: none; }
 .holo-flip .pcard.style-holo::before { display: none; }
 .pc-fliprow { display: flex; justify-content: center; padding: 4px 16px 18px; }
+.pc-gcbtn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: -10px 0 0; padding: 4px 0 14px; background: none; border: 0; color: var(--sub); font-size: 12px; font-weight: 600; cursor: pointer; }
+.pc-gcbtn .ico { animation: gc-bob 1.8s ease-in-out infinite; }
+@keyframes gc-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .pc-gcbtn .ico { animation: none; } }
 .pc-flip { background: linear-gradient(110deg, color-mix(in srgb, var(--pc) 30%, var(--soft)), var(--soft)) !important; }
 .pc-backhead { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px; position: sticky; top: 0; z-index: 3 !important; background: var(--bg2); border-bottom: 1px solid var(--line); }
 .pc-back .pc-tabs { margin-top: 10px; }

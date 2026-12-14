@@ -424,7 +424,7 @@ function GamerCardEditor() {
         <input type="checkbox" checked={me.zcard !== false} onChange={async (e) => { await updateProfile({ zcard: e.target.checked }); await refreshMe() }} />
         <span>Show my ZeeT gamer card</span>
       </label>
-      <ZeetCard p={me} canSave />
+      <ZeetCard p={me} canSave live />
       <h3 style={{ margin: '14px 0 0', fontSize: 15 }}>Exophase cards ({cards.length}/{MAX_CARDS})</h3>
       <div className="tiny sub">
         Got trophies and achievements on Exophase? Add up to {MAX_CARDS} of their cards, like one for PSN, Xbox and Google Play. On exophase.com open your profile, then Gamercard, and copy any of the codes. Exophase decides what's on each card.

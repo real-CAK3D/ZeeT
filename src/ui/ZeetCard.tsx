@@ -1,7 +1,7 @@
 // The ZeeT gamer card: our own take on a gamer card, built from what's already on your profile
 // (level, title, badges, gaming hours, streak, what you're playing, the platforms you play on and your socials).
 // It shows on the back of your profile card, and you can save it as a picture to post anywhere.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Profile } from '../lib/supabase'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { BADGES, SOCIALS, TAG_PLATFORMS, iconUrl, titleFor } from '../lib/levels'
@@ -30,12 +30,39 @@ function cardData(p: Profile) {
     .map((s) => SOCIALS.find((x) => x.id === s.id))
     .filter((x): x is (typeof SOCIALS)[number] => !!x)
     .slice(0, 5)
-  const fresh = p.game && Date.now() - p.game.at < 6 * 3600e3
-  const playing = p.show_game !== false && p.game?.title ? `${fresh ? 'Playing' : 'Last played'} ${p.game.title}` : p.playing ? `Into ${p.playing}` : ''
-  return { lvl, pct, theme, earned, top, platforms, socials, playing, title: titleFor(lvl) }
+  const now = nowLine(p)
+  const playing = now ? `${now.head}${now.sub ? ' · ' + now.sub : ''}` : ''
+  return { lvl, pct, theme, earned, top, platforms, socials, playing, now, title: titleFor(lvl) }
 }
 
-export function ZeetCard({ p, canSave }: { p: Profile; canSave?: boolean }) {
+const dur = (ms: number) => {
+  const m = Math.max(1, Math.round(ms / 60000))
+  return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim() : `${Math.floor(m / 1440)}d`
+}
+/** the live "now playing" line: streaming beats gaming beats music. Live only while they're actually online */
+export function nowLine(p: Profile): { live: boolean; kind: 'stream' | 'game' | 'music' | 'last' | 'into'; head: string; sub?: string; url?: string } | null {
+  const t = Date.now()
+  const online = !!p.last_seen && t - Date.parse(p.last_seen) < 5 * 60e3
+  const fresh = (at?: number) => !!at && t - at < 6 * 3600e3
+  const st = p.show_streaming !== false && p.streaming && fresh(p.streaming.at) ? p.streaming : null
+  if (st) return { live: true, kind: 'stream', head: `Live on ${st.platform}`, sub: st.title, url: st.url }
+  const g = p.show_game !== false ? p.game : null
+  if (g?.title && online && fresh(g.at)) return { live: true, kind: 'game', head: `Playing ${g.title}`, sub: [g.detail, `for ${dur(t - g.at)}`, g.platform].filter(Boolean).join(' · ') }
+  const mu = p.show_listening && p.listening && fresh(p.listening.at) && online ? p.listening : null
+  if (mu) return { live: true, kind: 'music', head: `Listening to ${mu.track}`, sub: mu.artist, url: mu.url }
+  if (g?.title) return { live: false, kind: 'last', head: `Last played ${g.title}`, sub: `${dur(t - g.at)} ago` }
+  if (p.playing) return { live: false, kind: 'into', head: `Into ${p.playing}` }
+  return null
+}
+
+export function ZeetCard({ p, canSave, live }: { p: Profile; canSave?: boolean; live?: boolean }) {
+  // tick every 30s so "for 23m" keeps counting while the card is open
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!live) return
+    const i = setInterval(() => tick((n) => n + 1), 30000)
+    return () => clearInterval(i)
+  }, [live])
   const d = cardData(p)
   const [busy, setBusy] = useState(false)
   return (
@@ -87,7 +114,15 @@ export function ZeetCard({ p, canSave }: { p: Profile; canSave?: boolean }) {
           </div>
           <span className="zcard-brand">ZeeT</span>
         </div>
-        {d.playing && <div className="zcard-now ellipsis"><Ico e="🎮" /> {d.playing}</div>}
+        {d.now && (
+          <div className={'zcard-now' + (d.now.live ? ' live' : '')}>
+            {d.now.live ? <span className="zcard-dot" aria-label="Live now" /> : <Ico e={d.now.kind === 'into' ? '🎮' : '⏱'} />}
+            <div className="zcard-nowtxt">
+              <b className="ellipsis">{d.now.head}</b>
+              {d.now.sub && <span className="ellipsis">{d.now.sub}</span>}
+            </div>
+          </div>
+        )}
       </div>
       {canSave && (
         <button
