@@ -19,7 +19,7 @@ export default function Progress() {
   const s = app.use()
   const me = s.me!
   const [daily, setDaily] = useState<Daily | null>(null)
-  const [board, setBoard] = useState<'xp' | 'streak' | 'workout' | 'study' | 'flex'>('xp')
+  const [board, setBoard] = useState<'xp' | 'aura' | 'streak' | 'workout' | 'study' | 'flex'>('xp')
   const [giftTo, setGiftTo] = useState<Profile | null>(null)
   const [view, setView] = useState<'progress' | 'stats'>('progress')
   const [scope, setScope] = useState<'friends' | 'everyone'>('friends')
@@ -36,8 +36,9 @@ export default function Progress() {
     loadDaily()
     refreshMe()
     sb.rpc('zt_my_invites').then(({ data }) => setInvites((data as Invitee[]) || []))
+    void import('../lib/app').then((m) => (m.loadFriends(), m.refreshMe()))
   }, [])
-  const col = { xp: 'xp', streak: 'active_streak', workout: 'mins_workout', study: 'mins_study', flex: 'flair_value' }[board]
+  const col = { xp: 'xp', aura: 'points', streak: 'active_streak', workout: 'mins_workout', study: 'mins_study', flex: 'flair_value' }[board]
   useEffect(() => {
     if (scope !== 'everyone') return
     sb.from('zt_profiles').select('*').is('banned_at', null).eq('ghost', false).order(col, { ascending: false }).limit(50).then(({ data }) => setEveryone((data as Profile[]) || []))
@@ -62,7 +63,7 @@ export default function Progress() {
   }
 
   const crew: Profile[] = [me, ...s.friends.filter((f) => f.status === 'accepted').map((f) => f.profile)]
-  const key = { xp: (p: Profile) => p.xp, streak: (p: Profile) => p.active_streak, workout: (p: Profile) => p.mins_workout, study: (p: Profile) => p.mins_study, flex: (p: Profile) => p.flair_value || 0 }[board]
+  const key = { xp: (p: Profile) => p.xp, aura: (p: Profile) => p.points, streak: (p: Profile) => p.active_streak, workout: (p: Profile) => p.mins_workout, study: (p: Profile) => p.mins_study, flex: (p: Profile) => p.flair_value || 0 }[board]
   const ranked = scope === 'everyone' ? everyone : [...crew].sort((a, b) => key(b) - key(a))
   const inviteLink = `${APP_URL}/f/${me.friend_code}`
 
@@ -184,9 +185,9 @@ export default function Progress() {
         </div>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
           <div className="seg">
-            {(['xp', 'streak', 'workout', 'study', 'flex'] as const).map((b) => (
-              <button key={b} className={board === b ? 'on' : ''} aria-label={{ xp: 'XP', streak: 'Streak', workout: 'Workout', study: 'Study', flex: 'Drip value' }[b]} onClick={() => setBoard(b)}>
-                {b === 'xp' ? 'XP' : <Ico e={b === 'streak' ? '🔥' : b === 'workout' ? '💪' : b === 'study' ? '📚' : '💎'} />}
+            {(['xp', 'aura', 'streak', 'workout', 'study', 'flex'] as const).map((b) => (
+              <button key={b} className={board === b ? 'on' : ''} aria-label={{ xp: 'XP', aura: 'Aura', streak: 'Streak', workout: 'Workout', study: 'Study', flex: 'Drip value' }[b]} onClick={() => setBoard(b)}>
+                {b === 'xp' ? 'XP' : <Ico e={b === 'aura' ? '✨' : b === 'streak' ? '🔥' : b === 'workout' ? '💪' : b === 'study' ? '📚' : '💎'} />}
               </button>
             ))}
           </div>
@@ -197,7 +198,7 @@ export default function Progress() {
               <span className="rank">{i < 3 ? <Ico e={['🥇', '🥈', '🥉'][i]} /> : i + 1}</span>
               <Avatar emoji={p.avatar} color={p.color} size={32} url={p.avatar_url} flair={p.flair} uid={p.id} />
               <span className="grow ellipsis"><Name p={p} /> <span className="tiny sub">L{levelFor(p.xp)}</span></span>
-              <b>{board === 'xp' ? p.xp.toLocaleString() : board === 'streak' ? p.active_streak + 'd' : board === 'flex' ? <><Ico e="🪙" /> {(p.flair_value || 0).toLocaleString()}</> : Math.round(key(p) / 6) / 10 + 'h'}</b>
+              <b>{board === 'xp' ? p.xp.toLocaleString() : board === 'aura' ? <><Ico e="✨" /> {p.points.toLocaleString()}</> : board === 'streak' ? p.active_streak + 'd' : board === 'flex' ? <><Ico e="🪙" /> {(p.flair_value || 0).toLocaleString()}</> : Math.round(key(p) / 6) / 10 + 'h'}</b>
               {p.id !== me.id && (
                 <button className="iconbtn sm" aria-label={'Gift ' + p.display_name} onClick={() => setGiftTo(p)}>
                   <Ico e="🎁" />

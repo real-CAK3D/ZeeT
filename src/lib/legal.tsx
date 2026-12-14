@@ -4,10 +4,12 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.4'
+export const LEGAL_VERSION = '2026-12-14.5'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Streaming status: you can show that you are live (title, platform and link), set by hand or picked up from Discord if you linked it. You can attach what you are playing, listening to or streaming to a vibe, and it is saved with that vibe. Discord apps you mark as "not a game" are saved so they stay hidden.',
+  'Camera rep counting in workout rooms runs only on your phone. The video is never sent or saved; only the rep count is shared with the room.',
   'The Feed: when you post a vibe you pick Everyone or My gang. Everyone means anyone with a ZeeT account can see it (text, mood, up to 4 photos, hearts and replies) until you delete it. Gang vibes stay with your gang. If a vibe gets reported 3 times it is hidden until staff check it, and staff can hide any vibe.',
   'Card colors and the crystal ball daily spin: we save the two colors you pick for your profile card, and how many times you spun the ball each day and what you won.',
   'Rule updates: you only tick the agree box once, when you join. When the rules change later, you get a note saying what changed (like this one) instead of having to accept again. Keeping on using ZeeT means you agree to the new version.',
@@ -191,6 +193,9 @@ export function Privacy() {
         </li>
         <li>
           <b>Vibes and the Feed:</b> what you post (text, mood, background, up to 4 photos), who you picked to see it (Everyone on ZeeT, or only your gang), hearts and replies, and reports. A vibe set to Everyone can be seen, hearted and replied to by anyone with a ZeeT account until you delete it. 3 reports hide a vibe until staff check it.
+        </li>
+        <li>
+          <b>Streaming and live status:</b> if you set one (or Discord shows you streaming), the stream title, platform and link, shown to the gang the same way as what you play or listen to. A live status you add to a vibe is saved with that vibe. Discord apps you hide as "not a game" are saved on your profile.
         </li>
         <li>
           <b>Card colors and daily spins:</b> the two colors you pick for your profile card, and how many crystal ball spins you used each day and what you won.

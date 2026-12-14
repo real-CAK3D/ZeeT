@@ -164,6 +164,11 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         <div className={'pc-header' + (p.flair?.header_fx ? ' has-fx' : '')} style={p.header_url && !p.flair?.header_fx ? { backgroundImage: `url(${p.header_url})` } : undefined}>
           {!p.flair?.header_fx && !p.header_url && <div className="pc-header-art" />}
           <button className="iconbtn pc-close" onClick={onClose} aria-label="Close">✕</button>
+          {!isMe && (
+            <button className="iconbtn pc-report" onClick={() => setReportOpen(true)} data-help="report" aria-label={'Report ' + p.display_name} title="Report">
+              <Ico e="🚩" />
+            </button>
+          )}
           {p.active_streak > 1 && (
             <motion.div className="pc-streak" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.35, type: 'spring' }}>
               <Ico e="🔥" /> {p.active_streak}
@@ -219,7 +224,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
         )}
         <StatusLine p={p} className="pc-status" />
         <div style={{ padding: '0 16px' }}>
-          <NowPlayingLine p={p} />
+          <NowPlayingLine p={p} noStatus />
         </div>
 
         {topBadges.length > 0 && (
@@ -283,9 +288,6 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                   <Ico e="👉" /> Nudge
                 </button>
               )}
-              <button className="btn sm ghost" onClick={() => setReportOpen(true)} data-help="report">
-                <Ico e="🚩" /> Report
-              </button>
               {!friendRow && (
                 <button
                   className="btn sm"

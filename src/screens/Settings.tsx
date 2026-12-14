@@ -547,9 +547,6 @@ function LookSec() {
       <Row title="Sounds" desc="Join sounds, message pings, aura and robot sounds, soundboard">
         <Toggle on={s.sounds} onChange={(v) => settings.set({ sounds: v })} />
       </Row>
-      <Row title="Tap sounds" desc="A soft click when you tap buttons">
-        <Toggle on={s.sounds && s.tapSounds !== false} onChange={(v) => settings.set({ tapSounds: v })} />
-      </Row>
       <Row title="Compact mode" desc="Tighter spacing so more fits on screen">
         <Toggle on={s.compact} onChange={(v) => settings.set({ compact: v })} />
       </Row>
@@ -576,6 +573,9 @@ function LookSec() {
       <Row title="Levels on video tiles"><Toggle on={s.showLevelsOnTiles} onChange={(v) => settings.set({ showLevelsOnTiles: v })} /></Row>
       <Row title="Holo shine" desc="The rainbow foil on profile cards. Turn it off if it's distracting">
         <Toggle on={s.holoShine !== false} onChange={(v) => settings.set({ holoShine: v })} />
+      </Row>
+      <Row title="Tap sound" desc="The soft click when you tap a button. Still hear a click with this off? That's your phone's own Touch sounds setting">
+        <Toggle on={s.sounds && s.tapSounds !== false} onChange={(v) => settings.set(v ? { tapSounds: true, sounds: true } : { tapSounds: false })} />
       </Row>
       <Row title="Tap effects" desc="A little burst wherever you tap (not when you swipe or scroll)">
         <Toggle on={s.clickSparks !== false} onChange={(v) => settings.set({ clickSparks: v })} />

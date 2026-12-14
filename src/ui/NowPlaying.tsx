@@ -2,21 +2,31 @@ import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import type { Profile } from '../lib/supabase'
 import { app, updateProfile, toast } from '../lib/app'
-import { GAMES, PLATFORMS, PLATFORM_ICON, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, checkSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, type LanyardCheck } from '../lib/nowplaying'
+import { GAMES, PLATFORMS, PLATFORM_ICON, STREAM_PLATFORMS, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, checkSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, type LanyardCheck } from '../lib/nowplaying'
 import { Sheet, Toggle } from './kit'
 import { Ico } from './icons'
-import { Check } from 'lucide-react'
+import { Check, Radio } from 'lucide-react'
 import { StatusLine } from './StatusEditor'
 
 /** small "now playing" lines under a friend */
-export function NowPlayingLine({ p, compact }: { p: Profile; compact?: boolean }) {
+export function NowPlayingLine({ p, compact, noStatus }: { p: Profile; compact?: boolean; noStatus?: boolean }) {
   const fresh = (at?: number) => at && Date.now() - at < 6 * 3600 * 1000
   const music = p.show_listening && p.listening && fresh(p.listening.at) ? p.listening : null
   const game = p.show_game && p.game && fresh(p.game.at) ? p.game : null
-  if (!music && !game) return <StatusLine p={p} className="tiny" />
+  const stream = p.show_streaming !== false && p.streaming && fresh(p.streaming.at) ? p.streaming : null
+  if (!music && !game && !stream) return noStatus ? null : <StatusLine p={p} className="tiny" />
   return (
     <div className="col" style={{ gap: 3 }}>
-      <StatusLine p={p} className="tiny" fallback={false} />
+      {!noStatus && <StatusLine p={p} className="tiny" fallback={false} />}
+      {stream && (
+        <a className="row tiny np-live" href={stream.url} target="_blank" rel="noreferrer" style={{ gap: 6 }} onClick={(e) => !stream.url && e.preventDefault()}>
+          <span className="live-dot" aria-hidden /> <b>LIVE</b>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {stream.title}
+            {!compact && <span className="sub"> · {stream.platform}</span>}
+          </span>
+        </a>
+      )}
       {music && (
         <a className="row tiny" href={music.url} target="_blank" rel="noreferrer" style={{ color: 'var(--text)', textDecoration: 'none', gap: 6 }} onClick={(e) => !music.url && e.preventDefault()}>
           {music.art ? <img src={music.art} alt="" style={{ width: 18, height: 18, borderRadius: 4 }} /> : <span><Ico e="🎵" /></span>}
@@ -42,6 +52,16 @@ export function NowPlayingLine({ p, compact }: { p: Profile; compact?: boolean }
       )}
     </div>
   )
+}
+
+/** what someone is doing right now (fresh, and only what they chose to show) */
+export function liveNow(p: Profile) {
+  const fresh = (at?: number) => !!at && Date.now() - at < 6 * 3600 * 1000
+  return {
+    music: p.show_listening && p.listening && fresh(p.listening.at) ? { track: p.listening.track, artist: p.listening.artist, art: p.listening.art, url: p.listening.url } : null,
+    game: p.show_game && p.game && fresh(p.game.at) ? { title: p.game.title, platform: p.game.platform } : null,
+    stream: p.show_streaming !== false && p.streaming && fresh(p.streaming.at) ? { title: p.streaming.title, platform: p.streaming.platform, url: p.streaming.url } : null
+  }
 }
 
 /** a fold-open setup walkthrough */
@@ -156,7 +176,10 @@ function DiscordGuide({ music }: { music?: boolean }) {
 /** edit my music + game status */
 export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: () => void }) {
   const me = app.use((s) => s.me)!
-  const [tab, setTab] = useState<'game' | 'music'>('game')
+  const [tab, setTab] = useState<'game' | 'music' | 'live'>('game')
+  const [stTitle, setStTitle] = useState(me?.streaming?.title || '')
+  const [stPlat, setStPlat] = useState(me?.streaming?.platform || 'Twitch')
+  const [stUrl, setStUrl] = useState(me?.streaming?.url || '')
   const [q, setQ] = useState('')
   const [platform, setPlatform] = useState(me?.game?.platform || 'PC')
   const [track, setTrack] = useState('')
@@ -184,17 +207,64 @@ export function NowPlayingEditor({ open, onClose }: { open: boolean; onClose: ()
         <button className={'chip' + (tab === 'music' ? ' on' : '')} onClick={() => setTab('music')}>
           <Ico e="🎵" /> Music
         </button>
+        <button className={'chip' + (tab === 'live' ? ' on' : '')} onClick={() => setTab('live')}>
+          <Ico i={Radio} /> Streaming
+        </button>
       </div>
-      {tab === 'game' ? (
+      {tab === 'live' ? (
+        <div className="col">
+          {me.streaming && (
+            <div className="card row between" style={{ padding: 12 }}>
+              <span><span className="live-dot" aria-hidden /> <b>{me.streaming.title}</b> <span className="sub small">· {me.streaming.platform}</span></span>
+              <button className="btn sm" onClick={() => updateProfile({ streaming: null })}>End</button>
+            </div>
+          )}
+          <div className="tabs">
+            {STREAM_PLATFORMS.map((p) => (
+              <button key={p} className={'chip' + (stPlat === p ? ' on' : '')} onClick={() => setStPlat(p)}>{p}</button>
+            ))}
+          </div>
+          <input className="in" placeholder="What are you streaming?" maxLength={120} value={stTitle} onChange={(e) => setStTitle(e.target.value)} />
+          <input className="in" placeholder="Link to your stream (https://…)" maxLength={300} value={stUrl} onChange={(e) => setStUrl(e.target.value.trim())} inputMode="url" />
+          <button
+            className="btn primary"
+            disabled={!stTitle.trim() || (!!stUrl && !/^https:\/\/\S+$/.test(stUrl))}
+            onClick={() => {
+              updateProfile({ streaming: { title: stTitle.trim(), platform: stPlat, url: stUrl || undefined, at: Date.now(), source: 'manual' } })
+              toast('You are live. Go off', '🔴')
+              onClose()
+            }}
+          >
+            <Ico i={Radio} /> Go live
+          </button>
+          <div className="tiny sub">If you stream through Discord's "Streaming" status (Twitch or YouTube), it shows up by itself once Discord is linked under Game.</div>
+          <div className="setrow">
+            <span className="grow">Show my stream to the gang</span>
+            <Toggle on={me.show_streaming !== false} onChange={(v) => updateProfile({ show_streaming: v })} />
+          </div>
+        </div>
+      ) : tab === 'game' ? (
         <div className="col">
           {me.game && (
             <div className="card row between" style={{ padding: 12 }}>
               <span>
                 <Ico e={PLATFORM_ICON[me.game.platform]} /> <b>{me.game.title}</b> <span className="sub small">· {me.game.platform}</span>
               </span>
-              <button className="btn sm" onClick={() => updateProfile({ game: null })}>
-                Stop
-              </button>
+              <span className="row" style={{ gap: 6 }}>
+                {me.game.source === 'discord' && (
+                  <button className="btn sm ghost" title="Discord says you're playing this, but it's an app, not a game" onClick={() => { updateProfile({ np_ignore: [...new Set([...(me.np_ignore || []), me.game!.title])].slice(-50), game: null }); toast(`Got it, ${me.game!.title} won't show as a game`, '🙈') }}>
+                    Not a game? Hide it
+                  </button>
+                )}
+                <button className="btn sm" onClick={() => updateProfile({ game: null })}>
+                  Stop
+                </button>
+              </span>
+            </div>
+          )}
+          {!!me.np_ignore?.length && (
+            <div className="tiny sub">
+              Hidden Discord apps: {me.np_ignore.join(', ')} · <button className="linkbtn" onClick={() => updateProfile({ np_ignore: [] })}>show them again</button>
             </div>
           )}
           <div className="tabs">

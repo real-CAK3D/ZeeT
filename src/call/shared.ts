@@ -21,6 +21,8 @@ export type Shared = {
   roll: Roll
   ready: Ready
   reps: Record<string, number>
+  /** how each person's count was made: by their camera, or tapped (honor system) */
+  repsBy?: Record<string, 'cam' | 'tap'>
   groups: Record<string, string> | null // breakout rooms: uid -> group name
   spotlight: string | null
   focus: boolean
@@ -64,7 +66,7 @@ export type Action =
   | { t: 'roll/set'; roll: Roll }
   | { t: 'ready/start'; ready: Ready }
   | { t: 'ready/yes'; id: string; uid: string }
-  | { t: 'reps/set'; uid: string; count: number }
+  | { t: 'reps/set'; uid: string; count: number; by?: 'cam' | 'tap' }
   | { t: 'groups/set'; groups: Record<string, string> | null }
   | { t: 'spotlight/set'; uid: string | null }
   | { t: 'focus/set'; on: boolean }
@@ -110,7 +112,12 @@ export function reduce(s: Shared, a: Action): Shared {
     case 'ready/yes':
       return s.ready && s.ready.id === a.id && !s.ready.yes.includes(a.uid) ? { ...s, ready: { ...s.ready, yes: [...s.ready.yes, a.uid] } } : s
     case 'reps/set':
-      return { ...s, reps: { ...s.reps, [a.uid]: a.count } }
+      return {
+        ...s,
+        reps: { ...s.reps, [a.uid]: a.count },
+        // a reset clears the mark; any tapped rep makes the whole count "tapped"
+        repsBy: { ...(s.repsBy || {}), [a.uid]: a.count === 0 ? 'cam' : a.by === 'tap' || s.repsBy?.[a.uid] === 'tap' ? 'tap' : a.by || 'tap' }
+      }
     case 'groups/set':
       return { ...s, groups: a.groups }
     case 'spotlight/set':

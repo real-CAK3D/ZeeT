@@ -207,15 +207,17 @@ export async function checkDiscord(id: string): Promise<LanyardCheck> {
 let discordIdle = 0
 async function pollDiscord() {
   const me = app.get().me
-  if (!me?.discord_id || (!me.show_game && !me.show_listening)) return
+  if (!me?.discord_id || (!me.show_game && !me.show_listening && me.show_streaming === false)) return
   const r = await fetch('https://api.lanyard.rest/v1/users/' + me.discord_id).catch(() => null)
   const j = r?.ok ? await r.json().catch(() => null) : null
   if (!j?.success) return
   const d = j.data
-  const patch: { game?: any; listening?: any } = {}
+  const patch: { game?: any; listening?: any; streaming?: any } = {}
 
   // game: Steam (if it sees one) wins; a hand-set game stays for 20 minutes
-  const act = (d.activities || []).find((a: any) => a.type === 0)
+  // skip Discord apps you said aren't games (like a work timer)
+  const ignore = new Set((me.np_ignore || []).map((x) => x.toLowerCase()))
+  const act = (d.activities || []).find((a: any) => a.type === 0 && !ignore.has(String(a.name).toLowerCase()) && !ignore.has(String(a.application_id)))
   const cur = me.game
   const manualFresh = cur?.source === 'manual' && Date.now() - cur.at < 20 * 60 * 1000
   if (me.show_game && !steamGame && !manualFresh) {
@@ -223,6 +225,18 @@ async function pollDiscord() {
       const platform = DISCORD_PLATFORM[act.platform || 'desktop'] || 'PC'
       if (!cur || cur.title !== act.name || cur.platform !== platform) patch.game = { title: act.name, platform, at: Date.now(), source: 'discord' }
     } else if (cur?.source === 'discord') patch.game = null
+  }
+
+  // streaming: Discord's "Streaming" activity (Twitch / YouTube link)
+  if (me.show_streaming !== false) {
+    const st = (d.activities || []).find((a: any) => a.type === 1)
+    const cs = me.streaming
+    if (st) {
+      const url = typeof st.url === 'string' && st.url.startsWith('https://') ? st.url : undefined
+      const platform = /youtube/i.test(url || st.name) ? 'YouTube' : /twitch/i.test(url || st.name) ? 'Twitch' : st.name || 'Live'
+      const title = String(st.details || st.state || 'Live now').slice(0, 120)
+      if (!cs || cs.title !== title || cs.url !== url) patch.streaming = { title, platform, url, at: Date.now(), source: 'discord' }
+    } else if (cs?.source === 'discord') patch.streaming = null
   }
 
   // music: only when Spotify isn't linked directly
@@ -251,6 +265,7 @@ export function startNowPlaying() {
   setInterval(() => !document.hidden && pollDiscord(), 30000)
 }
 
+export const STREAM_PLATFORMS = ['Twitch', 'YouTube', 'TikTok', 'Kick', 'Other']
 export const PLATFORMS = ['PC', 'Steam', 'PlayStation', 'Xbox', 'Nintendo Switch', 'Mobile', 'Roblox', 'Epic Games', 'Battle.net', 'VR', 'Browser', 'Other']
 export const PLATFORM_ICON: Record<string, string> = {
   PC: '🖥️', Steam: '🚂', PlayStation: '🎮', Xbox: '❎', 'Nintendo Switch': '🍄', Mobile: '📱', Roblox: '🧱', 'Epic Games': '⚡', 'Battle.net': '⚔️', VR: '🥽', Browser: '🌐', Other: '🕹️'

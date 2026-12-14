@@ -332,7 +332,7 @@ export class RoomSession {
       }, 150)
     )
     // attendance/XP every 5 minutes
-    this.timers.push(window.setInterval(() => this.logTime(), 300000))
+    this.timers.push(window.setInterval(() => this.logTime(), 60000))
     // server-side temp mute expiry + kicks
     this.timers.push(
       window.setInterval(async () => {

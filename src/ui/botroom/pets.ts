@@ -375,18 +375,28 @@ function aquarium(g: THREE.Group, x: PetCtx, reef: boolean) {
   const bx = reef ? W / 2 - 0.08 : 0.47, bz = reef ? -D / 2 + 0.06 : -0.16
   // the fish
   const looks: FishLook[] = reef ? [FISH.clown(), FISH.clown(), FISH.tang(), FISH.ytang(), FISH.chromis(), FISH.chromis(), FISH.chromis(), FISH.chromis()] : [FISH.neon(), FISH.neon(), FISH.neon(), FISH.neon(), FISH.neon(), FISH.neon(), FISH.angel(), FISH.betta(accent)]
-  const fish = looks.map((lk, k) => { const f = makeFish(lk, k); f.p.set((k / looks.length - 0.5) * W * 0.6, (floor + top) / 2, 0); g.add(f.g); return f })
+  const fish = looks.map((lk, k) => { const f = makeFish(lk, k); f.p.set((Math.random() - 0.5) * W * 0.7, floor + 0.1 + Math.random() * (top - floor - 0.2), (Math.random() - 0.5) * D * 0.6); f.yaw = Math.random() * Math.PI * 2; g.add(f.g); return f })
   const box = { x: W / 2 - 0.08, y0: floor + 0.06, y1: top - 0.035, z: D / 2 - 0.07 }
   const tgt = V()
+  // every fish wanders on its own: picks a spot somewhere in the tank, swims there, sometimes hangs a moment,
+  // then picks another. Clownfish stay home by their anemone. (They used to share one path and swam in a line.)
+  const wander = fish.map((f) => ({ to: V((Math.random() * 2 - 1) * box.x, box.y0 + Math.random() * (box.y1 - box.y0), (Math.random() * 2 - 1) * box.z), until: 0, speed: 0.6 + Math.random() * 0.6 }))
   const home = (f: Fish, t: number) => {
-    const k = f.k, s = t / 1000, mid = (box.y0 + box.y1) / 2, hy = (box.y1 - box.y0) / 2
-    if (!reef && k < 6) { const o = [[0, 0, 0], [0.05, 0.02, 0.03], [-0.04, 0.03, -0.03], [0.07, -0.02, -0.02], [-0.06, -0.025, 0.035], [0.02, 0.045, -0.05]][k]; return tgt.set(Math.sin(s / 6.5) * box.x * 0.8 + o[0], mid + Math.sin(s / 4.1) * hy * 0.5 + o[1], Math.sin(s / 5.3) * box.z * 0.7 + o[2]) }
-    if (!reef && k === 6) return tgt.set(Math.sin(s / 11 + 2) * box.x * 0.6, mid + Math.sin(s / 7) * hy * 0.3, Math.cos(s / 9) * box.z * 0.6)
-    if (!reef) return tgt.set(Math.sin(s / 9 + 4) * box.x * 0.7, box.y1 - 0.06 + Math.sin(s / 5) * 0.03, Math.sin(s / 6.7 + 1) * box.z * 0.8)
-    if (k < 2) return tgt.set(0.32 + Math.sin(s / 2.2 + k * 3) * 0.08, floor + 0.14 + Math.sin(s / 1.7 + k) * 0.05, 0.06 + Math.cos(s / 2.6 + k * 3) * 0.07)
-    if (k === 2) return tgt.set(Math.sin(s / 8) * box.x * 0.85, mid + Math.sin(s / 5.5) * hy * 0.4, Math.sin(s / 6.1) * box.z * 0.8)
-    if (k === 3) return tgt.set(Math.sin(s / 9.5 + 2.5) * box.x * 0.8, mid + 0.05 + Math.sin(s / 4.4 + 1) * hy * 0.35, Math.cos(s / 7.2) * box.z * 0.7)
-    const o = (k - 4) * 1.7; return tgt.set(Math.sin(s / 7 + 0.3) * box.x * 0.6 + Math.sin(o) * 0.05, box.y1 - 0.12 + Math.cos(o) * 0.03, Math.cos(s / 6) * box.z * 0.6 + Math.cos(o) * 0.05)
+    const k = f.k, s = t / 1000
+    if (reef && k < 2) return tgt.set(0.32 + Math.sin(s / 2.2 + k * 3) * 0.08, floor + 0.14 + Math.sin(s / 1.7 + k) * 0.05, 0.06 + Math.cos(s / 2.6 + k * 3) * 0.07)
+    const w = wander[k]
+    if (f.p.distanceTo(w.to) < 0.06 && !w.until) w.until = t + (Math.random() < 0.35 ? 600 + Math.random() * 1800 : 0)
+    if (w.until && t > w.until) {
+      // the betta / surface fish like the top; the rest go anywhere
+      const topper = !reef && k === fish.length - 1
+      w.to.set((Math.random() * 2 - 1) * box.x * 0.95, topper ? box.y1 - 0.05 - Math.random() * 0.08 : box.y0 + Math.random() * (box.y1 - box.y0), (Math.random() * 2 - 1) * box.z * 0.9)
+      w.until = 0
+      w.speed = 0.6 + Math.random() * 0.6
+    }
+    tgt.copy(w.to)
+    // don't stack on top of each other
+    for (const o of fish) if (o !== f) { const dx = f.p.x - o.p.x, dy = f.p.y - o.p.y, dz = f.p.z - o.p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 < 0.01 && d2 > 1e-6) { tgt.x += dx * 2; tgt.y += dy * 2; tgt.z += dz * 2 } }
+    return tgt
   }
   const feeder = flakeFeeder(g, 18, top - 0.004, (r) => V((r() - 0.5) * W * 0.5, 0, (r() - 0.5) * D * 0.5))
   let last = 0
@@ -399,7 +409,7 @@ function aquarium(g: THREE.Group, x: PetCtx, reef: boolean) {
     for (const f of fish) {
       const food = feeding ? feeder.nearest(f.p) : null
       if (food) { swim(f, food.pos, dt, t, 0.28, box); if (food.d < 0.03) food.eat() }
-      else swim(f, home(f, t), dt, t, f.len < 0.08 ? 0.16 : 0.11, box)
+      else swim(f, home(f, t), dt, t, (f.len < 0.08 ? 0.16 : 0.11) * (reef && f.k < 2 ? 1 : wander[f.k].speed), box)
     }
   }
 }

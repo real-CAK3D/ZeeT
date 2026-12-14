@@ -280,6 +280,8 @@ html[data-compact='1'] h1 { font-size: 1.5em; margin: 0; }
 .pc-header-art { position: absolute; inset: 0; background: radial-gradient(circle at 20% 30%, var(--pc), transparent 60%), radial-gradient(circle at 80% 70%, var(--accent2), transparent 60%), var(--bg); animation: drift 12s ease-in-out infinite alternate; }
 @keyframes drift { to { transform: scale(1.25) rotate(4deg); } }
 .pc-close { position: absolute; top: 10px; right: 10px; background: #0006 !important; color: #fff; }
+.pc-report { position: absolute; top: 10px; right: 56px; background: #0006 !important; color: #fff; opacity: .75; }
+.pc-report:hover { opacity: 1; }
 .pc-streak { position: absolute; top: 12px; left: 12px; background: #0008; color: #fff; padding: 4px 10px; border-radius: 999px; font-weight: 900; font-size: .9em; }
 .pc-id { display: flex; gap: 12px; align-items: flex-end; padding: 0 16px; margin-top: -48px; position: relative; }
 .pc-ava { position: relative; width: 112px; height: 112px; display: grid; place-items: center; flex-shrink: 0; }
@@ -417,7 +419,7 @@ html[data-anim='0'] .avatar, html[data-anim='0'] .avatar::after, html[data-anim=
 .tier-mythic { color: #fb7185; box-shadow: 0 0 10px #f43f5e66; }
 
 .cardfx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; z-index: 0; }
-.pcard > *:not(.cardfx):not(.pc-close) { position: relative; z-index: 1; }
+.pcard > *:not(.cardfx):not(.pc-close):not(.pc-report) { position: relative; z-index: 1; }
 .cardfx-cf_aurora { background: linear-gradient(120deg, #22c55e33, #06b6d455, #a855f744, #22c55e33); background-size: 300% 300%; animation: aurora 9s ease-in-out infinite; }
 @keyframes aurora { 50% { background-position: 100% 50%; } }
 .cardfx-cf_matrix { background: repeating-linear-gradient(90deg, transparent 0 14px, #22c55e18 14px 16px), linear-gradient(#22c55e22 1px, transparent 1px) 0 0 / 100% 10px; animation: matrix 1.2s linear infinite; }
@@ -1933,3 +1935,13 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .vibe-thumb .iconbtn { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; min-width: 0; background: #000a; color: #fff; }
 .vibe-aud { align-self: flex-start; }
 .vibe-aud button, .feed .seg button { display: inline-flex; align-items: center; gap: 5px; }
+.repcam-meter { position: relative; width: 10px; height: 110px; border-radius: 6px; background: var(--soft); }
+.repcam-meter i { position: absolute; left: -4px; width: 18px; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--accent); transition: top .08s linear; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff2e4d; box-shadow: 0 0 0 0 #ff2e4d88; animation: livepulse 1.4s infinite; vertical-align: middle; }
+@keyframes livepulse { 0% { box-shadow: 0 0 0 0 #ff2e4d88; } 70% { box-shadow: 0 0 0 7px #ff2e4d00; } 100% { box-shadow: 0 0 0 0 #ff2e4d00; } }
+.np-live { color: var(--text); text-decoration: none; }
+.np-live b { color: #ff2e4d; letter-spacing: .04em; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.vibe-live { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.vibe-live .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; color: var(--text); gap: 5px; }
+.vibe-live .chip img { width: 18px; height: 18px; border-radius: 4px; }

@@ -35,17 +35,51 @@ export async function loadRoomChat(roomId: string, limit = 100): Promise<LocalMs
   return msgs
 }
 
-/** live new messages in a room; returns a stop function */
+/** live new messages in a room; returns a stop function.
+ * Phones drop the live connection while the app is in the background, so whenever the app comes back
+ * (visible again, back online, or the channel reconnects) it pulls what it missed and hands each one to onMsg. */
 export function watchRoomChat(roomId: string, onMsg: (m: LocalMsg) => void) {
+  const seen = new Set<string>()
+  const give = (m: LocalMsg) => {
+    if (seen.has(m.id)) return
+    seen.add(m.id)
+    onMsg(m)
+  }
+  let joined = false
+  let catching = false
+  const catchUp = async () => {
+    if (catching) return
+    catching = true
+    try {
+      for (const m of await loadRoomChat(roomId, 60)) give(m)
+    } finally {
+      catching = false
+    }
+  }
+  void loadRoomChat(roomId, 60).then((l) => l.forEach((m) => seen.add(m.id)))
   const ch = sb
     .channel('zt-roomchat-' + roomId + '-' + Math.random().toString(36).slice(2, 7))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'zt_room_msgs', filter: 'room_id=eq.' + roomId }, (p) => {
       const m = fromRow(p.new as Row)
       addMsg(m)
-      onMsg(m)
+      give(m)
     })
-    .subscribe()
-  return () => void sb.removeChannel(ch)
+    .subscribe((status) => {
+      if (status !== 'SUBSCRIBED') return
+      if (joined) void catchUp() // a reconnect: fill the gap
+      joined = true
+    })
+  const vis = () => document.visibilityState === 'visible' && void catchUp()
+  const online = () => void catchUp()
+  document.addEventListener('visibilitychange', vis)
+  window.addEventListener('online', online)
+  window.addEventListener('focus', online)
+  return () => {
+    document.removeEventListener('visibilitychange', vis)
+    window.removeEventListener('online', online)
+    window.removeEventListener('focus', online)
+    void sb.removeChannel(ch)
+  }
 }
 
 /** save a message in the room. Returns a reason when it was refused. */

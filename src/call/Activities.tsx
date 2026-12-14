@@ -9,7 +9,8 @@ import { roleRank } from '../lib/supabase'
 import { PollView, confetti, useNow } from '../ui/kit'
 import { fmt } from './PreJoin'
 import { Ico, iconize } from '../ui/icons'
-import { Play, Pause, RotateCcw, X, Eraser, Trash2, Save, Rewind, FastForward, Coins } from 'lucide-react'
+import { Play, Pause, RotateCcw, X, Eraser, Trash2, Save, Rewind, FastForward, Coins, Camera, CameraOff } from 'lucide-react'
+import { startRepCam } from './repcam'
 
 // ======================= TIMER (pomodoro / HIIT / countdown) =======================
 const PRESETS: { name: string; icon: string; kind: 'pomodoro' | 'interval' | 'countdown'; phases: Phase[]; rounds: number }[] = [
@@ -119,6 +120,7 @@ function TimerPanel({ ses }: { ses: RoomSession }) {
 }
 
 // ======================= WORKOUT: reps + ready check =======================
+const NO_MARKS: Record<string, 'cam' | 'tap'> = {}
 function WorkoutPanel({ ses }: { ses: RoomSession }) {
   const reps = ses.shared.use((s) => s.reps)
   const ready = ses.shared.use((s) => s.ready)
@@ -127,6 +129,7 @@ function WorkoutPanel({ ses }: { ses: RoomSession }) {
   const names: Record<string, string> = { [me.id]: 'You' }
   Object.values(peers).forEach((p) => (names[p.uid] = `${p.avatar} ${p.name}`))
   const mine = reps[me.id] || 0
+  const repsBy = ses.shared.use((s) => s.repsBy) || NO_MARKS
   const board = Object.entries(reps).sort((a, b) => b[1] - a[1])
   const everyone = [me.id, ...Object.values(peers).map((p) => p.uid)]
   const allReady = ready && everyone.every((u) => ready.yes.includes(u))
@@ -158,33 +161,67 @@ function WorkoutPanel({ ses }: { ses: RoomSession }) {
         <button className="btn" onClick={() => ses.dispatch({ t: 'ready/start', ready: { id: uid(), by: me.id, yes: [me.id], at: Date.now() } })}>Start a vibe check ("everyone ready?")</button>
       )}
       <h3><Ico e="🔢" /> Rep counter</h3>
-      <div className="row" style={{ justifyContent: 'center', gap: 16 }}>
-        <button className="iconbtn" style={{ width: 54, height: 54 }} onClick={() => ses.dispatch({ t: 'reps/set', uid: me.id, count: Math.max(0, mine - 1) })}>−</button>
-        <motion.button
-          key={mine}
-          initial={{ scale: 1.25 }}
-          animate={{ scale: 1 }}
-          className="cbtn on"
-          style={{ width: 110, height: 110, fontSize: 40, fontWeight: 900 }}
-          onClick={() => {
-            ses.dispatch({ t: 'reps/set', uid: me.id, count: mine + 1 })
-            vibrate(20)
-            if ((mine + 1) % 10 === 0) confetti({ count: 30 })
-          }}
-        >
-          {mine}
-        </motion.button>
-        <button className="iconbtn" style={{ width: 54, height: 54 }} onClick={() => ses.dispatch({ t: 'reps/set', uid: me.id, count: 0 })} aria-label="Reset my count"><Ico i={RotateCcw} /></button>
-      </div>
+      <RepCounter ses={ses} mine={mine} />
       <AnimatePresence>
         {board.map(([u, n], i) => (
           <motion.div key={u} layout className="row between small" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <span>{['🥇', '🥈', '🥉'][i] ? <Ico e={['🥇', '🥈', '🥉'][i]} /> : i + 1} {names[u] || 'Someone'}</span>
-            <b>{n}</b>
+            <span className="row" style={{ gap: 6 }}>
+              {repsBy[u] === 'cam' && n > 0 ? <span className="chip small on" title="Counted by their camera"><Ico i={Camera} size={12} /> camera</span> : n > 0 ? <span className="chip small" title="Tapped in by hand, honor system">tapped</span> : null}
+              <b>{n}</b>
+            </span>
           </motion.div>
         ))}
       </AnimatePresence>
       {board.length > 0 && <button className="btn sm" onClick={() => Object.keys(reps).forEach((u) => ses.dispatch({ t: 'reps/set', uid: u, count: 0 }))}>Reset everyone</button>}
+    </div>
+  )
+}
+
+/** your count: the camera counts for you (marked "camera"), or tap by hand (marked "tapped", max ~2 a second) */
+function RepCounter({ ses, mine }: { ses: RoomSession; mine: number }) {
+  const me = ses.meProfile
+  const cam = ses.store.use((s) => s.localCam)
+  const [auto, setAuto] = useState(false)
+  const [lvl, setLvl] = useState<{ y: number; on: boolean }>({ y: 0.5, on: false })
+  const count = useRef(mine)
+  count.current = mine
+  const lastTap = useRef(0)
+  useEffect(() => {
+    if (!auto || !cam) return
+    return startRepCam(cam, () => {
+      const n = count.current + 1
+      count.current = n
+      ses.dispatch({ t: 'reps/set', uid: me.id, count: n, by: 'cam' })
+      vibrate(20)
+      sfx('tick')
+      if (n % 10 === 0) confetti({ count: 30 })
+    }, (y, on) => setLvl({ y, on }))
+  }, [auto, cam])
+  useEffect(() => {
+    if (!cam) setAuto(false)
+  }, [cam])
+  const tap = () => {
+    const now = Date.now()
+    if (now - lastTap.current < 450) return
+    lastTap.current = now
+    ses.dispatch({ t: 'reps/set', uid: me.id, count: mine + 1, by: 'tap' })
+    vibrate(20)
+    if ((mine + 1) % 10 === 0) confetti({ count: 30 })
+  }
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <div className="row" style={{ justifyContent: 'center', gap: 16 }}>
+        <motion.button key={mine} initial={{ scale: 1.25 }} animate={{ scale: 1 }} className="cbtn on" style={{ width: 110, height: 110, fontSize: 40, fontWeight: 900 }} onClick={auto ? undefined : tap} aria-label={auto ? mine + ' reps, counted by camera' : 'Add a rep'}>
+          {mine}
+        </motion.button>
+        {auto && <div className="repcam-meter" aria-hidden><i style={{ top: lvl.y * 100 + '%', opacity: lvl.on ? 1 : 0.3 }} /></div>}
+        <button className="iconbtn" style={{ width: 54, height: 54 }} onClick={() => ses.dispatch({ t: 'reps/set', uid: me.id, count: 0 })} aria-label="Reset my count"><Ico i={RotateCcw} /></button>
+      </div>
+      <button className={'btn' + (auto ? ' primary' : '')} disabled={!cam} onClick={() => setAuto((a) => !a)}>
+        <Ico i={auto ? CameraOff : Camera} /> {!cam ? 'Turn your camera on to let it count for you' : auto ? 'Stop camera counting' : 'Let my camera count'}
+      </button>
+      <div className="tiny sub center">{auto ? 'Get your whole body in frame and move up and down. It counts on your phone, nothing gets recorded.' : 'Tapped reps say "tapped" on the board. Camera-counted ones say "camera".'}</div>
     </div>
   )
 }

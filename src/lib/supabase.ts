@@ -32,6 +32,11 @@ export type Profile = {
   steam_id: string | null
   show_listening: boolean
   show_game: boolean
+  /** live on Twitch / YouTube / TikTok… (from Discord or set by hand) */
+  streaming?: Stream | null
+  show_streaming?: boolean
+  /** Discord apps this person said aren't games */
+  np_ignore?: string[]
   avatar_url: string | null
   header_url: string | null
   about: string
@@ -84,6 +89,7 @@ export async function uploadImage(userId: string, kind: 'avatar' | 'header' | 'v
   return sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl
 }
 export type Listening = { track: string; artist: string; art?: string; url?: string; at: number; source: 'spotify' | 'manual' | 'discord' }
+export type Stream = { title: string; platform: string; url?: string; at: number; source: 'manual' | 'discord' }
 export type Game = { title: string; platform: string; at: number; source: 'manual' | 'steam' | 'discord' }
 
 export type Room = {

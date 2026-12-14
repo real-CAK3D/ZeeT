@@ -9,9 +9,12 @@ import { can } from '../lib/roles'
 import { HERO_STYLES } from '../lib/theme'
 import { Avatar, Name, compressImage, timeAgo, openProfile } from './kit'
 import { Ico } from './icons'
+import { liveNow } from './NowPlaying'
+import { PLATFORM_ICON } from '../lib/nowplaying'
 
-type Vibe = { id: string; user_id: string; text: string; mood: string | null; bg: string | null; image_url: string | null; images: string[] | null; audience: 'gang' | 'public'; hidden: boolean; like_count: number; reply_count: number; created_at: string; zt_profiles: Profile }
+type Vibe = { id: string; user_id: string; text: string; mood: string | null; bg: string | null; image_url: string | null; images: string[] | null; live: Live | null; audience: 'gang' | 'public'; hidden: boolean; like_count: number; reply_count: number; created_at: string; zt_profiles: Profile }
 type Reply = { id: string; vibe_id: string; user_id: string; text: string; created_at: string; zt_profiles: Profile }
+type Live = ReturnType<typeof liveNow>
 export type VibeScope = 'everyone' | 'gang' | 'mine'
 
 const MOODS = ['😎', '🥳', '😴', '🤯', '😤', '🥲', '💀', '🔥', '💅', '🎮', '📚', '🏀', '🎧', '🍕', '💪', '🫠']
@@ -178,8 +181,28 @@ function VibeCard({ v, i, me, liked, onLike, onGone, onChange }: { v: Vibe; i: n
         </div>
       )}
       {pics.length > 0 && <Photos pics={pics} onDouble={() => onLike('on')} />}
+      {v.live && <LiveRow live={v.live} />}
       <VibeActions v={v} liked={liked} onLike={() => onLike()} me={me} />
     </motion.article>
+  )
+}
+
+/** "live on Twitch", "playing X", "listening to Y", saved with the vibe */
+function LiveRow({ live }: { live: Live }) {
+  return (
+    <div className="vibe-live">
+      {live.stream && (
+        <a className="chip" href={live.stream.url} target="_blank" rel="noreferrer" onClick={(e) => !live.stream?.url && e.preventDefault()}>
+          <span className="live-dot" aria-hidden /> <b>LIVE</b> {live.stream.title} <span className="sub">· {live.stream.platform}</span>
+        </a>
+      )}
+      {live.game && <span className="chip"><Ico e={PLATFORM_ICON[live.game.platform] || '🎮'} /> Playing <b>{live.game.title}</b></span>}
+      {live.music && (
+        <a className="chip" href={live.music.url} target="_blank" rel="noreferrer" onClick={(e) => !live.music?.url && e.preventDefault()}>
+          {live.music.art ? <img src={live.music.art} alt="" /> : <Ico e="🎵" />} <b>{live.music.track}</b>{live.music.artist && <span className="sub"> · {live.music.artist}</span>}
+        </a>
+      )}
+    </div>
   )
 }
 
@@ -229,6 +252,8 @@ function Composer({ me, onPosted, audience: start }: { me: Profile; onPosted: ()
   const [bg, setBg] = useState<string | null>(null)
   const [imgs, setImgs] = useState<{ blob: Blob; url: string }[]>([])
   const [audience, setAudience] = useState(start)
+  const now = liveNow(me)
+  const [attach, setAttach] = useState<{ music: boolean; game: boolean; stream: boolean }>({ music: false, game: false, stream: false })
   const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const reset = () => {
@@ -238,14 +263,17 @@ function Composer({ me, onPosted, audience: start }: { me: Profile; onPosted: ()
     imgs.forEach((i) => URL.revokeObjectURL(i.url))
     setImgs([])
     setAudience(start)
+    setAttach({ music: false, game: false, stream: false })
     setOpen(false)
   }
   const post = async () => {
-    if (!text.trim() && !imgs.length) return
     setBusy(true)
     try {
       const images = imgs.length ? await Promise.all(imgs.map((i) => uploadImage(me.id, 'vibe', i.blob))) : null
-      const { error } = await sb.from('zt_vibes').insert({ user_id: me.id, text: text.trim(), mood, bg: images ? null : bg, images, image_url: images?.[0] ?? null, audience })
+      const live = { music: attach.music ? now.music : null, game: attach.game ? now.game : null, stream: attach.stream ? now.stream : null }
+      const hasLive = !!(live.music || live.game || live.stream)
+      if (!text.trim() && !images && !hasLive) throw new Error('Add some words, a photo or a live status')
+      const { error } = await sb.from('zt_vibes').insert({ user_id: me.id, text: text.trim(), mood, bg: images ? null : bg, images, image_url: images?.[0] ?? null, audience, live: hasLive ? live : null })
       if (error) throw error
       toast(audience === 'public' ? 'Posted to the Feed. Ate.' : 'Vibe posted for the gang. Ate.', '✨')
       reset()
@@ -292,6 +320,14 @@ function Composer({ me, onPosted, audience: start }: { me: Profile; onPosted: ()
           ))}
         </div>
       )}
+      {(now.music || now.game || now.stream) && (
+        <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Add what you're doing now">
+          <span className="tiny sub">Add live:</span>
+          {now.stream && <button className={'chip' + (attach.stream ? ' on' : '')} aria-pressed={attach.stream} onClick={() => setAttach((a) => ({ ...a, stream: !a.stream }))}><span className="live-dot" aria-hidden /> Live: {now.stream.title}</button>}
+          {now.game && <button className={'chip' + (attach.game ? ' on' : '')} aria-pressed={attach.game} onClick={() => setAttach((a) => ({ ...a, game: !a.game }))}><Ico e={PLATFORM_ICON[now.game.platform] || '🎮'} /> Playing {now.game.title}</button>}
+          {now.music && <button className={'chip' + (attach.music ? ' on' : '')} aria-pressed={attach.music} onClick={() => setAttach((a) => ({ ...a, music: !a.music }))}><Ico e="🎵" /> {now.music.track}</button>}
+        </div>
+      )}
       <div className="row wrap" style={{ gap: 4 }} role="group" aria-label="Mood">
         {MOODS.map((m) => (
           <button key={m} className={'moodbtn' + (mood === m ? ' on' : '')} onClick={() => setMood(mood === m ? null : m)} aria-label={'Feeling ' + m}>{m}</button>
@@ -322,7 +358,7 @@ function Composer({ me, onPosted, audience: start }: { me: Profile; onPosted: ()
         <button className="btn" disabled={imgs.length >= MAX_PICS} onClick={() => file.current?.click()}><Ico i={ImagePlus} /> {imgs.length ? `${imgs.length}/${MAX_PICS}` : 'Photos'}</button>
         <span className="grow tiny sub" style={{ textAlign: 'right' }}>{text.length}/500</span>
         <button className="btn" onClick={reset}>Cancel</button>
-        <button className="btn primary" disabled={busy || (!text.trim() && !imgs.length)} onClick={post}>{busy ? 'Posting…' : 'Post'}</button>
+        <button className="btn primary" disabled={busy || (!text.trim() && !imgs.length && !attach.music && !attach.game && !attach.stream)} onClick={post}>{busy ? 'Posting…' : 'Post'}</button>
       </div>
     </motion.div>
   )
