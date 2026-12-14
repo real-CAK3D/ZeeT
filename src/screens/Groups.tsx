@@ -299,7 +299,7 @@ export function GroupDetail({ groupId, onClose }: { groupId: string; onClose: ()
 
       {tab === 'rooms' && (
         <div className="col" style={{ gap: 8 }}>
-          {gRooms.length === 0 && <div className="sub small">No rooms in this group yet.{admin && ' Attach one of yours below.'}</div>}
+          {gRooms.length === 0 && <div className="sub small">No rooms in this group yet, no cap.{admin && ' Attach one of yours below.'}</div>}
           {gRooms.map((r) => {
             const mine = s.rooms.find((x) => x.id === r.id)
             return (

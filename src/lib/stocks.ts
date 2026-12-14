@@ -1,7 +1,7 @@
 // The ZeeT Stock Exchange (ZSX): pretend companies, shares bought and sold with ZeeTCoin. Nothing here is real money.
 import { sb } from './supabase'
 
-export type Company = { ticker: string; name: string; blurb: string | null; owner_id: string | null; owner_name: string; price: number; open_price: number; high: number; low: number; volume: number; shares_out: number; created_at: string; house: boolean; sector: string | null; div_rate: number }
+export type Company = { ticker: string; name: string; blurb: string | null; owner_id: string | null; owner_name: string; price: number; open_price: number; high: number; low: number; volume: number; shares_out: number; created_at: string; house: boolean; sector: string | null; div_rate: number; for_sale?: boolean; sale_price?: number | null; sale_level?: number | null; halt_until?: string | null }
 export type Holding = { ticker: string; shares: number; cost: number }
 export type Candle = { t: string; o: number; h: number; l: number; c: number; v: number }
 export type Range = '1H' | '1D' | '1W' | '1M' | 'ALL'
@@ -12,11 +12,16 @@ export const OPEN_COST = 500
 export const depthOf = (c: Pick<Company, 'house' | 'ticker'>) => (c.house ? (c.ticker === 'MOON' ? 0.0003 : 0.0002) : 0.005)
 export const limitOf = (c: Pick<Company, 'house'>) => (c.house ? 500 : 100)
 const cents = (n: number) => Math.round(n * 100) / 100
-export function quote(c: Pick<Company, 'price' | 'house' | 'ticker'>, side: 'buy' | 'sell', shares: number) {
+/** how far a stock can move from the day's open before trading pauses for 15 minutes */
+export const dayLimits = (c: Pick<Company, 'house'>) => (c.house ? { up: 0.2, down: 0.2 } : { up: 1, down: 0.5 })
+export const isPaused = (c: Pick<Company, 'halt_until'>) => !!c.halt_until && new Date(c.halt_until).getTime() > Date.now()
+export function quote(c: Pick<Company, 'price' | 'house' | 'ticker'> & { open_price?: number }, side: 'buy' | 'sell', shares: number) {
   const d = depthOf(c)
+  const lim = dayLimits(c), o = c.open_price || c.price
+  const hi = Math.max(c.price, o * (1 + lim.up)), lo = Math.min(c.price, Math.max(1, o * (1 - lim.down)))
   let p = c.price, gross = 0
   for (let i = 0; i < shares; i++) {
-    if (side === 'buy') { gross += p; p *= 1 + d } else { p = Math.max(1, p / (1 + d)); gross += p }
+    if (side === 'buy') { gross += p; p = Math.min(hi, p * (1 + d)) } else { p = Math.max(lo, p / (1 + d)); gross += p }
   }
   const fee = cents(Math.max(0.01, gross * FEE))
   const total = side === 'buy' ? cents(gross) + fee : Math.max(0, cents(gross) - fee)
@@ -48,7 +53,7 @@ export const cleanTicker = (t: string) => t.toUpperCase().replace(/[^A-Z]/g, '')
 export async function loadBoard() {
   const { data, error } = await sb.rpc('zt_stock_board')
   if (error) throw error
-  return ((data as Company[]) || []).map((c) => ({ ...c, price: +c.price, open_price: +c.open_price, high: +c.high, low: +c.low, volume: +c.volume, shares_out: +c.shares_out, div_rate: +c.div_rate || 0 }))
+  return ((data as Company[]) || []).map((c) => ({ ...c, sale_price: c.sale_price == null ? null : +c.sale_price, price: +c.price, open_price: +c.open_price, high: +c.high, low: +c.low, volume: +c.volume, shares_out: +c.shares_out, div_rate: +c.div_rate || 0 }))
 }
 export async function loadHoldings(uid: string) {
   const { data } = await sb.from('zt_holdings').select('ticker,shares,cost').eq('user_id', uid)
@@ -59,7 +64,7 @@ export async function loadCandles(ticker: string, range: Range) {
   return ((data as Candle[]) || []).map((k) => ({ t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v }))
 }
 export type News = { ticker: string; headline: string; move: number; at: string }
-export type Tape = { ticker: string; side: 'buy' | 'sell' | 'ipo'; shares: number; price: number; at: string }
+export type Tape = { ticker: string; side: 'buy' | 'sell' | 'ipo' | 'buyout'; shares: number; price: number; at: string }
 export type Market = {
   idx: number; open: number; high: number; low: number; active: number; mood: number; at: string | null; up: number; down: number
   /** the market cycle: a bull run, bear vibes or chill, each lasting a few hours */
@@ -82,7 +87,7 @@ export async function loadMarket() {
 }
 export async function loadMyTrades(uid: string) {
   const { data } = await sb.from('zt_stock_trades').select('id,ticker,side,shares,price,total,at').eq('user_id', uid).order('at', { ascending: false }).limit(30)
-  return (data as { id: number; ticker: string; side: 'buy' | 'sell' | 'ipo' | 'div'; shares: number; price: number; total: number; at: string }[]) || []
+  return (data as { id: number; ticker: string; side: 'buy' | 'sell' | 'ipo' | 'div' | 'buyout'; shares: number; price: number; total: number; at: string }[]) || []
 }
 export async function openCompany(name: string, ticker: string, blurb: string) {
   const { data, error } = await sb.rpc('zt_open_company', { p_name: name, p_ticker: ticker, p_blurb: blurb })
@@ -113,6 +118,31 @@ export async function trade(ticker: string, side: 'buy' | 'sell', shares: number
   const { data, error } = await sb.rpc('zt_trade_stock', { p_ticker: ticker, p_side: side, p_shares: shares, p_expect: expect })
   if (error) throw error
   return data as { price: number; total: number; fee: number }
+}
+/** buyouts: level 8 to make an offer on a gang company, 12 for a big ZSX one. ZEET is never for sale.
+ * The coins are held while the owner decides; a no, a cancel or 3 days without an answer gives them back. */
+export const BUYOUT_LEVEL = { gang: 8, house: 12 }
+export const buyoutMin = (c: Pick<Company, 'house' | 'price' | 'sale_price'>) => (c.house ? Math.round((c.sale_price || 4000) * 0.5) : Math.max(250, Math.round(c.price * 50)))
+export type Buyout = { id: number; ticker: string; offer: number; status: 'pending' | 'accepted' | 'denied' | 'cancelled' | 'expired'; created_at: string; buyer_id: string; seller_id: string | null; buyer_name: string; seller_name: string; mine: boolean }
+export async function loadBuyouts() {
+  const { data } = await sb.rpc('zt_my_buyouts')
+  return ((data as Buyout[]) || []).map((b) => ({ ...b, offer: +b.offer }))
+}
+export async function offerBuyout(ticker: string, offer: number) {
+  const { error } = await sb.rpc('zt_buyout_offer', { p_ticker: ticker, p_offer: offer })
+  if (error) throw error
+}
+export async function answerBuyout(id: number, accept: boolean) {
+  const { error } = await sb.rpc('zt_buyout_answer', { p_id: id, p_accept: accept })
+  if (error) throw error
+}
+export async function cancelBuyout(id: number) {
+  const { error } = await sb.rpc('zt_buyout_cancel', { p_id: id })
+  if (error) throw error
+}
+export async function buyHouseCompany(ticker: string) {
+  const { error } = await sb.rpc('zt_buy_house_company', { p_ticker: ticker })
+  if (error) throw error
 }
 export async function nameIsClean(t: string) {
   const { data } = await sb.rpc('zt_clean_name', { t })

@@ -159,7 +159,7 @@ function GifTab({ onPick }: { onPick: (url: string) => void }) {
   return (
     <div className="gif-tab">
       <label className="gif-search"><Search size={16} /><input className="in" placeholder="Search KLIPY" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-      {!res ? <div className="tiny sub">Loading…</div> : res.error ? <div className="tiny sub">{res.error}</div> : (
+      {!res ? <div className="tiny sub">Cooking…</div> : res.error ? <div className="tiny sub">{res.error}</div> : (
         <div className="gif-grid">
           {res.gifs.map((g) => (
             <button key={g.id} className="gif-pick" onClick={() => onPick(g.url)} aria-label="Send GIF"><img src={g.preview} alt="" loading="lazy" /></button>

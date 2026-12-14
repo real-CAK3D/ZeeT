@@ -21,6 +21,7 @@ import Shop, { entranceBurst } from './screens/Shop'
 const Admin = lazy(() => import('./screens/Admin'))
 import { roles, config, isStaff } from './lib/roles'
 import { HelpButton, HelpBubble, Announcement } from './ui/Help'
+import { StatBar } from './ui/Wallet'
 import { syncPush, wirePushClicks } from './lib/push'
 import { BugButton, BugSheet } from './ui/BugReport'
 import { ButterflyWatch } from './ui/Ideas'
@@ -63,7 +64,7 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'friends', icon: '👯', label: 'Gang' }
 ]
 
-/** links from push notifications: /?dm=<friend id>, /?join=<room code> (room chat too), /?gang=1 (gang requests) */
+/** links from push notifications: /?dm=<friend id>, /?join=<room code> (room chat too), /?gang=1 (gang requests), /?zsx=<ticker> (buyouts) */
 function openFromUrl(href: string) {
   const u = new URL(href, location.origin)
   const dm = u.searchParams.get('dm')
@@ -80,9 +81,16 @@ function openFromUrl(href: string) {
   }
   const gang = u.searchParams.get('gang')
   if (gang) app.set({ tab: 'friends' })
+  const zsx = u.searchParams.get('zsx')
+  if (zsx && /^[A-Za-z]{3,4}$/.test(zsx)) {
+    sessionStorage.setItem('zeet:shop-mode', 'stocks')
+    sessionStorage.setItem('zeet:zsx-open', zsx)
+    app.set({ tab: 'shop' })
+    setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:zsx-open', { detail: zsx })), 600)
+  }
   const botroom = u.searchParams.get('botroom')
   if (botroom) setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { visit: botroom } })), app.get().userId ? 0 : 3000)
-  if ((dm || join || ticket || call || botroom || gang) && location.search) history.replaceState(null, '', '/')
+  if ((dm || join || ticket || call || botroom || gang || zsx) && location.search) history.replaceState(null, '', '/')
 }
 
 export default function App() {
@@ -244,6 +252,13 @@ export default function App() {
     window.addEventListener('zeet:open-room', open)
     const det = (e: Event) => setRoomDetail((e as CustomEvent).detail)
     window.addEventListener('zeet:room-detail', det)
+    // a room was deleted: close anything still showing it
+    const gone = (e: Event) => {
+      const id = (e as CustomEvent).detail as string
+      setRoomDetail((d) => (d === id ? null : d))
+      setRoomHome((r) => (r?.id === id ? null : r))
+    }
+    window.addEventListener('zeet:room-deleted', gone)
     const kicked = async (e: Event) => {
       const d = (e as CustomEvent).detail
       toast(`You were removed from the room${d?.by ? ' by ' + d.by : ''}`, '🚪')
@@ -262,6 +277,7 @@ export default function App() {
     return () => {
       window.removeEventListener('zeet:open-room', open)
       window.removeEventListener('zeet:room-detail', det)
+      window.removeEventListener('zeet:room-deleted', gone)
       window.removeEventListener('zeet:kicked', kicked)
       window.removeEventListener('zeet:join-call', joinCall)
     }
@@ -311,11 +327,12 @@ export default function App() {
           ))}
         </aside>
         <main className="main">
+          <StatBar />
           <Announcement />
           <RestrictionBanner me={s.me} />
           <AnimatePresence mode="wait">
             <motion.div key={s.tab} className="page" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
-              <Suspense fallback={<div className="card sub">Loading…</div>}>
+              <Suspense fallback={<div className="card sub">Cooking…</div>}>
                 <Page />
               </Suspense>
             </motion.div>

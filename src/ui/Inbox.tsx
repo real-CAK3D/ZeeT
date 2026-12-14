@@ -126,7 +126,7 @@ export function InboxSheet() {
           <button className="btn sm ghost" onClick={clear} disabled={!list?.length}><Ico i={Trash2} /> Clear</button>
         </div>
         {list === null ? (
-          <div className="sub small">Loading…</div>
+          <div className="sub small">Cooking…</div>
         ) : list.length === 0 ? (
           <div className="empty small sub">Nothing here yet. Gang requests, badges, gifts, replies, prizes and idea news land here.</div>
         ) : (

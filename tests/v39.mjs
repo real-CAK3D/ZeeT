@@ -86,7 +86,7 @@ try {
   await P.waitForTimeout(800)
 
   // ---------- wallet sheet ----------
-  await P.locator('.wallet-bar').first().click()
+  await P.locator('.statbar-cash').first().click()
   ok('wallet explains all three', (await P.locator('.wallet-row').count()) === 3)
   await P.screenshot({ path: OUT + '/A-4-wallet.png' })
   await P.keyboard.press('Escape')

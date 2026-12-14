@@ -49,7 +49,7 @@ function Board() {
       </div>
 
       {tab === 'board' && (
-        list === null ? <div className="sub">Loading the board…</div>
+        list === null ? <div className="sub">Cooking up the board…</div>
           : list.length === 0 ? <div className="sub">Nothing on the board yet. Be the first: share a command you made.</div>
           : list.map((c) => (
             <div key={c.id} className="cmdboard-row">
@@ -98,7 +98,7 @@ function Board() {
       )}
 
       {tab === 'review' && staff && (
-        list === null ? <div className="sub">Loading…</div>
+        list === null ? <div className="sub">Cooking…</div>
           : list.length === 0 ? <div className="sub">Nothing waiting. W.</div>
           : list.map((c) => (
             <div key={c.id} className="cmdboard-row">

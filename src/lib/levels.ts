@@ -69,7 +69,7 @@ export const BADGES: Badge[] = [
 ]
 export const TIER_COLOR = { bronze: '#cd7f32', silver: '#c0c7d1', gold: '#fbbf24', legend: '#e879f9' }
 
-export const TITLES = ['NPC', 'Regular', 'Homie', 'Gang member', 'Day one', 'Main character', 'Legend', 'Goated', 'Mythic', 'ZeeT Royalty']
+export const TITLES = ['Fresh spawn', 'Regular', 'Homie', 'Gang member', 'Day one', 'Main character', 'Legend', 'Goated', 'Mythic', 'ZeeT Royalty']
 export const titleFor = (lvl: number) => TITLES[Math.min(TITLES.length - 1, Math.floor((lvl - 1) / 3))]
 
 // platforms for gamertags; slug = simpleicons.org icon name
@@ -106,6 +106,20 @@ export const SOCIALS: { id: string; name: string; slug: string; color: string; u
   { id: 'pinterest', name: 'Pinterest', slug: 'pinterest', color: '#e60023', url: (h) => `https://pinterest.com/${h}` },
   { id: 'website', name: 'Website', slug: '', color: '#6366f1', url: (h) => (h.startsWith('http') ? h : `https://${h}`) }
 ]
+/** what people type into a social box, cleaned up: "@name", " name ", or a pasted profile link all become "name" */
+export function socialHandle(raw: string) {
+  let h = (raw || '').trim()
+  if (/^https?:\/\//i.test(h)) {
+    try {
+      const u = new URL(h)
+      const parts = u.pathname.split('/').filter(Boolean)
+      // keep full links for sites people paste whole (websites, Spotify); for the rest take the last part of the path
+      if (!/instagram|tiktok|youtube|twitch|x\.com|twitter|snapchat|soundcloud|github|threads|bsky|pinterest/i.test(u.hostname)) return h
+      h = parts[parts.length - 1] || ''
+    } catch { return h }
+  }
+  return h.replace(/^@+/, '').replace(/\s+/g, '')
+}
 export const iconUrl = (slug: string) => (slug ? `https://cdn.simpleicons.org/${slug}/white` : '')
 
 export const CARD_STYLES = [

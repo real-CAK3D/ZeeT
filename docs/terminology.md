@@ -28,6 +28,10 @@ what a button does.
 | Monthly pool | **The pot** | "Throw in the pot" |
 | Scratch-offs / Lotto | keep | |
 | Rooms, Chats, Board, Settings, Admin | keep | core nav stays plain |
+| Level 1-3 title (was NPC) | **Fresh spawn** | titles: Fresh spawn, Regular, Homie, Gang member, Day one, Main character, Legend, Goated, Mythic, ZeeT Royalty |
+| Loading… | **Cooking…** | "Cooking up the ZSX…" |
+| Company buyout | **Buyout** | "Take it" / "Nah, keep it"; news: "New boss just dropped", "Main character energy" |
+| Trading halt | **Paused** | plain on purpose: it's about money-ish rules |
 
 ## Flavour (success, empty, error, fun moments)
 

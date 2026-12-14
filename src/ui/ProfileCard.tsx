@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { sb, type Profile } from '../lib/supabase'
 import { app, toast, copyText, sendToUserLive, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
-import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, streakMult, titleFor } from '../lib/levels'
+import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, socialHandle, streakMult, titleFor } from '../lib/levels'
 import { Avatar, Name, Sheet, TitleTag, RoleBadges, confetti } from './kit'
 import { BadgeShelf } from './Badges'
 import { ReportSheet } from './Support'
@@ -124,7 +124,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   if (!p)
     return (
       <motion.div className="backdrop pcard-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-        <div className="pcard loading">Loading…</div>
+        <div className="pcard loading">Cooking…</div>
       </motion.div>
     )
 
@@ -392,10 +392,25 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                         {socials.map((x, i) => {
                           const so = SOCIALS.find((y) => y.id === x.id)
                           if (!so) return null
-                          const h = x.handle.replace(/^@/, '')
+                          const h = socialHandle(x.handle)
+                          if (!h) return null
+                          const url = so.url(h)
+                          const label = so.id === 'website' ? h.replace(/^https?:\/\//, '').replace(/\/$/, '') : '@' + h
                           return (
-                            <motion.a key={i} href={so.url(h)} target="_blank" rel="noreferrer noopener" className="pc-social" style={{ background: so.color }} title={so.name + ': ' + x.handle} whileHover={{ y: -3, scale: 1.08 }}>
-                              {so.slug ? <img src={iconUrl(so.slug)} alt={so.name} width={20} height={20} /> : <Ico e="🌐" />}
+                            <motion.a
+                              key={i}
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="pc-social"
+                              title={so.name + ': ' + label}
+                              aria-label={`${so.name}: ${label}`}
+                              whileTap={{ scale: 0.95 }}
+                              // open it ourselves: the card's swipe and tilt handlers must never eat this tap
+                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.open(url, '_blank', 'noopener,noreferrer') }}
+                            >
+                              <span className="pc-social-ic" style={{ background: so.color }}>{so.slug ? <img src={iconUrl(so.slug)} alt="" width={16} height={16} /> : <Ico e="🌐" />}</span>
+                              <span className="ellipsis">{label}</span>
                             </motion.a>
                           )
                         })}

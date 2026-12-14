@@ -1,7 +1,8 @@
 // Your three balances in one strip. Tap it to see what each one is for and to swap aura for ZeeTCoin.
 import { useState } from 'react'
 import { ArrowRightLeft } from 'lucide-react'
-import { app, toast, refreshMe } from '../lib/app'
+import { app, go, toast, refreshMe } from '../lib/app'
+import { levelFor, xpForLevel } from '../lib/theme'
 import { buyZc, CUR, fmtZc, PRICE_RULES, ZC_DAY_CAP, ZC_RATE, type Cur } from '../lib/wallet'
 import { sfx } from '../lib/sounds'
 import { Sheet, PointsCounter } from './kit'
@@ -28,6 +29,34 @@ export function WalletBar({ only, swap }: { only?: Cur[]; swap?: boolean }) {
       </button>
       {open && <WalletSheet onClose={() => setOpen(false)} swap={swap} />}
     </>
+  )
+}
+
+/** the strip at the top of every page: level, streak and all three balances, always in the same spot.
+ * Tap the level for the Grind page, tap a balance for the wallet (how to earn and spend each one). */
+export function StatBar() {
+  const me = app.use((s) => s.me)
+  const [open, setOpen] = useState(false)
+  if (!me) return null
+  const lvl = levelFor(me.xp || 0)
+  const lo = xpForLevel(lvl), hi = xpForLevel(lvl + 1)
+  const pct = Math.max(0, Math.min(100, ((me.xp - lo) / Math.max(1, hi - lo)) * 100))
+  const val = (c: Cur) => (c === 'aura' ? me.points : c === 'zp' ? me.zp || 0 : +(me.zc || 0))
+  return (
+    <div className="statbar" role="group" aria-label="Your stats">
+      <button className="statbar-lvl" onClick={() => go('progress')} aria-label={`Level ${lvl}, ${Math.round(pct)}% to the next glow up. Open Grind`}>
+        <span className="statbar-ring" style={{ ['--p' as string]: pct + '%' }}><b>{lvl}</b></span>
+        {me.active_streak > 0 && <span className="statbar-streak"><Ico e="🔥" />{me.active_streak}</span>}
+      </button>
+      <button className="statbar-cash" onClick={() => setOpen(true)} aria-label={'Your wallet: ' + (['aura', 'zp', 'zc'] as Cur[]).map((c) => `${fmtZc(val(c))} ${CUR[c].name}`).join(', ')}>
+        {(['aura', 'zp', 'zc'] as Cur[]).map((c) => (
+          <span key={c} className={'statbar-pill w-' + c} title={CUR[c].name}>
+            <CurIco c={c} /> {c === 'zc' ? fmtZc(val(c)) : <PointsCounter value={val(c)} />}
+          </span>
+        ))}
+      </button>
+      {open && <WalletSheet onClose={() => setOpen(false)} />}
+    </div>
   )
 }
 

@@ -4,13 +4,14 @@
 import { useState } from 'react'
 import { MonitorPlay as Youtube, Tv as Twitch, Play } from 'lucide-react'
 import { sb } from '../lib/supabase'
+import { socialHandle } from '../lib/levels'
 import { Ico } from './icons'
 
 type Vid = { id: string; title: string; at: string }
 
 export function SocialPreviews({ socials, twitchTag }: { socials: { id: string; handle: string }[]; twitchTag?: string }) {
-  const yt = socials.find((x) => x.id === 'youtube')?.handle.replace(/^@/, '').trim()
-  const tw = (socials.find((x) => x.id === 'twitch')?.handle || twitchTag || '').replace(/^@/, '').trim().toLowerCase()
+  const yt = socialHandle(socials.find((x) => x.id === 'youtube')?.handle || '')
+  const tw = socialHandle(socials.find((x) => x.id === 'twitch')?.handle || twitchTag || '').toLowerCase()
   if (!yt && !tw) return null
   return (
     <div className="col" style={{ gap: 8, marginTop: 8 }}>

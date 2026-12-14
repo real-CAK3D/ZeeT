@@ -50,8 +50,8 @@ export function WhatsNew() {
         <button className="btn" onClick={() => setEdit({ version: VERSION, title: '', items: [{ k: 'new', t: '' }] })}><Plus size={16} /> Post an update</button>
       )}
       {creator && edit && <UpdateEditor u={edit} onDone={() => { setEdit(null); load() }} />}
-      {list === null && <div className="sub">Loading…</div>}
-      {list?.length === 0 && <div className="empty">No updates posted yet.</div>}
+      {list === null && <div className="sub">Cooking…</div>}
+      {list?.length === 0 && <div className="empty">No updates yet, no cap.</div>}
       {list?.map((u) => (
         <div key={u.id} className={'card wn-card' + (u.version === VERSION ? ' current' : '')}>
           <div className="row between" style={{ gap: 8 }}>

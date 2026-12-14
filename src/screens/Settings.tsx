@@ -13,6 +13,7 @@ import { setHelp } from '../ui/Help'
 import { LegalSheet } from '../ui/Legal'
 import type { DocId } from '../lib/legal'
 import { BADGES, CARD_STYLES, SOCIALS, TAG_PLATFORMS, iconUrl } from '../lib/levels'
+import { HeroFxPicker } from '../ui/HeroFx'
 import { settings, defaultSettings } from '../lib/settings'
 import { PALETTES, STYLES, HERO_STYLES, PARTICLE_COLORS, levelFor } from '../lib/theme'
 import { JOIN_SOUNDS, sfx } from '../lib/sounds'
@@ -492,6 +493,8 @@ function LookSec() {
           </div>
         </Row>
       )}
+      <div className="small" style={{ marginTop: 8 }}><b>Card effect</b> <span className="sub">· something moving on your home card, only you see it</span></div>
+      <HeroFxPicker />
       <Row title="Moving home card" desc="The home card's colors slowly drift">
         <Toggle on={s.heroFlow !== false} onChange={(v) => settings.set({ heroFlow: v })} />
       </Row>
@@ -919,7 +922,7 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
     try {
       await fn()
     } catch (e: any) {
-      toast(e.message || 'Something went wrong', '⚠️')
+      toast(e.message || 'We\'re cooked. Try again?', '⚠️')
     }
     setBusy('')
   }
@@ -1036,7 +1039,7 @@ function DangerSec() {
     try {
       await fn()
     } catch (e: any) {
-      toast(e.message || 'Something went wrong', '⚠️')
+      toast(e.message || 'We\'re cooked. Try again?', '⚠️')
     }
     setBusy('')
   }

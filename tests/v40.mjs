@@ -69,7 +69,7 @@ try {
     ok('mythic buy bar asks for both', await vis(A.locator('button', { hasText: /^Need .*ZP.*ZC.* more/ }), 3000), await A.locator('.card.row button').allInnerTexts().then((t) => t.join(' | ')))
     await A.screenshot({ path: OUT + '/A-1-mythic.png' })
   }
-  await A.locator('.wallet-bar').first().click()
+  await A.locator('.statbar-cash').first().click()
   ok('money guide: what drip costs', await vis(A.locator('.sheet', { hasText: 'What drip costs' })))
   ok('money guide: earn lists', await vis(A.locator('.sheet .wallet-lists li', { hasText: 'Daily dividends' })))
   await A.locator('.sheet').screenshot({ path: OUT + '/A-2-guide.png' })

@@ -4,12 +4,14 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.8'
+export const LEGAL_VERSION = '2026-12-14.9'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
   'More phone notifications: gang requests, and new messages in room chats (turn them off in Settings, or per room with Alerts from this room). Like DM alerts, they say who and what kind ("sent a message"), never the message itself.',
   'Daily relay limit: we now keep how much call data each person sent through the relay each day (just a number, never the call itself) so relayed calls can go voice-only after 2 GB in a day. These daily totals are deleted after 60 days.',
+  'Stonks buyouts: if you offer to buy someone else\'s pretend company, we store the offer (company, amount, who sent it, who it went to and the answer). The coins you offer are held until the owner answers and go back to you if they say no, you cancel, or nobody answers in 3 days. Finished offers stay visible to the two of you for 3 days.',
+  'Stonks safety: to stop anyone crashing or pumping the pretend market, each stock can only move so far in a day before trading on it pauses for 15 minutes, and each person can make up to 20 trades a minute and 400 a day.',
   'Stonks auto-sells: if you set a stop-loss or take-profit, we store it (company, price and number of shares) until it sells or you cancel it.',
   'Call reports: if someone in your call still has no video after 20 seconds, your app saves a short technical note about that connection (its state, what kind of route was tried, your browser version and whether you are on Wi-Fi or mobile data). It never includes IP addresses, audio or video. Only the app owner can read these, and they are deleted after 14 days.',
   'Three currencies: aura, ZeeT Points (from levelling up and badges) and ZeeTCoin (the Stonks money). We store your balance of each, and when you swap aura for ZeeTCoin. None of them are real money and none can be cashed out.',
@@ -132,7 +134,7 @@ export function Terms() {
       </p>
       <H>4b. The ZeeT Stock Exchange (Stonks)</H>
       <p>
-        Stonks is a pretend stock market played with ZeeTCoin, a pretend in-app currency you get from levelling up or by swapping aura (one way only). It is not real investing, the companies (including the big ZSX-listed ones) are not real businesses, the headlines are made up, and shares, dividends and ZeeTCoin can never be sold or swapped for real money. Anyone can open one company with a name and a 3 or 4 letter ticker; names, tickers and blurbs have to follow the Code of Conduct, and we can rename or remove any that don't. Prices are set by our server: they move with every trade and on their own every 15 seconds, and computer market makers also trade, so prices can go down as well as up even when you do nothing. Some companies pay small daily dividends in ZeeTCoin. Each trade has a fee, and a company's owner gets part of the fee when others trade their stock. You can lose ZeeTCoin as well as gain it. Trades are final. We may change prices, fees, limits and how the market works, reset it, and undo trades that came from cheating, extra accounts or bugs.
+        Stonks is a pretend stock market played with ZeeTCoin, a pretend in-app currency you get from levelling up or by swapping aura (one way only). It is not real investing, the companies (including the big ZSX-listed ones) are not real businesses, the headlines are made up, and shares, dividends and ZeeTCoin can never be sold or swapped for real money. Anyone can open one company with a name and a 3 or 4 letter ticker; names, tickers and blurbs have to follow the Code of Conduct, and we can rename or remove any that don't. Prices are set by our server: they move with every trade and on their own every 15 seconds, and computer market makers also trade, so prices can go down as well as up even when you do nothing. Some companies pay small daily dividends in ZeeTCoin. Each trade has a fee, and a company's owner gets part of the fee when others trade their stock. You can lose ZeeTCoin as well as gain it. Trades are final. Each stock can only move so far in a day; when it hits that limit, trading on it pauses for 15 minutes. From level 8 you can offer ZeeTCoin to buy someone else's company, and only the owner decides whether to sell; from level 12 you can buy one of the big companies we mark For sale. You can own one company of each kind. ZeeT Corp (ZEET) is never for sale. A sold company is final, like a trade. We may change prices, fees, limits and how the market works, reset it, and undo trades that came from cheating, extra accounts or bugs.
       </p>
       <H>5. Staff, support and moderation</H>
       <p>

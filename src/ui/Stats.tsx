@@ -79,7 +79,7 @@ export function StatsPanel({ me }: { me: Profile }) {
             ))}
           </div>
         </div>
-        {days === null ? <div className="small sub">Loading…</div> : <StackedBars data={lastN} />}
+        {days === null ? <div className="small sub">Cooking…</div> : <StackedBars data={lastN} />}
         <div className="row wrap tiny sub" style={{ gap: 12, marginTop: 6 }}>
           <span><i className="dot" style={{ background: 'var(--accent)' }} /> Workout</span>
           <span><i className="dot" style={{ background: 'var(--accent2)' }} /> Study</span>

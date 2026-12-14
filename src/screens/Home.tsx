@@ -25,6 +25,8 @@ import { callFriend } from '../lib/calls'
 import { Phone } from 'lucide-react'
 import { StatusEditor, StatusLine } from '../ui/StatusEditor'
 import { activeStatus } from '../lib/presence'
+import { HeroFx, HeroFxPicker, type HeroFxId } from '../ui/HeroFx'
+import { Wand2 } from 'lucide-react'
 
 type Ev = { id: number; title: string; starts_at: string; room_id: string }
 
@@ -51,6 +53,14 @@ export default function Home() {
   const [events, setEvents] = useState<Ev[]>([])
   const [create, setCreate] = useState(false)
   const [ball, setBall] = useState(false)
+  const [fxOpen, setFxOpen] = useState(false)
+  const heroFx = settings.use((x) => x.heroFx)
+  // spins left today: the big card only shows until you've spun once; after that the orb up top opens it
+  const [ballLeft, setBallLeft] = useState<number | null>(null)
+  useEffect(() => {
+    if (ball) return
+    sb.rpc('zt_ball_left').then(({ data }) => typeof data === 'number' && setBallLeft(Math.max(0, data)))
+  }, [ball])
   const [join, setJoin] = useState(false)
   const [scan, setScan] = useState(false)
   const [np, setNp] = useState(false)
@@ -99,6 +109,12 @@ export default function Home() {
           <img src="/icon-192.png" alt="ZeeT" />
         </div>
         <div className="row" style={{ gap: 6 }}>
+          {ballLeft !== null && ballLeft < 3 && (
+            <button className="iconbtn ball-mini" onClick={() => setBall(true)} aria-label={`Crystal ball, ${ballLeft} spins left today`} title="Crystal ball">
+              <span className="ballcard-orb sm" aria-hidden />
+              {ballLeft > 0 && <span className="ball-mini-n">{ballLeft}</span>}
+            </button>
+          )}
           <InboxBell />
           <button className="iconbtn" onClick={() => go('settings')} aria-label="Settings" data-help="nav-settings">
             <Ico e="⚙️" />
@@ -109,14 +125,14 @@ export default function Home() {
       <WhatsNewCard />
       <IdeaNews />
       <DailyReward compact />
-      <button className="card row ballcard" onClick={() => setBall(true)} aria-label="Crystal ball daily spin">
+      {ballLeft === 3 && <button className="card row ballcard" onClick={() => setBall(true)} aria-label="Crystal ball daily spin">
         <span className="ballcard-orb" aria-hidden />
         <div className="grow" style={{ textAlign: 'left' }}>
           <b>Crystal ball spin</b>
           <div className="tiny sub">3 free spins a day for Aura, and a rare drop you can only get here</div>
         </div>
         <span className="chip small">Spin</span>
-      </button>
+      </button>}
       <CrystalBall open={ball} onClose={() => setBall(false)} start="spin" />
       {!me.has_login && (
         <div className="card row" style={{ gap: 12, borderColor: 'var(--accent)' }}>
@@ -130,6 +146,8 @@ export default function Home() {
       )}
 
       <motion.div className="hero" initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} data-help="hero">
+        <HeroFx fx={heroFx as HeroFxId} />
+        <button className="iconbtn hero-fxbtn" onClick={() => setFxOpen(true)} aria-label="Card effect" title="Card effect"><Ico i={Wand2} /></button>
         <div className="row" style={{ position: 'relative', zIndex: 1 }}>
           <Avatar emoji={me.avatar} color={me.color} size={58} url={me.avatar_url} flair={me.flair} uid={me.id} />
           <div className="grow">
@@ -142,7 +160,6 @@ export default function Home() {
               </span>
               <span><Ico e="🔥" /> {Math.max(streak, me.active_streak)} day streak</span>
               {me.active_streak >= 3 && <span><Ico e="⚡" /> {streakMult(me.active_streak)}×</span>}
-              <span className="points"><Ico e="✨" /> <PointsCounter value={me.points} /></span>
             </div>
             <div className="xpbar" style={{ marginTop: 8 }}>
               <motion.div initial={{ width: 0 }} animate={{ width: pct + '%' }} transition={{ type: 'spring', stiffness: 60 }} />
@@ -156,6 +173,12 @@ export default function Home() {
           {activeStatus(me.presence) ? <StatusLine p={me} /> : <span><Ico e="💬" /> Set a status</span>}
         </button>
         <StatusEditor open={st} onClose={() => setSt(false)} />
+        <Sheet open={fxOpen} onClose={() => setFxOpen(false)} title="Card effect">
+          <div className="col" style={{ gap: 10 }}>
+            <div className="small sub">A little something moving on your home card. Only you see it. More unlock as you glow up.</div>
+            <HeroFxPicker />
+          </div>
+        </Sheet>
         {npOn && (
           <button className="btn sm" style={{ marginTop: 12, marginRight: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => setNp(true)} data-help="np">
             {me.game ? <><Ico e="🎮" /> {me.game.title}</> : me.listening ? <><Ico e="🎵" /> {me.listening.track}</> : <><Ico e="🎧" /> Set what you’re playing</>}

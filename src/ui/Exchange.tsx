@@ -5,14 +5,15 @@
 // headline moves a whole sector, and you can set auto-sells (stop-loss / take-profit) that fill on the tick.
 // Nothing here is real money.
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, BellRing, Building2, ChartLine, Coins, Minus, Newspaper, Pencil, Plus, Radio, Search, Star, Trash2, TrendingDown, TrendingUp, Users, Wallet } from 'lucide-react'
+import { Activity, BellRing, Building2, ChartLine, CirclePause, Coins, Crown, Handshake, Minus, Newspaper, Pencil, Plus, Radio, Search, Star, Trash2, TrendingDown, TrendingUp, Users, Wallet } from 'lucide-react'
 import { app, toast, refreshMe } from '../lib/app'
-import { cancelOrder, loadOrders, setOrder, type Order, autoTicker, cleanTicker, dayChange, editCompany, FEE, limitOf, loadBoard, loadHoldings, loadInfo, loadMarket, loadMyTrades, loadSparks, maxBuy, money, nameIsClean, OPEN_COST, openCompany, pct, quote, toggleWatch, trade, watchList, yearlyYield, type Company, type Holding, type Market, type Range, type StockInfo } from '../lib/stocks'
+import { answerBuyout, buyHouseCompany, buyoutMin, BUYOUT_LEVEL, cancelBuyout, dayLimits, isPaused, loadBuyouts, offerBuyout, type Buyout, cancelOrder, loadOrders, setOrder, type Order, autoTicker, cleanTicker, dayChange, editCompany, FEE, limitOf, loadBoard, loadHoldings, loadInfo, loadMarket, loadMyTrades, loadSparks, maxBuy, money, nameIsClean, OPEN_COST, openCompany, pct, quote, toggleWatch, trade, watchList, yearlyYield, type Company, type Holding, type Market, type Range, type StockInfo } from '../lib/stocks'
 import { fmtZc } from '../lib/wallet'
 import { sfx } from '../lib/sounds'
 import { Sheet, confetti, timeAgo } from './kit'
 import { Ico, ZeetCoin } from './icons'
 import { RangeTabs, ZsxChart } from './ZsxChart'
+import { levelFor } from '../lib/theme'
 
 type Sort = 'top' | 'up' | 'down' | 'yield' | 'new' | 'watch'
 const ZC = () => <Ico i={ZeetCoin} />
@@ -30,17 +31,34 @@ export function Exchange() {
   const [watch, setWatch] = useState<string[]>(watchList)
   const [range, setRange] = useState<Range>('1D')
   const [, setNow] = useState(0)
+  const [offers, setOffers] = useState<Buyout[]>([])
   const load = () => {
     loadBoard().then(setBoard).catch((e) => { toast(e.message, '⚠️'); setBoard([]) })
     loadMarket().then(setMkt, () => {})
     loadHoldings(me.id).then(setHold)
+    loadBuyouts().then(setOffers, () => {})
   }
+  // a buyout alert opens the company it's about
+  useEffect(() => {
+    const t = sessionStorage.getItem('zeet:zsx-open')
+    if (t) { sessionStorage.removeItem('zeet:zsx-open'); setOpen(t.toUpperCase()) }
+    const on = (e: Event) => { sessionStorage.removeItem('zeet:zsx-open'); setOpen(String((e as CustomEvent).detail).toUpperCase()); load() }
+    window.addEventListener('zeet:zsx-open', on)
+    return () => window.removeEventListener('zeet:zsx-open', on)
+  }, [])
   useEffect(() => { load(); loadSparks().then(setSparks, () => {}) }, [me.id])
   // the market ticks every 15 seconds; follow it while you're looking
   useEffect(() => { const t = setInterval(() => { if (!document.hidden) load() }, 15000); return () => clearInterval(t) }, [me.id])
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t) }, [])
   const byT = useMemo(() => new Map((board || []).map((c) => [c.ticker, c])), [board])
-  const mine = board?.find((c) => c.owner_id === me.id)
+  const mine = board?.find((c) => c.owner_id === me.id && !c.house)
+  const mineBig = board?.find((c) => c.owner_id === me.id && c.house)
+  const pending = offers.filter((o) => o.status === 'pending')
+  const recent = offers.filter((o) => o.status !== 'pending').slice(0, 3)
+  const answer = async (o: Buyout, yes: boolean) => {
+    if (yes && !confirm(`Sell ${o.ticker} to ${o.buyer_name} for ${fmtZc(o.offer)} ZeeTCoin? They become the owner and get the fee cut from now on.`)) return
+    try { await answerBuyout(o.id, yes); sfx(yes ? 'coins' : 'tick'); toast(yes ? `Sold ${o.ticker} for ${fmtZc(o.offer)} ZeeTCoin` : `You kept ${o.ticker}`, yes ? '🤝' : '👍'); if (yes) confetti(); load(); refreshMe() } catch (e: any) { toast(e.message, '⚠️'); load() }
+  }
   const list = useMemo(() => {
     const f = q.trim().toUpperCase()
     let l = (board || []).filter((c) => !f || c.ticker.includes(f) || c.name.toUpperCase().includes(f) || c.owner_name.toUpperCase().includes(f) || (c.sector || '').toUpperCase().includes(f))
@@ -137,6 +155,31 @@ export function Exchange() {
         </section>
       )}
 
+      {(!!pending.length || !!recent.length) && (
+        <section className="col" style={{ gap: 8 }}>
+          <h3 className="zsx-h"><Ico i={Handshake} /> Buyout offers</h3>
+          <div className="card col zsx-offers" style={{ gap: 8 }}>
+            {pending.map((o) => (
+              <div key={o.id} className="row between wrap" style={{ gap: 8 }}>
+                <span className="small grow">{o.mine ? <>You offered <b><ZC /> {fmtZc(o.offer)}</b> for <b>{o.ticker}</b> · waiting on {o.seller_name}</> : <><b>{o.buyer_name}</b> wants to buy <b>{o.ticker}</b> for <b><ZC /> {fmtZc(o.offer)}</b></>}</span>
+                {o.mine ? (
+                  <button className="btn small" onClick={async () => { try { await cancelBuyout(o.id); toast('Offer cancelled. Your coins are back', '↩️'); load(); refreshMe() } catch (e: any) { toast(e.message, '⚠️') } }}>Cancel</button>
+                ) : (
+                  <span className="row" style={{ gap: 6 }}>
+                    <button className="btn small primary" onClick={() => answer(o, true)}>Take it</button>
+                    <button className="btn small" onClick={() => answer(o, false)}>Nah, keep it</button>
+                  </span>
+                )}
+              </div>
+            ))}
+            {recent.map((o) => (
+              <div key={o.id} className="tiny sub">{o.ticker} · {o.mine ? 'your offer' : `${o.buyer_name}'s offer`} of {fmtZc(o.offer)} ZC was {o.status === 'accepted' ? 'taken' : o.status === 'denied' ? 'turned down' : o.status === 'expired' ? 'never answered' : 'cancelled'}</div>
+            ))}
+            <div className="tiny sub">Offered coins are held until the owner answers. A no, a cancel or 3 days with no answer sends them back.</div>
+          </div>
+        </section>
+      )}
+
       <section className="col" style={{ gap: 8 }}>
         <h3 className="zsx-h"><Ico i={Wallet} /> Your portfolio</h3>
         {!hold.length ? <div className="card sub small">You don't own any shares yet. Tap a company below to buy some with ZeeTCoin.</div> : (
@@ -172,7 +215,7 @@ export function Exchange() {
           </div>
         </div>
         <label className="zsx-search"><Ico i={Search} /><input className="in" placeholder="Search tickers, companies, owners or sectors" aria-label="Search the board" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        {!board && <div className="card sub">Loading the board…</div>}
+        {!board && <div className="card sub">Cooking up the board…</div>}
         {board && sort === 'watch' && !list.length && <div className="card sub small">Tap the star on a stock to watch it here.</div>}
         {board && !!board.length && !!q && !list.length && <div className="card sub small">Nothing matches “{q}”.</div>}
         <div className="zsx-rows">
@@ -181,7 +224,13 @@ export function Exchange() {
               <span className="zsx-tk">{c.ticker}</span>
               <span className="grow" style={{ minWidth: 0 }}>
                 <b className="small ellipsis">{c.name}</b>
-                <div className="tiny sub ellipsis">{c.house ? c.sector : 'by ' + c.owner_name}{c.div_rate > 0 ? ` · ${(yearlyYield(c) * 100).toFixed(1)}% a year` : ''}</div>
+                <div className="tiny sub ellipsis">{c.house ? c.sector + (c.owner_id ? ' · owned by ' + c.owner_name : '') : 'by ' + c.owner_name}{c.div_rate > 0 ? ` · ${(yearlyYield(c) * 100).toFixed(1)}% a year` : ''}</div>
+                {(isPaused(c) || (c.for_sale && !c.owner_id)) && (
+                  <div className="row" style={{ gap: 4, marginTop: 2 }}>
+                    {isPaused(c) && <span className="zsx-flag paused"><Ico i={CirclePause} /> Paused</span>}
+                    {c.for_sale && !c.owner_id && <span className="zsx-flag sale"><Ico i={Crown} /> For sale</span>}
+                  </div>
+                )}
               </span>
               <Spark pts={sparks.get(c.ticker)} />
               <span className="col" style={{ alignItems: 'flex-end' }}><b className="small">{money(c.price)}</b><span className={'zsx-chg tiny ' + (dayChange(c) >= 0 ? 'up' : 'down')}>{pct(dayChange(c))}</span></span>
@@ -196,7 +245,7 @@ export function Exchange() {
           <div className="card zsx-tape">
             {mkt.tape.map((t, i) => (
               <button key={i} className="zsx-tape-row" onClick={() => byT.get(t.ticker) && setOpen(t.ticker)}>
-                <span className={'zsx-side ' + t.side}>{t.side === 'ipo' ? 'LISTED' : t.side === 'buy' ? 'BUY' : 'SELL'}</span>
+                <span className={'zsx-side ' + t.side}>{t.side === 'ipo' ? 'LISTED' : t.side === 'buy' ? 'BUY' : t.side === 'buyout' ? 'BOUGHT OUT' : 'SELL'}</span>
                 <b>{t.ticker}</b><span className="grow tiny sub">{t.shares} {t.shares === 1 ? 'share' : 'shares'} at {money(t.price)}</span>
                 <span className="tiny sub">{timeAgo(t.at)} ago</span>
               </button>
@@ -220,9 +269,19 @@ export function Exchange() {
             <button className="btn primary" onClick={() => setSetup(true)} disabled={+(me.zc || 0) < OPEN_COST}><Ico i={Plus} /> {+(me.zc || 0) < OPEN_COST ? `Need ${OPEN_COST} ZeeTCoin` : 'Start a company'}</button>
           </div>
         )}
+        {mineBig && (
+          <button className="card zsx-row zsx-mine" onClick={() => setOpen(mineBig.ticker)}>
+            <span className="zsx-tk big">{mineBig.ticker}</span>
+            <span className="grow"><b><Ico i={Crown} /> {mineBig.name}</b><div className="tiny sub">Your big ZSX company · you get a cut of every trade</div></span>
+            <span className="col" style={{ alignItems: 'flex-end' }}><b>{money(mineBig.price)}</b><span className={'tiny ' + (dayChange(mineBig) >= 0 ? 'up' : 'down')}>{pct(dayChange(mineBig))}</span></span>
+          </button>
+        )}
+        <div className="tiny sub">
+          Buyouts: at level {BUYOUT_LEVEL.gang} you can offer to buy someone's company, and they can take it or turn it down. At level {BUYOUT_LEVEL.house} you can buy one of the big companies marked For sale. One gang company and one big company each. ZEET is never for sale.
+        </div>
       </section>
 
-      <div className="card tiny sub">Pretend stocks for fun, bought with ZeeTCoin. Prices drift around what each company is worth and never crash to zero or go to the moon overnight: big ZSX companies can move at most 20% in a day. Each trade has a {FEE * 100}% fee. Some companies pay a small dividend every day. None of this is real money.</div>
+      <div className="card tiny sub">Pretend stocks for fun, bought with ZeeTCoin. Prices drift around what each company is worth and can't be crashed or pumped: big ZSX companies move at most 20% from the open in a day, gang companies 50% down or 100% up. Hit the limit and trading on that stock pauses for 15 minutes. Each trade has a {FEE * 100}% fee, and you can make 20 trades a minute. Some companies pay a small dividend every day. None of this is real money.</div>
 
       <SetupSheet open={setup} onClose={() => setSetup(false)} done={() => { setSetup(false); load(); refreshMe() }} />
       {open && byT.get(open) && <StockSheet c={byT.get(open)!} held={hold.find((h) => h.ticker === open)} mine={byT.get(open)!.owner_id === me.id} watching={watch.includes(open)} onWatch={() => { toggleWatch(open); setWatch(watchList()) }} onClose={() => setOpen(null)} changed={() => { load(); refreshMe() }} />}
@@ -325,6 +384,10 @@ function StockSheet({ c, held, mine, watching, onWatch, onClose, changed }: { c:
           </>}
         </div>
         <div className="tiny sub">{c.house ? 'A big ZSX-listed company' : `Listed by ${c.owner_name}`} · {new Date(c.created_at).toLocaleDateString()}</div>
+        {isPaused(c) && (
+          <div className="card small zsx-paused"><Ico i={CirclePause} /> Trading on {c.ticker} is paused for about {Math.max(1, Math.ceil((new Date(c.halt_until!).getTime() - Date.now()) / 60000))} more min. It moved {Math.round(dayLimits(c).down * 100)}% or more from today's open, so the ZSX is letting it cool off.</div>
+        )}
+        <Ownership c={c} mine={mine} changed={changed} />
         {mine && info?.fees_earned != null && <div className="card small row between"><span className="sub">Fees you’ve earned from people trading {c.ticker}</span><b className="up">+{fmtZc(info.fees_earned)} ZC</b></div>}
         {held && (
           <div className="card col" style={{ gap: 4 }}>
@@ -347,20 +410,64 @@ function StockSheet({ c, held, mine, watching, onWatch, onClose, changed }: { c:
             </div>
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn primary grow" disabled={busy || zc < buy.total} onClick={() => go('buy')}>Buy for <ZC /> {fmtZc(buy.total)}</button>
-            <button className="btn grow" disabled={busy || !held || held.shares < n} onClick={() => go('sell')}>Sell for <ZC /> {fmtZc(held && held.shares >= n ? sell.total : 0)}</button>
+            <button className="btn primary grow" disabled={busy || isPaused(c) || zc < buy.total} onClick={() => go('buy')}>Buy for <ZC /> {fmtZc(buy.total)}</button>
+            <button className="btn grow" disabled={busy || isPaused(c) || !held || held.shares < n} onClick={() => go('sell')}>Sell for <ZC /> {fmtZc(held && held.shares >= n ? sell.total : 0)}</button>
           </div>
           <div className="tiny sub">You have <ZC /> {fmtZc(zc)}. Includes the {FEE * 100}% fee. Buying {n} moves the price to about {money(buy.after)}. Up to {lim} shares a trade.</div>
         </div>
         {!!trades.length && (
           <div className="col" style={{ gap: 4 }}>
             <div className="small sub">Your trades and dividends</div>
-            {trades.slice(0, 10).map((t) => <div key={t.id} className="row between tiny"><span>{t.side === 'ipo' ? 'Founded' : t.side === 'buy' ? 'Bought' : t.side === 'div' ? 'Dividend on' : 'Sold'} {t.shares}</span><span className={t.side === 'div' ? 'up' : ''}>{fmtZc(+t.total)} ZC · {timeAgo(t.at)} ago</span></div>)}
+            {trades.slice(0, 10).map((t) => <div key={t.id} className="row between tiny"><span>{t.side === 'ipo' ? 'Founded with' : t.side === 'buyout' ? 'Bought the whole company' : t.side === 'buy' ? 'Bought' : t.side === 'div' ? 'Dividend on' : 'Sold'}{t.side === 'buyout' ? '' : ' ' + t.shares}</span><span className={t.side === 'div' ? 'up' : ''}>{fmtZc(+t.total)} ZC · {timeAgo(t.at)} ago</span></div>)}
           </div>
         )}
       </div>
       {mine && edit && <SetupSheet open onClose={() => setEdit(false)} edit={c} done={() => { setEdit(false); changed() }} />}
     </Sheet>
+  )
+}
+
+/** who owns it, and how to buy the whole company: the house sells a few big ones, anyone else's needs an offer they say yes to */
+function Ownership({ c, mine, changed }: { c: Company; mine: boolean; changed: () => void }) {
+  const me = app.use((s) => s.me)!
+  const lvl = levelFor(me.xp || 0)
+  const zc = +(me.zc || 0)
+  const min = buyoutMin(c)
+  const [amt, setAmt] = useState(String(min))
+  const [busy, setBusy] = useState(false)
+  if (c.ticker === 'ZEET') return <div className="tiny sub"><Ico i={Crown} /> ZeeT Corp runs the ZSX, so it's never for sale.</div>
+  if (mine) return <div className="tiny sub"><Ico i={Crown} /> You own {c.ticker}. Anyone at level {c.house ? BUYOUT_LEVEL.house : BUYOUT_LEVEL.gang}+ can send you an offer, and you decide.</div>
+  if (c.house && c.for_sale && !c.owner_id) {
+    const need = c.sale_level || BUYOUT_LEVEL.house, price = c.sale_price || 0
+    return (
+      <div className="card col zsx-own" style={{ gap: 6 }}>
+        <b className="small"><Ico i={Crown} /> {c.name} is for sale</b>
+        <div className="tiny sub">Own it and you get a quarter of the fee every time someone trades {c.ticker}, plus a crown on the board. The name stays.</div>
+        <button className="btn primary" disabled={busy || lvl < need || zc < price} onClick={async () => {
+          if (!confirm(`Buy all of ${c.name} for ${fmtZc(price)} ZeeTCoin?`)) return
+          setBusy(true)
+          try { await buyHouseCompany(c.ticker); sfx('coins'); confetti(); toast(`You own ${c.ticker} now. Main character energy`, '👑'); changed() } catch (e: any) { toast(e.message, '⚠️') }
+          setBusy(false)
+        }}>{lvl < need ? `Unlocks at level ${need}` : zc < price ? `Need ${fmtZc(price - zc)} more ZeeTCoin` : <>Buy the company for <ZC /> {fmtZc(price)}</>}</button>
+      </div>
+    )
+  }
+  if (!c.owner_id) return null
+  const need = c.house ? BUYOUT_LEVEL.house : BUYOUT_LEVEL.gang
+  const n = Math.round(+amt || 0)
+  return (
+    <div className="card col zsx-own" style={{ gap: 6 }}>
+      <b className="small"><Ico i={Handshake} /> Make {c.owner_name} an offer</b>
+      <div className="tiny sub">Offer ZeeTCoin for the whole company. {c.owner_name} can take it or turn it down. Your coins are held until they answer, and come back if they say no or don't answer in 3 days. Lowest offer: {fmtZc(min)}.</div>
+      <div className="row" style={{ gap: 6 }}>
+        <input className="in grow" inputMode="numeric" aria-label="Your offer in ZeeTCoin" value={amt} onChange={(e) => setAmt(e.target.value.replace(/\D/g, '').slice(0, 7))} />
+        <button className="btn primary" disabled={busy || lvl < need || n < min || n > zc} onClick={async () => {
+          setBusy(true)
+          try { await offerBuyout(c.ticker, n); sfx('coins'); toast(`Offer sent to ${c.owner_name}`, '🤝'); changed() } catch (e: any) { toast(e.message, '⚠️') }
+          setBusy(false)
+        }}>{lvl < need ? `Level ${need} needed` : n > zc ? 'Not enough ZC' : 'Send offer'}</button>
+      </div>
+    </div>
   )
 }
 

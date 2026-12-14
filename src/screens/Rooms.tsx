@@ -59,7 +59,7 @@ function waitForKnock(roomId: string, code: string) {
       toast('Your request to join was declined', '🙅')
     } else if (Date.now() - start > 5 * 60000) {
       done()
-      toast('Nobody answered the door. Try again later.', '🚪')
+      toast('Nobody answered the door. Run it back later?', '🚪')
     }
   }, 3000)
 }
@@ -305,7 +305,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
   const [tab, setTab] = useState<'code' | 'invite' | 'people' | 'doors' | 'bots' | 'cmds' | 'calendar' | 'streaks' | 'settings' | 'log'>(() => {
     const t = sessionStorage.getItem('zeet:room-tab') // an inbox item can open a tab
     sessionStorage.removeItem('zeet:room-tab')
-    return room?.review_of ? 'code' : t === 'bots' ? 'bots' : 'invite'
+    return room?.review_of ? 'code' : t === 'bots' ? 'bots' : t === 'settings' && room && ['owner', 'admin'].includes(room.role) ? 'settings' : 'invite'
   })
   const [members, setMembers] = useState<Member[]>([])
   const [events, setEvents] = useState<Ev[]>([])
@@ -559,7 +559,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
 
       {tab === 'calendar' && (
         <div className="col">
-          {events.length === 0 && <div className="sub small">No plans yet.</div>}
+          {events.length === 0 && <div className="sub small">No plans yet. Drop one and pull up with the gang.</div>}
           {events.map((e) => {
             const r = rsvps[e.id] || {}
             const mine = r[s.userId]
@@ -671,6 +671,7 @@ export function RoomDetail({ roomId, onClose }: { roomId: string; onClose: () =>
 
 function RoomSettings({ room, update }: { room: MyRoom; update: (p: Partial<Room>) => Promise<void> }) {
   const [name, setName] = useState(room.name)
+  const [emoji, setEmoji] = useState(room.emoji)
   const [rules, setRules] = useState(room.rules)
   const toLocal = (iso: string | null) => (iso ? new Date(Date.parse(iso) - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')
   const [deadline, setDeadline] = useState(toLocal(room.join_deadline))
@@ -680,8 +681,15 @@ function RoomSettings({ room, update }: { room: MyRoom; update: (p: Partial<Room
     <div className="col">
       <label className="small sub">Name</label>
       <div className="row">
-        <input className="in grow" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-        <button className="btn" onClick={() => update({ name })}>Save</button>
+        <input className="in grow" aria-label="Room name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+        <button className="btn" disabled={!name.trim() || name.trim() === room.name} onClick={() => update({ name: name.trim() }).then(() => toast('Room renamed', '✏️'))}>Save</button>
+      </div>
+      <label className="small sub">Icon</label>
+      <div className="row wrap" style={{ gap: 6 }}>
+        {ROOM_EMOJIS.map((e) => (
+          <button key={e} className={'chip' + (emoji === e ? ' on' : '')} aria-label={'Use ' + e} onClick={() => { setEmoji(e); void update({ emoji: e }) }}>{e}</button>
+        ))}
+        <input className="in" aria-label="Your own room emoji" style={{ width: 64, textAlign: 'center' }} maxLength={4} value={emoji} onChange={(e) => setEmoji(e.target.value)} onBlur={() => emoji.trim() && emoji !== room.emoji && update({ emoji: emoji.trim() })} />
       </div>
       <div className="small sub">Mode</div>
       <div className="tabs">
@@ -739,8 +747,11 @@ function RoomSettings({ room, update }: { room: MyRoom; update: (p: Partial<Room
           <button
             className="btn danger"
             onClick={async () => {
-              if (!confirm(`Delete ${room.name} for everyone? This can't be undone.`)) return
-              await sb.from('zt_rooms').delete().eq('id', room.id)
+              if (!confirm(`Delete ${room.name} for everyone? The chat, plans and invites go with it. This can't be undone.`)) return
+              const { error } = await sb.from('zt_rooms').delete().eq('id', room.id)
+              if (error) return toast(error.message, '⚠️')
+              window.dispatchEvent(new CustomEvent('zeet:room-deleted', { detail: room.id }))
+              toast(`${room.name} is gone`, '🗑️')
               await loadRooms()
             }}
           >

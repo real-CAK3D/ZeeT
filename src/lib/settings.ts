@@ -43,6 +43,8 @@ export type Settings = {
   particles: boolean
   showBug: boolean
   heroStyle: string // the home card's colours: a HERO_STYLES id, or 'custom'
+  /** a small moving effect on the home card (HERO_FX in ui/HeroFx) */
+  heroFx?: string
   heroCustom: [string, string]
   heroFlow: boolean // the home card's gradient slowly moves
   particleColor: string // '' = theme colours, 'rainbow', or a hex

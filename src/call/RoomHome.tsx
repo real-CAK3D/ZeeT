@@ -11,7 +11,7 @@ import { restrictionOf } from '../ui/Moderation'
 import { MediaPicker, MediaMsg } from '../ui/Media'
 import { GameCardView } from '../ui/Slash'
 import { Ico } from '../ui/icons'
-import { ArrowLeft, Hash, Headphones, Info, Phone, Send, Sparkles, Sticker, Video, X } from 'lucide-react'
+import { ArrowLeft, Hash, Headphones, Info, Phone, Send, Settings as Gear, Sparkles, Sticker, Video, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import BranchedMenu from '../fx/bits/BranchedMenu'
 import LatticeLoader from '../fx/bits/LatticeLoader'
@@ -19,7 +19,7 @@ import CrystalBall from '../ui/CrystalBall'
 
 // A room's home: its text chat (like a Discord channel), plus Join voice / Join video.
 // Opening a room lands here; nothing starts until you pick voice or video.
-export default function RoomHome({ room, inThisCall, onClose, onVoice, onVideo, onBackToCall }: {
+export default function RoomHome({ room: room0, inThisCall, onClose, onVoice, onVideo, onBackToCall }: {
   room: Room
   inThisCall: boolean
   onClose: () => void
@@ -27,6 +27,10 @@ export default function RoomHome({ room, inThisCall, onClose, onVoice, onVideo, 
   onVideo: () => void
   onBackToCall: () => void
 }) {
+  // the live copy from my rooms list, so a rename or new icon shows straight away
+  const mine = app.use((x) => x.rooms.find((r) => r.id === room0.id))
+  const room: Room = mine ? { ...room0, ...mine } : room0
+  const canEdit = !!mine && ['owner', 'admin'].includes(mine.role)
   const me = app.use((x) => x.me)
   const online = app.use((x) => x.online)
   const friends = app.use((x) => x.friends)
@@ -84,6 +88,9 @@ export default function RoomHome({ room, inThisCall, onClose, onVoice, onVideo, 
           <div className="roomhome-title">{room.name}</div>
           <div className="tiny sub"><Ico e={th.icon} /> {th.label}{room.locked && <> · <Ico e="🔒" /> locked</>}</div>
         </div>
+        {canEdit && (
+          <button className="iconbtn" onClick={() => { sessionStorage.setItem('zeet:room-tab', 'settings'); window.dispatchEvent(new CustomEvent('zeet:room-detail', { detail: room.id })) }} aria-label="Room settings" title="Edit or delete this room"><Ico i={Gear} /></button>
+        )}
         <button className="iconbtn" onClick={() => window.dispatchEvent(new CustomEvent('zeet:room-detail', { detail: room.id }))} aria-label="Room info"><Ico i={Info} /></button>
       </div>
 

@@ -138,7 +138,7 @@ export function IdeasCenter() {
         ))}
       </div>
       {list === null ? (
-        <div className="sub small">Loading…</div>
+        <div className="sub small">Cooking…</div>
       ) : list.length === 0 ? (
         <div className="empty small sub">
           {tab === 'cocoon' ? 'No cocoons to vote on yet. Drop the first caterpillar!' : tab === 'butterfly' ? 'No butterflies yet. Yours could be first.' : tab === 'mine' ? "You haven't dropped any ideas yet." : 'Nothing to review.'}

@@ -56,11 +56,8 @@ export default function Shop() {
       </div>
       {mode === 'stocks' ? (
         <>
-          <div className="row between">
-            <h1 style={{ margin: 0 }}>Stonks</h1>
-            <WalletBar only={['zc', 'aura']} swap />
-          </div>
-          <Suspense fallback={<div className="card sub">Loading the ZSX…</div>}>
+          <h1 style={{ margin: 0 }}>Stonks</h1>
+          <Suspense fallback={<div className="card sub">Cooking up the ZSX…</div>}>
             <Exchange />
           </Suspense>
         </>
@@ -70,10 +67,7 @@ export default function Shop() {
         <ScratchShop />
       ) : (
         <>
-          <div className="row between">
-            <h1 style={{ margin: 0 }}>Drip market</h1>
-            <b className="points" style={{ fontSize: '1.3em' }}><Ico e="✨" /> <PointsCounter value={me.points} /></b>
-          </div>
+          <h1 style={{ margin: 0 }}>Drip market</h1>
           <BadgeMarket />
         </>
       )}
@@ -124,12 +118,9 @@ function FlairShop() {
 
   return (
     <div className="col" style={{ gap: 14 }}>
-      <div className="row between">
-        <h1 style={{ margin: 0 }}>Swag shop</h1>
-        <WalletBar />
-      </div>
+      <h1 style={{ margin: 0 }}>Swag shop</h1>
       <div className="tiny sub" style={{ marginTop: -8 }}>
-        Common and rare: <CurIco c="aura" /> aura. Epic: aura <b>or</b> <CurIco c="zc" /> ZeeTCoin. Legendary: <CurIco c="zp" /> ZP <b>or</b> ZeeTCoin. Mythic: ZP <b>and</b> ZeeTCoin together. Tap your wallet to see how to earn each one.
+        Common and rare: <CurIco c="aura" /> aura. Epic: aura <b>or</b> <CurIco c="zc" /> ZeeTCoin. Legendary: <CurIco c="zp" /> ZP <b>or</b> ZeeTCoin. Mythic: ZP <b>and</b> ZeeTCoin together. Tap your balances up top to see how to earn each one.
       </div>
 
       <BotKeyCard />

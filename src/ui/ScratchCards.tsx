@@ -199,10 +199,7 @@ export function ScratchShop() {
   const cardOf = (id: string) => cat?.cards.find((c) => c.id === id)
   return (
     <div className="col" style={{ gap: 14 }}>
-      <div className="row between">
-        <h1 style={{ margin: 0 }}>Scratch-offs</h1>
-        <b className="points" style={{ fontSize: '1.3em' }}><Ico e="✨" /> <PointsCounter value={me.points} /></b>
-      </div>
+      <h1 style={{ margin: 0 }}>Scratch-offs</h1>
       <div className="card sc-jackpot">
         <div className="tiny sub"><Ico e="🎰" /> ZeeT Lotto jackpot</div>
         <div className="sc-jackpot-n"><Ico e="✨" /> {fmtPts(cat?.jackpot || 0)}</div>

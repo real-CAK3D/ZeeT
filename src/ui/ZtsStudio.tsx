@@ -105,7 +105,7 @@ export function ZtsStudio() {
       await studioSave(cur, body)
       setSaved(body)
       setMine((m) => m && { ...m, files: m.files.map((f) => (f.path === cur ? { ...f, body } : f)) })
-      toast('Saved', '💾')
+      toast('Bet, saved.', '💾')
     } catch (e) {
       toast((e as Error).message, '⚠️')
     }
