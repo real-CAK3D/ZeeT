@@ -23,7 +23,7 @@ try {
   await P.goto(`http://127.0.0.1:${PORT}`)
   await P.getByRole('button', { name: "Let's go" }).click({ timeout: 30000 })
   await P.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
-  await P.locator('.legalcheck input').check()
+  await P.locator('.legalcheck [role=checkbox]').check()
   await P.getByRole('button', { name: 'I agree' }).click()
   await P.getByPlaceholder('Your name').fill('Looker')
   await P.locator('input.in').nth(1).fill('t_v32_' + Math.floor(Math.random() * 1e6))

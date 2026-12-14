@@ -7,6 +7,7 @@ import { refreshMe, toast } from '../lib/app'
 import { DOCS, DOC_TITLES, LEGAL_UPDATED, LEGAL_VERSION, LEGAL_CHANGES, MIN_AGE, type DocId } from '../lib/legal'
 import { Sheet } from './kit'
 import { Ico, iconize } from './icons'
+import SpringCheck from '../fx/bits/SpringCheck'
 
 const ORDER: DocId[] = ['conduct', 'terms', 'privacy']
 
@@ -73,12 +74,26 @@ export function AcceptRules({ onAccept, busy, title, intro, back, changes }: { o
       <div className="legalprogress" aria-hidden>
         <i style={{ width: pct * 100 + '%' }} />
       </div>
-      <label className={'legalcheck' + (read ? '' : ' locked')}>
-        <input type="checkbox" disabled={!read} checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-        <span>
-          I'm {MIN_AGE} or older, and I have read and agree to the <b>Code of Conduct</b>, <b>Terms of Service</b> and <b>Privacy Policy</b>. I won't harass, bully or use racist or hateful language. I understand my messages are saved for 90 days so staff can keep ZeeT safe.
-        </span>
-      </label>
+      <div className={'legalcheck' + (read ? '' : ' locked')}>
+        <SpringCheck
+          checked={agree}
+          disabled={!read}
+          onChange={setAgree}
+          boxSize={24}
+          boxRadius={7}
+          fontSize={14}
+          strike="none"
+          color="var(--text)"
+          fillColor="var(--accent)"
+          checkColor="#fff"
+          ariaLabel={`I'm ${MIN_AGE} or older and agree to the rules`}
+          label={
+            <span style={{ fontWeight: 400 }}>
+              I'm {MIN_AGE} or older, and I have read and agree to the <b>Code of Conduct</b>, <b>Terms of Service</b> and <b>Privacy Policy</b>. I won't harass, bully or use racist or hateful language. I understand my messages are saved for 90 days so staff can keep ZeeT safe.
+            </span>
+          }
+        />
+      </div>
       {!read && <div className="tiny sub"><Ico e="⬇" /> Scroll to the bottom to unlock the checkbox.</div>}
       <div className="row">
         {back && (
@@ -122,6 +137,54 @@ export function RulesGate({ updated }: { updated: boolean }) {
         </button>
       </motion.div>
     </div>
+  )
+}
+
+/** people who already agreed once aren't blocked by updates: a small note says what changed, with links to read it */
+export function RulesUpdateNote() {
+  const [open, setOpen] = useState(false)
+  const [doc, setDoc] = useState<DocId | null>(null)
+  const [busy, setBusy] = useState(false)
+  async function gotIt() {
+    setBusy(true)
+    await sb.rpc('zt_accept_terms', { p_version: LEGAL_VERSION })
+    await refreshMe()
+    setBusy(false)
+    setOpen(false)
+  }
+  return (
+    <>
+      <motion.div className="rulesnote card" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+        <Ico e="📜" />
+        <div className="grow small">
+          <b>We updated our rules</b>
+          <div className="tiny sub">Updated {LEGAL_UPDATED}. Nothing you need to do, but you can see what changed.</div>
+        </div>
+        <button className="btn sm" onClick={() => setOpen(true)}>What changed</button>
+        <button className="btn sm ghost" disabled={busy} onClick={gotIt}>Got it</button>
+      </motion.div>
+      <Sheet open={open} onClose={() => setOpen(false)} title="What changed in our rules">
+        <div className="col" style={{ gap: 10 }}>
+          <div className="tiny sub">Updated {LEGAL_UPDATED}</div>
+          <div className="card small legalchanges">
+            <ul>
+              {LEGAL_CHANGES.slice(0, 6).map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="tabs">
+            {ORDER.map((id) => (
+              <button key={id} type="button" className="chip" onClick={() => setDoc(id)}>
+                Read the {DOC_TITLES[id]}
+              </button>
+            ))}
+          </div>
+          <button className="btn primary" disabled={busy} onClick={gotIt}>Got it</button>
+        </div>
+      </Sheet>
+      <LegalSheet id={doc} onClose={() => setDoc(null)} />
+    </>
   )
 }
 

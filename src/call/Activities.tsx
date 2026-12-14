@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import SpringCheck from '../fx/bits/SpringCheck'
 import { motion, AnimatePresence } from 'motion/react'
 import type { RoomSession } from './session'
 import { timerNow, type Phase, type Stroke } from './shared'
@@ -204,17 +205,21 @@ function TodoPanel({ ses }: { ses: RoomSession }) {
       <AnimatePresence>
         {todos.map((t) => (
           <motion.div key={t.id} layout className="row" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
-            <button
-              className="iconbtn"
-              style={{ width: 30, height: 30, background: t.done ? 'var(--grad)' : undefined }}
-              onClick={() => {
-                ses.dispatch({ t: 'todo/toggle', id: t.id })
-                if (!t.done) sfx('done')
-              }}
-            >
-              {t.done ? '✓' : ''}
-            </button>
-            <span className="grow" style={{ textDecoration: t.done ? 'line-through' : undefined, opacity: t.done ? 0.6 : 1 }}>{t.text}</span>
+            <span className="grow" style={{ minWidth: 0 }}>
+              <SpringCheck
+                checked={t.done}
+                label={t.text}
+                fontSize={15}
+                boxSize={24}
+                boxRadius={8}
+                fillColor="var(--accent)"
+                checkColor="#fff"
+                onChange={(next) => {
+                  ses.dispatch({ t: 'todo/toggle', id: t.id })
+                  if (next) sfx('done')
+                }}
+              />
+            </span>
             <button className="iconbtn" style={{ width: 28, height: 28, fontSize: 12 }} onClick={() => ses.dispatch({ t: 'todo/del', id: t.id })}>✕</button>
           </motion.div>
         ))}

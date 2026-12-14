@@ -11,7 +11,11 @@ import { restrictionOf } from '../ui/Moderation'
 import { MediaPicker, MediaMsg } from '../ui/Media'
 import { GameCardView } from '../ui/Slash'
 import { Ico } from '../ui/icons'
-import { ArrowLeft, Headphones, Info, Phone, Send, Sticker, Video } from 'lucide-react'
+import { ArrowLeft, Hash, Headphones, Info, Phone, Send, Sparkles, Sticker, Video, X } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import BranchedMenu from '../fx/bits/BranchedMenu'
+import LatticeLoader from '../fx/bits/LatticeLoader'
+import CrystalBall from '../ui/CrystalBall'
 
 // A room's home: its text chat (like a Discord channel), plus Join voice / Join video.
 // Opening a room lands here; nothing starts until you pick voice or video.
@@ -30,6 +34,8 @@ export default function RoomHome({ room, inThisCall, onClose, onVoice, onVideo, 
   const [text, setText] = useState('')
   const [stickOpen, setStickOpen] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [drawer, setDrawer] = useState(false)
+  const [ball, setBall] = useState(false)
   const end = useRef<HTMLDivElement>(null)
   const thread = 'room:' + room.id
   const th = MODE_THEMES[room.mode]
@@ -72,6 +78,7 @@ export default function RoomHome({ room, inThisCall, onClose, onVoice, onVideo, 
     <motion.div className="roomhome" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ type: 'spring', damping: 28, stiffness: 320 }}>
       <div className="roomhome-head">
         <button className="iconbtn" onClick={onClose} aria-label="Back"><Ico i={ArrowLeft} /></button>
+        <button className="iconbtn roomhome-chanbtn" onClick={() => setDrawer(true)} aria-label="All rooms"><Ico i={Hash} /></button>
         <div style={{ fontSize: 28 }}>{room.emoji}</div>
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="roomhome-title">{room.name}</div>
@@ -80,6 +87,9 @@ export default function RoomHome({ room, inThisCall, onClose, onVoice, onVideo, 
         <button className="iconbtn" onClick={() => window.dispatchEvent(new CustomEvent('zeet:room-detail', { detail: room.id }))} aria-label="Room info"><Ico i={Info} /></button>
       </div>
 
+      <div className="roomhome-body">
+      <aside className="roomhome-side"><RoomTree current={room.id} /></aside>
+      <div className="roomhome-main">
       <div className="roomhome-voice">
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="small" style={{ fontWeight: 800 }}><Ico i={Headphones} /> Voice & video</div>
@@ -107,6 +117,9 @@ export default function RoomHome({ room, inThisCall, onClose, onVoice, onVideo, 
       <div className="panel-body roomhome-chat">
         {room.rules && (
           <div className="card small" style={{ marginBottom: 10, whiteSpace: 'pre-wrap' }}><Ico e="📋" /> <b>Rules:</b> {room.rules}</div>
+        )}
+        {loading && msgs.length === 0 && (
+          <div className="center" style={{ padding: 30 }}><LatticeLoader label="Loading the chat" pattern="orbit" color="var(--accent)" showTimer={false} /></div>
         )}
         {!loading && msgs.length === 0 && <div className="empty">This is the start of <b>{room.name}</b>. Drop the first message, no call needed.</div>}
         {msgs.map((m, i) => {
@@ -139,10 +152,27 @@ export default function RoomHome({ room, inThisCall, onClose, onVoice, onVideo, 
       {stickOpen && <MediaPicker onPick={(kind, data) => (void send(kind, '', data), setStickOpen(false))} />}
       <div className="composer composer-wrap roomhome-composer">
         <button className={'iconbtn' + (stickOpen ? ' on' : '')} onClick={() => setStickOpen((x) => !x)} aria-label="Stickers and GIFs"><Ico i={Sticker} /></button>
+        <button className="iconbtn" onClick={() => setBall(true)} aria-label="Crystal ball"><Ico i={Sparkles} /></button>
         <input className="in" placeholder={`Message ${room.name}`} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && sendText()} enterKeyHint="send" />
         <button className="iconbtn" style={{ background: 'var(--grad)' }} onClick={sendText} aria-label="Send"><Ico i={Send} /></button>
       </div>
       {settings.get().joinMuted && !inThisCall && <div className="tiny sub" style={{ textAlign: 'center', paddingBottom: 6 }}>Voice joins with your mic muted (Settings)</div>}
+      </div>
+      </div>
+      <AnimatePresence>
+        {drawer && (
+          <motion.div className="roomhome-drawer-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)}>
+            <motion.div className="roomhome-drawer" initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={{ type: 'spring', damping: 30, stiffness: 320 }} onClick={(e) => e.stopPropagation()}>
+              <div className="row between" style={{ marginBottom: 8 }}>
+                <b>All your rooms</b>
+                <button className="iconbtn" onClick={() => setDrawer(false)} aria-label="Close"><Ico i={X} /></button>
+              </div>
+              <RoomTree current={room.id} onPick={() => setDrawer(false)} />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <CrystalBall open={ball} onClose={() => setBall(false)} roomId={room.id} />
     </motion.div>
   )
 }
@@ -154,4 +184,40 @@ function dayLabel(ts: number) {
   if (d.toDateString() === today.toDateString()) return 'Today'
   if (d.toDateString() === y.toDateString()) return 'Yesterday'
   return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
+}
+
+/** every room you're in, grouped like Discord channels (groups as sections, rooms branch off them) */
+function RoomTree({ current, onPick }: { current: string; onPick?: () => void }) {
+  const rooms = app.use((x) => x.rooms)
+  const groups = app.use((x) => x.groups)
+  const online = app.use((x) => x.online)
+  const count = (id: string) => Object.values(online).filter((o) => o.room === id).length
+  const list = rooms.filter((r) => !r.hidden && !r.is_call && !r.review_of)
+  const kid = (r: Room) => ({
+    value: r.id,
+    label: <>{r.name}{count(r.id) > 0 && <span className="roomtree-live"> · {count(r.id)}</span>}</>,
+    icon: <span style={{ fontSize: 15 }}>{r.emoji}</span>,
+    room: r
+  })
+  const sections = [
+    ...groups.map((g) => ({ value: 'g:' + g.id, label: `${g.emoji} ${g.name}`, children: list.filter((r) => r.group_id === g.id).map(kid) })),
+    { value: 'mine', label: 'Rooms', children: list.filter((r) => !r.group_id || !groups.some((g) => g.id === r.group_id)).map(kid) }
+  ].filter((s) => s.children.length)
+  if (!sections.length) return null
+  return (
+    <BranchedMenu
+      key={sections.map((s) => s.value + s.children.length).join()}
+      items={sections}
+      defaultOpen={sections.map((_, i) => i)}
+      active={current}
+      width={260}
+      color="var(--text)"
+      accentColor="var(--accent)"
+      lineColor="var(--line)"
+      onSelect={(_v: string, item: { room: Room }) => {
+        onPick?.()
+        if (item.room.id !== current) window.dispatchEvent(new CustomEvent('zeet:open-room', { detail: item.room }))
+      }}
+    />
+  )
 }

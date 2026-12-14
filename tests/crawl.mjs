@@ -81,7 +81,7 @@ async function run(label, ctxOpts) {
   await press(page.getByRole('button', { name: "Let's go" }))
   await check('rules')
   await page.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
-  await page.locator('.legalcheck input').check()
+  await page.locator('.legalcheck [role=checkbox]').check()
   await press(page.getByRole('button', { name: 'I agree' }))
   await check('signup-name')
   await page.getByPlaceholder('Your name').fill('Crawl ' + label)

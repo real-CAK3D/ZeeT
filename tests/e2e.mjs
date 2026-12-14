@@ -31,7 +31,7 @@ async function onboard(page, name, shotPrefix) {
   await page.screenshot({ path: `${OUT}/${shotPrefix}-0-splash.png` })
   await page.getByRole('button', { name: "Let's go" }).click({ timeout: 15000 })
   await page.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
-  await page.locator('.legalcheck input').check()
+  await page.locator('.legalcheck [role=checkbox]').check()
   await page.getByRole('button', { name: 'I agree' }).click()
   await page.getByPlaceholder('Your name').fill(name)
   await page.locator('input.in').nth(1).fill('t_' + name.toLowerCase().replace(/\W/g, '') + Math.floor(Math.random() * 1e5))

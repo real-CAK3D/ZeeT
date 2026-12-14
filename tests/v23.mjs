@@ -29,7 +29,7 @@ async function user(name, viewport = { width: 1280, height: 860 }) {
   await page.goto(BASE)
   await page.getByRole('button', { name: "Let's go" }).click({ timeout: 30000 })
   await page.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
-  await page.locator('.legalcheck input').check()
+  await page.locator('.legalcheck [role=checkbox]').check()
   await page.getByRole('button', { name: 'I agree' }).click()
   await page.getByPlaceholder('Your name').fill(name)
   const handle = 't_v23' + Math.floor(Math.random() * 1e6)

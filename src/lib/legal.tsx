@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.2'
+export const LEGAL_VERSION = '2026-12-14.3'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Rule updates: you only tick the agree box once, when you join. When the rules change later, you get a note saying what changed (like this one) instead of having to accept again. Keeping on using ZeeT means you agree to the new version.',
   'Room chat: rooms now have a text chat you can use without joining a call. Text messages, GIFs and stickers sent in a room (including from a call in that room) are saved in the room for 30 days (the newest 500), so members can read them later. Only people in the room can see them. Photos sent in a call still only go to the people in the call.',
   'Call relay: if your device can’t connect straight to the others in a call or Bot Room voice (common on mobile data), the audio and video go through Cloudflare’s relay instead. It only passes the encrypted stream along, can’t see or hear it, and records nothing.',
   'Voice in Bot Rooms: if you tap Talk, your mic goes directly to the people in that room (peer-to-peer, like calls). It is never sent to or recorded by our servers, and you can mute or leave voice any time.',
@@ -141,7 +142,7 @@ export function Terms() {
       </p>
       <H>9. Changes</H>
       <p>
-        We may update these Terms. If the change matters, the app will ask you to read and accept the new version before you keep going.
+        We may update these Terms. You only have to tick the agree box once, when you join. After that, when something changes, the app shows a note saying what changed, with links to read the new version. If you keep using ZeeT after an update, you agree to the new version. If you don't, you can stop using ZeeT and delete your account in Settings.
       </p>
       <H>10. Ownership</H>
       <p>
@@ -245,7 +246,7 @@ export function Privacy() {
         </li>
       </ul>
       <H>Changes</H>
-      <p>If we change this policy in a way that matters, the app will ask you to read and accept it again.</p>
+      <p>If we change this policy in a way that matters, the app shows a note saying what changed, with a link to read the new version. You don't have to accept it again, but please give it a look.</p>
     </>
   )
 }

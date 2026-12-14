@@ -1,0 +1,3 @@
+insert into public.zt_updates (version, title, items) values
+('0.36.0', 'Crystal ball, room list and less rule spam', '[{"k":"new","t":"Crystal ball: tap the sparkle in any room chat, ask a yes or no question and watch it swirl. Drop the answer in the chat for the gang"},{"k":"new","t":"All your rooms on the side, grouped by group like Discord channels. On your phone, tap the # at the top of a room"},{"k":"better","t":"No more re-accepting the rules every update. You agree once when you join, then a note shows what changed if you want to read it"},{"k":"better","t":"Fresh check boxes in the shared to-do list (they tick and cross off)"},{"k":"better","t":"New loading animations while chats load and calls connect"}]')
+on conflict (version) do nothing;

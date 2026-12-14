@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { hasRelay } from './ice'
+import LatticeLoader from '../fx/bits/LatticeLoader'
 import { motion, AnimatePresence } from 'motion/react'
 import type { Profile, Room } from '../lib/supabase'
 import { sb, roleRank, APP_URL } from '../lib/supabase'
@@ -70,7 +71,7 @@ function Tile({ t, level, onPin, pinned, ses, myRank }: { t: TileInfo; level: nu
       )}
       {t.p.hand && !t.isScreen && <div className="hand"><Ico e="✋" /></div>}
       {bday && !t.isScreen && <div className="bday" title="Birthday!"><Ico e="🎂" /></div>}
-      {t.state && t.state !== 'connected' && t.state !== 'new' && !t.isMe && <div className="poor">{t.state === 'connecting' ? 'Connecting…' : t.state === 'failed' ? (hasRelay ? 'Connection failed' : "Can't get through this network") : 'Reconnecting…'}</div>}
+      {t.state && t.state !== 'connected' && t.state !== 'new' && !t.isMe && <div className="poor">{t.state === 'connecting' ? <LatticeLoader label="Connecting" pattern="ripple" color="#fff" showTimer={false} fontSize={12} cellSize={4} /> : t.state === 'failed' ? (hasRelay ? 'Connection failed' : "Can't get through this network") : 'Reconnecting…'}</div>}
       <div className="who">
         {!t.isScreen && <span><Ico i={t.p.mic ? (speaking ? Volume2 : Mic) : MicOff} /></span>}
         <span>

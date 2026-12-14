@@ -15,7 +15,7 @@ try {
   await page.goto(BASE)
   await page.getByRole('button', { name: "Let's go" }).tap({ timeout: 20000 })
   await page.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
-  await page.locator('.legalcheck input').check()
+  await page.locator('.legalcheck [role=checkbox]').check()
   await page.getByRole('button', { name: 'I agree' }).tap()
   await page.getByPlaceholder('Your name').fill('Live Test')
   const handle = 't_live' + Math.floor(Math.random() * 1e6)

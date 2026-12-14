@@ -21,7 +21,7 @@ async function phone(name, device) {
   await page.goto(`http://127.0.0.1:${PORT}`)
   await page.getByRole('button', { name: "Let's go" }).tap({ timeout: 15000 })
   await page.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
-  await page.locator('.legalcheck input').check()
+  await page.locator('.legalcheck [role=checkbox]').check()
   await page.getByRole('button', { name: 'I agree' }).tap()
   await page.getByPlaceholder('Your name').fill(name + ' Tester')
   await page.locator('input.in').nth(1).fill('t_mob' + Math.floor(Math.random() * 1e5))

@@ -45,7 +45,7 @@ try {
   await P.goto(BASE)
   await P.getByRole('button', { name: "Let's go" }).click({ timeout: 30000 })
   await P.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
-  await P.locator('.legalcheck input').check()
+  await P.locator('.legalcheck [role=checkbox]').check()
   await P.getByRole('button', { name: 'I agree' }).click()
   await P.getByPlaceholder('Your name').fill('Oily')
   await P.locator('input.in').nth(1).fill('t_v30' + Math.floor(Math.random() * 1e6))

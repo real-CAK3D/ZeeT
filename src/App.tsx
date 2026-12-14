@@ -28,7 +28,7 @@ import { DockNav } from './ui/DockNav'
 import { Sparks } from './fx/Sparks'
 import Tour from './ui/Tour'
 import { Helper } from './ui/Helper'
-import { RulesGate } from './ui/Legal'
+import { RulesGate, RulesUpdateNote } from './ui/Legal'
 import { LEGAL_VERSION } from './lib/legal'
 import { item } from './lib/shop'
 import Onboarding from './screens/Onboarding'
@@ -87,7 +87,8 @@ export default function App() {
   const cfg = config.use()
   const showHelp = settings.use((x) => x.showHelp)
   const showBug = settings.use((x) => x.showBug)
-  const accepted = s.me?.terms_version === LEGAL_VERSION
+  // agreed to the rules at least once (later updates show a note instead of blocking: RulesUpdateNote)
+  const accepted = !!s.me?.terms_version
   roles.use((r) => r.list)
   const [prejoin, setPrejoin] = useState<Room | null>(null)
   // a room opens to its text chat first (like a Discord channel); 1:1 calls go straight to the pre-join
@@ -278,8 +279,8 @@ export default function App() {
     content = <Onboarding />
   } else if (s.me.banned_at) {
     content = <BannedScreen />
-  } else if (s.me.terms_version !== LEGAL_VERSION) {
-    content = <RulesGate updated={!!s.me.terms_version} />
+  } else if (!s.me.terms_version) {
+    content = <RulesGate updated={false} />
   } else {
     const staff = isStaff(s.me.roles)
     const f = cfg.features
@@ -386,6 +387,7 @@ export default function App() {
       {s.me && <BugSheet />}
       {s.me && <InboxSheet />}
       {s.me && accepted && <InboxWatch />}
+      {s.me && accepted && s.me.terms_version !== LEGAL_VERSION && !s.locked && !splash && !inCall && <RulesUpdateNote />}
       {s.me && accepted && !s.locked && <ButterflyWatch />}
       {s.me && accepted && !s.locked && !splash && !inCall && cfg.features.tour && <Tour />}
       {s.me && accepted && !s.locked && !splash && <Helper hidden={!!inCall || !!prejoin || !!roomHome || mapOpen} />}
