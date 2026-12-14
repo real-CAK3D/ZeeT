@@ -45,6 +45,10 @@ export type Profile = {
   socials: { id: string; handle: string }[]
   /** an Exophase gamer card (lib/gamercard.ts): just the card number and username */
   gamercard?: { src: 'exophase'; id: string; user: string } | null
+  /** up to 3 Exophase cards, each with a platform label */
+  gamercards?: { src: 'exophase'; id: string; user: string; label?: string }[] | null
+  /** show the ZeeT gamer card on my profile */
+  zcard?: boolean
   tags_public: boolean
   card_style: string
   points: number

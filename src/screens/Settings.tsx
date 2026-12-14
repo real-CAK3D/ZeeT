@@ -13,7 +13,8 @@ import { setHelp } from '../ui/Help'
 import { LegalSheet } from '../ui/Legal'
 import type { DocId } from '../lib/legal'
 import { BADGES, CARD_STYLES, SOCIALS, TAG_PLATFORMS, iconUrl } from '../lib/levels'
-import { gamerCardImg, isGamerCard, parseGamerCard, type GamerCard } from '../lib/gamercard'
+import { CARD_LABELS, MAX_CARDS, gamerCardImg, gamerCards, parseGamerCard, type GamerCard } from '../lib/gamercard'
+import { ZeetCard } from '../ui/ZeetCard'
 import { HeroFxPicker } from '../ui/HeroFx'
 import { settings, defaultSettings } from '../lib/settings'
 import { PALETTES, STYLES, HERO_STYLES, PARTICLE_COLORS, levelFor } from '../lib/theme'
@@ -406,34 +407,60 @@ function SocialsEditor() {
 function GamerCardEditor() {
   const me = app.use((s) => s.me)!
   const [text, setText] = useState('')
-  const g = isGamerCard(me.gamercard) ? me.gamercard : null
+  const [label, setLabel] = useState('PSN')
+  const cards = gamerCards(me)
   const parsed = parseGamerCard(text)
-  async function save(v: GamerCard | null) {
-    await updateProfile({ gamercard: v })
+  const dupe = parsed && cards.some((c) => c.id === parsed.id)
+  async function saveList(list: GamerCard[], msg: string, icon: string) {
+    await updateProfile({ gamercards: list.length ? list : null, gamercard: null })
     await refreshMe()
-    setText('')
-    toast(v ? 'Bet, your gamer card is on your profile' : 'Gamer card removed', v ? '🎮' : '🗑️')
+    toast(msg, icon)
   }
   return (
     <div className="col" style={{ gap: 8 }}>
-      <h3 style={{ margin: '10px 0 0' }}><Ico e="🎮" /> Gamer card</h3>
+      <h3 style={{ margin: '10px 0 0' }}><Ico e="🎮" /> Gamer cards</h3>
+      <div className="tiny sub">Your ZeeT gamer card is made from your level, badges, gaming time, what you're playing, your gamertags and socials. It's on the back of your profile card.</div>
+      <label className="row" style={{ gap: 10, alignItems: 'center' }}>
+        <input type="checkbox" checked={me.zcard !== false} onChange={async (e) => { await updateProfile({ zcard: e.target.checked }); await refreshMe() }} />
+        <span>Show my ZeeT gamer card</span>
+      </label>
+      <ZeetCard p={me} canSave />
+      <h3 style={{ margin: '14px 0 0', fontSize: 15 }}>Exophase cards ({cards.length}/{MAX_CARDS})</h3>
       <div className="tiny sub">
-        Show off your trophies and recent games from Exophase on your profile card. On exophase.com open your profile, then Gamercard, and copy any of the codes (the image link, HTML or forum code all work). Exophase decides what's on the card.
+        Got trophies and achievements on Exophase? Add up to {MAX_CARDS} of their cards, like one for PSN, Xbox and Google Play. On exophase.com open your profile, then Gamercard, and copy any of the codes. Exophase decides what's on each card.
       </div>
-      {g && (
-        <div className="col" style={{ gap: 6 }}>
-          <img className="gamercard-img" src={gamerCardImg(g)} alt={`Exophase gamer card${g.user ? ' for ' + g.user : ''}`} referrerPolicy="no-referrer" />
-          <button className="btn small" onClick={() => save(null)}>Remove gamer card</button>
+      {cards.map((g, i) => (
+        <div key={g.id + i} className="col" style={{ gap: 6 }}>
+          <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+            <select className="in" style={{ flex: 1 }} aria-label={`Platform for card ${i + 1}`} value={g.label || ''} onChange={(e) => saveList(cards.map((c, j) => (j === i ? { ...c, label: e.target.value } : c)), 'Label saved', '🏷️')}>
+              <option value="">No label</option>
+              {CARD_LABELS.map((l) => <option key={l} value={l}>{l}</option>)}
+            </select>
+            <button className="iconbtn" aria-label="Move up" disabled={i === 0} onClick={() => { const l = [...cards]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; saveList(l, 'Moved', '↕️') }}><Ico e="⬆" /></button>
+            <button className="btn small" aria-label={`Remove card ${i + 1}`} onClick={() => saveList(cards.filter((_, j) => j !== i), 'Gamer card removed', '🗑️')}>Remove</button>
+          </div>
+          <img className="gamercard-img" src={gamerCardImg(g)} alt={`Exophase gamer card${g.label ? ' for ' + g.label : ''}`} referrerPolicy="no-referrer" />
         </div>
-      )}
-      <textarea className="in" rows={2} aria-label="Paste your Exophase gamercard code" placeholder="Paste your Exophase gamercard code" value={text} onChange={(e) => setText(e.target.value.slice(0, 600))} />
-      {text.trim() && !parsed && <div className="tiny" style={{ color: 'var(--danger)' }}>That doesn't look like an Exophase gamercard code. It should have card.exophase.com in it.</div>}
-      {parsed && (
-        <div className="col" style={{ gap: 6 }}>
-          <img className="gamercard-img" src={gamerCardImg(parsed)} alt="Preview of the gamer card" referrerPolicy="no-referrer" />
-          {!parsed.user && <div className="tiny sub">No profile link in that code, so tapping the card opens Exophase's home page. Paste the HTML or forum code to link your profile.</div>}
-          <button className="btn primary" onClick={() => save(parsed)}>{g ? 'Swap in this card' : 'Add to my profile'}</button>
-        </div>
+      ))}
+      {cards.length < MAX_CARDS && (
+        <>
+          <textarea className="in" rows={2} aria-label="Paste your Exophase gamercard code" placeholder="Paste your Exophase gamercard code" value={text} onChange={(e) => setText(e.target.value.slice(0, 600))} />
+          {text.trim() && !parsed && <div className="tiny" style={{ color: 'var(--danger)' }}>That doesn't look like an Exophase gamercard code. It should have card.exophase.com in it.</div>}
+          {dupe && <div className="tiny" style={{ color: 'var(--danger)' }}>You already added that card.</div>}
+          {parsed && !dupe && (
+            <div className="col" style={{ gap: 6 }}>
+              <img className="gamercard-img" src={gamerCardImg(parsed)} alt="Preview of the gamer card" referrerPolicy="no-referrer" />
+              {!parsed.user && <div className="tiny sub">No profile link in that code, so tapping the card opens Exophase's home page. Paste the HTML or forum code to link your profile.</div>}
+              <div className="row" style={{ gap: 6 }}>
+                <select className="in" style={{ flex: 1 }} aria-label="Which platform is this card" value={label} onChange={(e) => setLabel(e.target.value)}>
+                  <option value="">No label</option>
+                  {CARD_LABELS.map((l) => <option key={l} value={l}>{l}</option>)}
+                </select>
+                <button className="btn primary" onClick={async () => { await saveList([...cards, { ...parsed, label }], 'Bet, card added to your profile', '🎮'); setText('') }}>Add to my profile</button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

@@ -6,7 +6,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { sb, type Profile } from '../lib/supabase'
 import { app, toast, copyText, sendToUserLive, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
-import { gamerCardImg, gamerCardLink, isGamerCard } from '../lib/gamercard'
+import { gamerCardImg, gamerCardLink, gamerCards } from '../lib/gamercard'
+import { ZeetCard } from './ZeetCard'
 import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, socialHandle, streakMult, titleFor } from '../lib/levels'
 import { Avatar, Name, Sheet, TitleTag, RoleBadges, confetti } from './kit'
 import { BadgeShelf } from './Badges'
@@ -386,19 +387,24 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                     ) : (
                       <div className="tiny sub"><Ico e="🔒" /> Gamertags are visible to the gang</div>
                     ))}
-                  {isGamerCard(p.gamercard) && (
-                    <div>
-                      <div className="label">Gamer card</div>
-                      <a
-                        className="gamercard-link"
-                        href={gamerCardLink(p.gamercard)}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        aria-label={`${p.display_name}'s Exophase gamer card. Opens Exophase`}
-                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.open(gamerCardLink(p.gamercard!), '_blank', 'noopener,noreferrer') }}
-                      >
-                        <img className="gamercard-img" src={gamerCardImg(p.gamercard)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => ((e.currentTarget.parentElement as HTMLElement).style.display = 'none')} />
-                      </a>
+                  {(p.zcard !== false || gamerCards(p).length > 0) && (
+                    <div className="col" style={{ gap: 8 }}>
+                      <div className="label">Gamer card{p.zcard !== false && gamerCards(p).length ? 's' : ''}</div>
+                      {p.zcard !== false && <ZeetCard p={p} canSave={isMe} />}
+                      {gamerCards(p).map((g, i) => (
+                        <a
+                          key={g.id + i}
+                          className="gamercard-link"
+                          href={gamerCardLink(g)}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          aria-label={`${p.display_name}'s ${g.label ? g.label + ' ' : ''}Exophase gamer card. Opens Exophase`}
+                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.open(gamerCardLink(g), '_blank', 'noopener,noreferrer') }}
+                        >
+                          {g.label && <span className="gamercard-tag">{g.label}</span>}
+                          <img className="gamercard-img" src={gamerCardImg(g)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => ((e.currentTarget.parentElement as HTMLElement).style.display = 'none')} />
+                        </a>
+                      ))}
                     </div>
                   )}
                   {socials.length > 0 && (
