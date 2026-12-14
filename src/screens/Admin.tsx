@@ -152,13 +152,14 @@ function Overview() {
         <Usage label="ZeeT tables" used={s.zeet_db_bytes} limit={DB_LIMIT} note="Supabase database, 500 MB free (shared with TheGarden apps)" />
         <Usage label="Whole database" used={s.db_bytes} limit={DB_LIMIT} note="Everything in TheGarden project" />
         <Usage label="Photos & media" used={s.media_bytes} limit={STORAGE_LIMIT} note={`${s.media_files} files · Supabase storage, 1 GB free`} />
-        <div className="tiny sub">Calls are peer-to-peer, so video doesn't use server bandwidth. Vercel hosting is the free Hobby plan.</div>
+        <div className="tiny sub">Direct calls are peer-to-peer and cost nothing. Only calls that need the relay count (below). Vercel hosting is the free Hobby plan.</div>
         <div className="row wrap">
           <a className="btn" href="https://supabase.com/dashboard/project/rmshsswlodfvdffnlqdy/settings/billing/usage" target="_blank" rel="noreferrer">Supabase usage ↗</a>
           <a className="btn" href="https://vercel.com/cak3ds-projects/zeet/usage" target="_blank" rel="noreferrer">Vercel usage ↗</a>
           <button className="btn ghost" onClick={load}><Ico e="🔄" /> Refresh</button>
         </div>
       </div>
+      <RelayMeter />
       {s.top_items.length > 0 && (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Most-owned drip</h3>
@@ -171,6 +172,59 @@ function Overview() {
         </div>
       )}
     </>
+  )
+}
+
+// ---------------- relay ----------------
+type Relay = { month: number; cap: number; free: number; alerted: number; day_cap: number; over_today: number; users_today: number; daily: { day: string; bytes: number }[]; prev: { month: string; bytes: number }[] }
+
+/** Call relay (Cloudflare TURN): the one part of calls that can cost money. Free up to 1,000 GB a month; ZeeT
+ * stops the relay at 900 GB, and each person's relayed calls go voice-only after 2 GB in a day. The creators get
+ * a phone alert at 50%, 75% and 90% of the 900 GB. */
+function RelayMeter() {
+  const [r, setR] = useState<Relay | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    sb.rpc('zt_admin_relay').then(({ data, error }) => (error ? setErr(error.message) : setR(data as Relay)))
+  }, [])
+  if (err) return <div className="card tiny sub">Relay numbers: {err}</div>
+  if (!r) return null
+  const now = new Date()
+  const dayOfMonth = now.getUTCDate()
+  const daysInMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate()
+  // where the month ends up if the rest goes like the last 7 days
+  const last7 = r.daily.slice(-7).reduce((a, d) => a + Number(d.bytes), 0) / 7
+  const forecast = r.month + last7 * (daysInMonth - dayOfMonth)
+  const maxDay = Math.max(1, ...r.daily.map((d) => Number(d.bytes)))
+  const gb = (b: number) => (b / 1e9 < 10 ? (b / 1e9).toFixed(2) : Math.round(b / 1e9).toLocaleString()) + ' GB'
+  return (
+    <div className="card col">
+      <h3 style={{ margin: 0 }}><Ico e="📡" /> Call relay this month</h3>
+      <Usage label="Relay used" used={r.month} limit={r.cap} note={`Free up to ${gb(r.free)} a month (Cloudflare), then about $0.05 per GB. ZeeT stops the relay at ${gb(r.cap)} so it never costs money; calls that need it stop until next month.`} />
+      <div className="row wrap" style={{ gap: 6 }}>
+        {[50, 75, 90].map((l) => (
+          <span key={l} className={'chip' + (r.alerted >= l ? ' on' : '')}>{r.alerted >= l ? <Ico e="🔔" /> : null} {l}% alert {r.alerted >= l ? 'sent' : 'not yet'}</span>
+        ))}
+      </div>
+      <div className="small">
+        On pace for <b>{gb(forecast)}</b> by the end of the month ({Math.round((forecast / r.cap) * 100)}% of the stop).
+      </div>
+      <div className="tiny sub">
+        Today: {r.users_today} {r.users_today === 1 ? 'person' : 'people'} used the relay, {r.over_today} hit the {gb(r.day_cap)} daily limit (their relayed calls are voice-only until tomorrow).
+      </div>
+      <h3 style={{ margin: '6px 0 0' }}>Relay per day, last 14 days</h3>
+      <div className="bars" style={{ height: 80 }}>
+        {r.daily.map((d) => (
+          <div key={d.day} title={`${d.day}: ${gb(Number(d.bytes))}`}>
+            <i style={{ height: (Number(d.bytes) / maxDay) * 80 + '%', background: 'var(--accent2, var(--accent))' }} />
+            <span>{new Date(d.day + 'T12:00').getDate()}</span>
+          </div>
+        ))}
+      </div>
+      {r.prev.length > 1 && (
+        <div className="tiny sub">Past months: {r.prev.slice(1).map((m) => `${new Date(m.month + 'T12:00').toLocaleString(undefined, { month: 'short' })} ${gb(Number(m.bytes))}`).join(' · ')}</div>
+      )}
+    </div>
   )
 }
 

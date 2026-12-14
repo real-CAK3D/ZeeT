@@ -52,10 +52,11 @@ function AudioSink({ stream }: { stream: MediaStream | null }) {
 
 type TileInfo = { key: string; p: Participant; stream: MediaStream | null; isScreen: boolean; isMe: boolean; state?: string }
 
-function Tile({ t, level, onPin, pinned, ses, myRank }: { t: TileInfo; level: number; onPin: () => void; pinned: boolean; ses: RoomSession; myRank: number }) {
+function Tile({ t, level, onPin, pinned, ses, myRank, vonly }: { t: TileInfo; level: number; onPin: () => void; pinned: boolean; ses: RoomSession; myRank: number; vonly?: boolean }) {
   const mirror = t.isMe && !t.isScreen && settings.get().mirrorSelf
   const speaking = !t.isScreen && t.p.mic && level > 0.04
-  const showVideo = t.isScreen || (t.p.cam && t.stream && t.stream.getVideoTracks().length > 0)
+  // vonly: this link is voice-only today (one of you is past the daily relay limit), so show the face, not a frozen frame
+  const showVideo = t.isScreen || (!vonly && t.p.cam && t.stream && t.stream.getVideoTracks().length > 0)
   const bday = t.p.bday && t.p.bday === new Date().toLocaleDateString('sv').slice(5)
   const ring = 72 + Math.min(40, level * 300)
   return (
@@ -69,6 +70,7 @@ function Tile({ t, level, onPin, pinned, ses, myRank }: { t: TileInfo; level: nu
           </div>
         </div>
       )}
+      {vonly && t.p.cam && (!t.state || t.state === 'connected') && <div className="poor">Voice only today</div>}
       {t.p.hand && !t.isScreen && <div className="hand"><Ico e="✋" /></div>}
       {bday && !t.isScreen && <div className="bday" title="Birthday!"><Ico e="🎂" /></div>}
       {t.state && t.state !== 'connected' && t.state !== 'new' && !t.isMe && <div className="poor">{t.state === 'connecting' ? <LatticeLoader label="Connecting" pattern="ripple" color="#fff" showTimer={false} fontSize={12} cellSize={4} /> : t.state === 'failed' ? (hasRelay ? 'Connection failed' : "Can't get through this network") : 'Reconnecting…'}</div>}
@@ -509,6 +511,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
 
       {liveRoom.rules && <div className="banner"><Ico e="📋" /> <span className="grow" style={{ whiteSpace: 'pre-wrap' }}>{liveRoom.rules}</span></div>}
       {shared.focus && <div className="banner"><Ico e="🎯" /> Locked in mode is on: sounds and pings are muted. Do your thing.</div>}
+      {st.relayOver && Object.keys(st.voiceOnly).length > 0 && <div className="banner"><Ico e="📶" /> You've used today's relay data, so friends who need the relay hear you but can't see you until tomorrow. Direct connections keep video.</div>}
       {st.error && <div className="banner" style={{ borderColor: 'var(--warn)' }}><Ico e="⚠️" /> {st.error} <button className="chip" onClick={() => ses.store.set({ error: null })}>Dismiss</button></div>}
       {st.mutedUntil && <div className="banner"><Ico e="🔇" /> A mod muted you until {new Date(st.mutedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>}
       {knocks.map((k) => (
@@ -535,7 +538,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
           {featured && !activity && (
             <div style={{ flex: '1 1 70%', minHeight: 0, display: 'flex' }}>
               <div style={{ flex: 1, display: 'grid' }}>
-                <Tile t={featured} level={st.levels[featured.isMe ? 'me' : featured.p.peerId] || 0} pinned={pinned === featured.key} onPin={() => setPinned(pinned === featured.key ? null : featured.key)} ses={ses} myRank={myRank} />
+                <Tile t={featured} level={st.levels[featured.isMe ? 'me' : featured.p.peerId] || 0} pinned={pinned === featured.key} onPin={() => setPinned(pinned === featured.key ? null : featured.key)} ses={ses} myRank={myRank} vonly={!featured.isMe && !featured.isScreen && !!st.voiceOnly[featured.p.peerId]} />
               </div>
             </div>
           )}
@@ -552,7 +555,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
           >
             <AnimatePresence>
               {rest.map((t) => (
-                <Tile key={t.key} t={t} level={st.levels[t.isMe ? 'me' : t.p.peerId] || 0} pinned={pinned === t.key} onPin={() => setPinned(pinned === t.key ? null : t.key)} ses={ses} myRank={myRank} />
+                <Tile key={t.key} t={t} level={st.levels[t.isMe ? 'me' : t.p.peerId] || 0} pinned={pinned === t.key} onPin={() => setPinned(pinned === t.key ? null : t.key)} ses={ses} myRank={myRank} vonly={!t.isMe && !t.isScreen && !!st.voiceOnly[t.p.peerId]} />
               ))}
             </AnimatePresence>
           </div>

@@ -4,10 +4,13 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.7'
+export const LEGAL_VERSION = '2026-12-14.8'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'More phone notifications: gang requests, and new messages in room chats (turn them off in Settings, or per room with Alerts from this room). Like DM alerts, they say who and what kind ("sent a message"), never the message itself.',
+  'Daily relay limit: we now keep how much call data each person sent through the relay each day (just a number, never the call itself) so relayed calls can go voice-only after 2 GB in a day. These daily totals are deleted after 60 days.',
+  'Stonks auto-sells: if you set a stop-loss or take-profit, we store it (company, price and number of shares) until it sells or you cancel it.',
   'Call reports: if someone in your call still has no video after 20 seconds, your app saves a short technical note about that connection (its state, what kind of route was tried, your browser version and whether you are on Wi-Fi or mobile data). It never includes IP addresses, audio or video. Only the app owner can read these, and they are deleted after 14 days.',
   'Three currencies: aura, ZeeT Points (from levelling up and badges) and ZeeTCoin (the Stonks money). We store your balance of each, and when you swap aura for ZeeTCoin. None of them are real money and none can be cashed out.',
   'Stonks is now a live pretend market: prices move on their own every 15 seconds, there are big ZSX-listed pretend companies, computer market makers that trade too, made-up headlines and small daily dividends in ZeeTCoin. The market mood uses how many people are online and the total buying and selling, never who.',
@@ -213,7 +216,7 @@ export function Privacy() {
           <b>Bug reports:</b> what you write, the app version, which screen you were on, your screen size, your browser and device type, the last few app errors, and a screenshot only if you add one.
         </li>
         <li>
-          <b>Phone notifications:</b> if you turn them on, the notification address your browser gives us for that device, and which alerts you want (messages, calls, events). Notifications say who it's from and what kind it is ("New message", "is calling"), never the message itself. They're delivered through your phone or browser maker's push service (for example Google, Apple or Mozilla).
+          <b>Phone notifications:</b> if you turn them on, the notification address your browser gives us for that device, and which alerts you want (messages and gang requests, room chats, calls, events). Notifications say who it's from and what kind it is ("New message", "sent a message", "is calling"), never the message itself. They're delivered through your phone or browser maker's push service (for example Google, Apple or Mozilla).
         </li>
         <li>
           <b>Stickers and pictures you upload:</b> profile pictures, banners, stickers you save, and bug screenshots.
@@ -228,7 +231,7 @@ export function Privacy() {
       <H>What we don't store</H>
       <ul>
         <li>
-          <b>Calls.</b> Video, voice and screen sharing go directly between the people in the room (peer-to-peer). They are never sent to or recorded by our servers. Free public "STUN" helpers from Google and Cloudflare are used to help devices find each other. When two devices can't connect directly (common on mobile data), the call goes through Cloudflare's relay (TURN) instead. The relay only passes the encrypted audio and video along: it can't see or hear it, and nothing is recorded. If a call can't show someone's video after 20 seconds, your app saves a short technical note about that connection (its state, the kind of route tried, browser version and Wi-Fi or mobile data, never IP addresses, audio or video) so broken calls can be fixed. Only the app owner can read these, and they are deleted after 14 days.
+          <b>Calls.</b> Video, voice and screen sharing go directly between the people in the room (peer-to-peer). They are never sent to or recorded by our servers. Free public "STUN" helpers from Google and Cloudflare are used to help devices find each other. When two devices can't connect directly (common on mobile data), the call goes through Cloudflare's relay (TURN) instead. The relay only passes the encrypted audio and video along: it can't see or hear it, and nothing is recorded. If a call can't show someone's video after 20 seconds, your app saves a short technical note about that connection (its state, the kind of route tried, browser version and Wi-Fi or mobile data, never IP addresses, audio or video) so broken calls can be fixed. Only the app owner can read these, and they are deleted after 14 days. To keep the free relay from running out, we also keep how much data each person sent through it each day (a number only), deleted after 60 days: past 2 GB in a day, that person's relayed calls go voice-only until the next day.
         </li>
         <li>
           <b>Your Spotify login.</b> It stays on your device.

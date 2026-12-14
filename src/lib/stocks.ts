@@ -62,6 +62,8 @@ export type News = { ticker: string; headline: string; move: number; at: string 
 export type Tape = { ticker: string; side: 'buy' | 'sell' | 'ipo'; shares: number; price: number; at: string }
 export type Market = {
   idx: number; open: number; high: number; low: number; active: number; mood: number; at: string | null; up: number; down: number
+  /** the market cycle: a bull run, bear vibes or chill, each lasting a few hours */
+  cycle?: 'bull' | 'bear' | 'chill'; cycle_until?: string | null
   today: { in: number; out: number; divs: number; trades: number; traders: number; volume: number }
   news: News[]; tape: Tape[]; divs: { ticker: string; per_share: number; total: number; holders: number; at: string }[]
 }
@@ -91,6 +93,21 @@ export async function editCompany(name: string, ticker: string, blurb: string) {
   const { data, error } = await sb.rpc('zt_edit_company', { p_name: name, p_ticker: ticker, p_blurb: blurb })
   if (error) throw error
   return data as { ticker: string }
+}
+/** auto-sells: 'stop' (stop-loss) sells when the price falls to the trigger, 'take' (take-profit) when it rises to it.
+ * The market fills them on its next tick and sends you an alert. Up to 10 at once. */
+export type Order = { id: number; ticker: string; kind: 'stop' | 'take'; trigger_price: number; shares: number; created_at: string }
+export async function loadOrders(uid: string) {
+  const { data } = await sb.from('zt_stock_orders').select('id,ticker,kind,trigger_price,shares,created_at').eq('user_id', uid).order('id')
+  return ((data as Order[]) || []).map((o) => ({ ...o, trigger_price: +o.trigger_price, shares: +o.shares }))
+}
+export async function setOrder(ticker: string, kind: 'stop' | 'take', trigger: number, shares: number) {
+  const { error } = await sb.rpc('zt_stock_order_set', { p_ticker: ticker, p_kind: kind, p_trigger: trigger, p_shares: shares })
+  if (error) throw error
+}
+export async function cancelOrder(id: number) {
+  const { error } = await sb.rpc('zt_stock_order_cancel', { p_id: id })
+  if (error) throw error
 }
 export async function trade(ticker: string, side: 'buy' | 'sell', shares: number, expect: number) {
   const { data, error } = await sb.rpc('zt_trade_stock', { p_ticker: ticker, p_side: side, p_shares: shares, p_expect: expect })

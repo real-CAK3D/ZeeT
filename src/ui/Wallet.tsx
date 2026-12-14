@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { ArrowRightLeft } from 'lucide-react'
 import { app, toast, refreshMe } from '../lib/app'
-import { buyZc, CUR, fmtZc, ZC_DAY_CAP, ZC_RATE, type Cur } from '../lib/wallet'
+import { buyZc, CUR, fmtZc, PRICE_RULES, ZC_DAY_CAP, ZC_RATE, type Cur } from '../lib/wallet'
 import { sfx } from '../lib/sounds'
 import { Sheet, PointsCounter } from './kit'
 import { Ico, ZeetCoin } from './icons'
@@ -56,10 +56,30 @@ export function WalletSheet({ onClose, swap = true }: { onClose: () => void; swa
         {(['aura', 'zp', 'zc'] as Cur[]).map((c) => (
           <div key={c} className={'card wallet-row w-' + c}>
             <div className="row between"><b><CurIco c={c} /> {CUR[c].name}</b><b>{fmtZc(val(c))}</b></div>
-            <div className="tiny sub"><b>Earn it:</b> {CUR[c].earn}</div>
-            <div className="tiny sub"><b>Spend it:</b> {CUR[c].spend}</div>
+            <div className="wallet-lists">
+              <div>
+                <div className="tiny"><b>Earn it</b></div>
+                <ul className="tiny sub">{CUR[c].earnList.map((x) => <li key={x}>{x}</li>)}</ul>
+              </div>
+              <div>
+                <div className="tiny"><b>Spend it</b></div>
+                <ul className="tiny sub">{CUR[c].spendList.map((x) => <li key={x}>{x}</li>)}</ul>
+              </div>
+            </div>
           </div>
         ))}
+        <div className="card col" style={{ gap: 6 }}>
+          <b className="small">What drip costs</b>
+          {PRICE_RULES.map((r) => (
+            <div key={r.tier} className="row between tiny">
+              <span>{r.tier}</span>
+              <span className="sub">
+                {r.cur.map((c, i) => <span key={c}>{i > 0 && <b> {r.join} </b>}<CurIco c={c} /></span>)} {r.how}
+              </span>
+            </div>
+          ))}
+          <div className="tiny sub"><b>or</b> means pick either one. <b>+</b> means it takes both at once.</div>
+        </div>
         <div className="tiny sub">Every level you hit pays a little of all three. None of these are real money.</div>
         {swap && (
           <div className="card col" style={{ gap: 8 }}>

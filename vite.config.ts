@@ -17,6 +17,29 @@ if (!COMMIT) {
 }
 const info = { version: VERSION, build: BUILD, commit: COMMIT, at: new Date().toISOString() }
 
+// Which built files the app needs to start (the entry and everything it imports up front). Only these are
+// downloaded by every phone on each update; parts loaded later (Bot Room, 3D, map, Admin, stocks, effects)
+// are fetched the first time someone opens them, then kept.
+const CORE = new Set<string>()
+const coreFiles = (): Plugin => ({
+  name: 'zeet-core-files',
+  generateBundle(_o, bundle) {
+    CORE.clear()
+    const walk = (f: string) => {
+      if (CORE.has(f)) return
+      const c = bundle[f]
+      if (!c) return
+      CORE.add(f)
+      if (c.type === 'chunk') {
+        c.imports.forEach(walk)
+        const meta = (c as unknown as { viteMetadata?: { importedCss?: Set<string>; importedAssets?: Set<string> } }).viteMetadata
+        meta?.importedCss?.forEach((x) => CORE.add(x))
+      }
+    }
+    for (const [f, c] of Object.entries(bundle)) if (c.type === 'chunk' && c.isEntry) walk(f)
+  }
+})
+
 // Emits /version.json so open apps can tell a new deploy exists and what it is.
 const versionFile = (): Plugin => ({
   name: 'zeet-version',
@@ -34,6 +57,7 @@ export default defineConfig({
   plugins: [
     react(),
     versionFile(),
+    coreFiles(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
@@ -60,8 +84,17 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // role badge art is big; fetch it when first shown, then keep it
         globIgnores: ['badges/**', '**/roboto-flex-*'],
+        // keep only what the app needs to start; the rest is cached the first time it's opened (below)
+        manifestTransforms: [
+          async (entries) => ({
+            manifest: entries.filter((e) => !e.url.startsWith('assets/') || CORE.has(e.url) || (CORE.size === 0)),
+            warnings: []
+          })
+        ],
         runtimeCaching: [
-          { urlPattern: /\/badges\/.*\.png$/, handler: 'CacheFirst', options: { cacheName: 'zeet-badges', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 } } }
+          { urlPattern: /\/badges\/.*\.png$/, handler: 'CacheFirst', options: { cacheName: 'zeet-badges', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 } } },
+          // file names change with their contents, so a cached copy never goes stale
+          { urlPattern: /\/assets\/.+\.(js|css|woff2)$/, handler: 'CacheFirst', options: { cacheName: 'zeet-parts', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 } } }
         ],
         cleanupOutdatedCaches: true,
         importScripts: ['/push-sw.js']

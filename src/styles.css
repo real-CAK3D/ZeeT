@@ -1963,6 +1963,11 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .zsx-daybox { display: flex; flex-direction: column; gap: 2px; text-align: right; color: var(--sub); }
 .zsx-daybox b { color: var(--text); margin-left: 4px; }
 .zsx-breadth { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--sub); }
+.zsx-cycle { padding: 6px 10px; border-radius: 10px; background: var(--soft); color: var(--sub); }
+.zsx-cycle.bull { background: color-mix(in srgb, var(--up, #22c55e) 14%, transparent); }
+.zsx-cycle.bull b { color: var(--up, #22c55e); }
+.zsx-cycle.bear { background: color-mix(in srgb, var(--down, #ef4444) 14%, transparent); }
+.zsx-cycle.bear b { color: var(--down, #ef4444); }
 .zsx-chart2 { position: relative; width: 100%; border-radius: 14px; background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 6px 4px 2px; box-sizing: border-box; user-select: none; }
 .zsx-chart2.loading { background: linear-gradient(90deg, var(--bg2), color-mix(in srgb, var(--bg2) 60%, var(--bg)), var(--bg2)); background-size: 200% 100%; animation: zsxshim 1.2s linear infinite; }
 .zsx-chart2.empty { display: grid; place-items: center; }
@@ -1989,3 +1994,9 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .zsx-news-row:last-child { border-bottom: 0; }
 .zsx-tk.sm { font-size: .7em; padding: 3px 6px; }
 .zsx-price { font-variant-numeric: tabular-nums; }
+
+/* money guide: earn and spend side by side */
+.wallet-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.wallet-lists ul { margin: 2px 0 0; padding-left: 16px; }
+.wallet-lists li { margin: 1px 0; }
+@media (max-width: 420px) { .wallet-lists { grid-template-columns: 1fr; } }

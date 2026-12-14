@@ -14,6 +14,9 @@ export interface CallEngine {
   /** extra video cap for links that go through the relay, or null for none */
   setRelayCap(cap: { kbps: number; scale: number } | null): void
   relayedPeers(): string[]
+  /** daily relay limit: no video on relayed links when I'm over (me) or they are (peers) */
+  setVoiceOnly(me: boolean, peers?: Set<string>): void
+  videoAllowed(peerId: string): boolean
   peers(): string[]
   stats(): Promise<Record<string, { rtt?: number; kbpsIn?: number; state: string }>>
   /** technical note about one link (route types and states, no addresses) */
@@ -219,6 +222,21 @@ export class P2PEngine implements CallEngine {
     this.relayCap = cap
     this.applyBitrate()
   }
+  /** daily relay limit: on a relayed link, send no video when I'm over my limit (me) or they're over theirs
+   * (peers). Voice keeps going. Direct links are free, so they keep video. */
+  private voiceMe = false
+  private voicePeers = new Set<string>()
+  setVoiceOnly(me: boolean, peers?: Set<string>) {
+    const same = me === this.voiceMe && (!peers || (peers.size === this.voicePeers.size && [...peers].every((p) => this.voicePeers.has(p))))
+    this.voiceMe = me
+    if (peers) this.voicePeers = peers
+    if (!same) this.applyBitrate()
+  }
+  /** is this link sending video right now (false = voice-only because of the relay limit) */
+  videoAllowed(peerId: string) {
+    const p = this.map.get(peerId)
+    return !(p?.relayed && (this.voiceMe || this.voicePeers.has(peerId)))
+  }
   /** which links are relayed, how many bytes they moved (for the monthly cap), and turn their video down */
   private async checkRelay() {
     let changed = false
@@ -357,12 +375,13 @@ export class P2PEngine implements CallEngine {
     this.applyBitrate()
   }
   private applyBitrate() {
-    for (const p of this.map.values()) {
+    for (const [id, p] of this.map) {
       const s = p.videoSender
       if (!s || !s.track) continue
       const params = s.getParameters()
       if (!params.encodings || !params.encodings.length) params.encodings = [{}]
       const cap = p.relayed ? this.relayCap : null
+      params.encodings[0].active = this.videoAllowed(id)
       params.encodings[0].maxBitrate = (cap ? Math.min(cap.kbps, this.bitrate.kbps) : this.bitrate.kbps) * 1000
       params.encodings[0].scaleResolutionDownBy = cap ? Math.max(cap.scale, this.bitrate.scale) : this.bitrate.scale
       params.encodings[0].maxFramerate = 30

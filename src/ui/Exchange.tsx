@@ -1,11 +1,13 @@
 // The ZeeT Stock Exchange (ZSX). Live: prices tick every 15 seconds on the server, around each company's fair value,
 // with house companies, market-maker bots, headlines and small daily dividends. Everything is bought with ZeeTCoin.
 // The market mood follows the real gang: how many people are online and whether they're buying or selling.
+// On top of that the market runs in cycles (a bull run, bear vibes or chill, a few hours each), now and then one
+// headline moves a whole sector, and you can set auto-sells (stop-loss / take-profit) that fill on the tick.
 // Nothing here is real money.
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, Building2, ChartLine, Coins, Minus, Newspaper, Pencil, Plus, Radio, Search, Star, TrendingDown, TrendingUp, Users, Wallet } from 'lucide-react'
+import { Activity, BellRing, Building2, ChartLine, Coins, Minus, Newspaper, Pencil, Plus, Radio, Search, Star, Trash2, TrendingDown, TrendingUp, Users, Wallet } from 'lucide-react'
 import { app, toast, refreshMe } from '../lib/app'
-import { autoTicker, cleanTicker, dayChange, editCompany, FEE, limitOf, loadBoard, loadHoldings, loadInfo, loadMarket, loadMyTrades, loadSparks, maxBuy, money, nameIsClean, OPEN_COST, openCompany, pct, quote, toggleWatch, trade, watchList, yearlyYield, type Company, type Holding, type Market, type Range, type StockInfo } from '../lib/stocks'
+import { cancelOrder, loadOrders, setOrder, type Order, autoTicker, cleanTicker, dayChange, editCompany, FEE, limitOf, loadBoard, loadHoldings, loadInfo, loadMarket, loadMyTrades, loadSparks, maxBuy, money, nameIsClean, OPEN_COST, openCompany, pct, quote, toggleWatch, trade, watchList, yearlyYield, type Company, type Holding, type Market, type Range, type StockInfo } from '../lib/stocks'
 import { fmtZc } from '../lib/wallet'
 import { sfx } from '../lib/sounds'
 import { Sheet, confetti, timeAgo } from './kit'
@@ -82,7 +84,16 @@ export function Exchange() {
             <span><Ico i={Users} /> {mkt.active} online · gang mood <b className={mkt.mood >= 0 ? 'up' : 'down'}>{mkt.mood >= 0 ? '+' : ''}{mkt.mood.toFixed(2)}% a day</b></span>
           </div>
         )}
-        <div className="tiny sub">The ZSX index follows the {(board || []).filter((c) => c.house).length} big ZSX-listed companies, starting from 1,000. Prices tick every 15 seconds. When more of the gang is online and buying, the whole market leans up; when people sell, it leans down.</div>
+        {mkt?.cycle && (
+          <div className={'zsx-cycle tiny ' + mkt.cycle}>
+            <Ico i={mkt.cycle === 'bull' ? TrendingUp : mkt.cycle === 'bear' ? TrendingDown : Activity} />{' '}
+            <b>{mkt.cycle === 'bull' ? 'Bull run' : mkt.cycle === 'bear' ? 'Bear vibes' : 'Chill market'}</b>
+            {' · '}
+            {mkt.cycle === 'bull' ? 'the whole market leans up' : mkt.cycle === 'bear' ? 'the whole market leans down' : 'no big lean either way'}
+            {mkt.cycle_until && new Date(mkt.cycle_until).getTime() > Date.now() ? ` for about ${Math.max(1, Math.round((new Date(mkt.cycle_until).getTime() - Date.now()) / 3600000))} more hour${Math.round((new Date(mkt.cycle_until).getTime() - Date.now()) / 3600000) > 1 ? 's' : ''}` : ''}
+          </div>
+        )}
+        <div className="tiny sub">The ZSX index follows the {(board || []).filter((c) => c.house).length} big ZSX-listed companies, starting from 1,000. Prices tick every 15 seconds. When more of the gang is online and buying, the whole market leans up; when people sell, it leans down. The market also runs in cycles of a few hours, and some headlines move a whole sector at once.</div>
       </section>
 
       {mkt && (
@@ -323,6 +334,7 @@ function StockSheet({ c, held, mine, watching, onWatch, onClose, changed }: { c:
             {c.div_rate > 0 && <div className="row between small"><span className="sub">Dividend, about</span><b className="up">+{fmtZc(Math.min(200, held.shares * c.price * c.div_rate))} ZC a day</b></div>}
           </div>
         )}
+        {held && <AutoSell c={c} held={held} />}
         <div className="zsx-trade card">
           <div className="row between">
             <span className="small sub">Shares</span>
@@ -353,6 +365,54 @@ function StockSheet({ c, held, mine, watching, onWatch, onClose, changed }: { c:
 }
 
 /** a tiny 7-day line for a board row */
+/** stop-loss and take-profit: sell automatically when the price gets to a number you pick */
+function AutoSell({ c, held }: { c: Company; held: Holding }) {
+  const me = app.use((s) => s.me)!
+  const [orders, setOrders] = useState<Order[]>([])
+  const [kind, setKind] = useState<'stop' | 'take'>('stop')
+  const [at, setAt] = useState('')
+  const [n, setN] = useState(held.shares)
+  const [busy, setBusy] = useState(false)
+  const load = () => loadOrders(me.id).then((l) => setOrders(l.filter((o) => o.ticker === c.ticker)))
+  useEffect(() => { void load() }, [c.ticker])
+  // a sensible starting price: 10% under for a stop-loss, 10% over for a take-profit
+  useEffect(() => setAt(money(c.price * (kind === 'stop' ? 0.9 : 1.1)).replace(/,/g, '')), [kind, c.ticker])
+  useEffect(() => setN((x) => Math.min(Math.max(1, x), held.shares)), [held.shares])
+  const price = +at
+  const ok = price > 0 && (kind === 'stop' ? price < c.price : price > c.price) && n >= 1 && n <= held.shares
+  async function add() {
+    setBusy(true)
+    try {
+      await setOrder(c.ticker, kind, price, n)
+      sfx('tick')
+      toast(kind === 'stop' ? `Stop-loss set: sells ${n} ${c.ticker} if it drops to ${money(price)}` : `Take-profit set: sells ${n} ${c.ticker} if it hits ${money(price)}`, '🔔')
+      await load()
+    } catch (e: any) { sfx('oops'); toast(e.message, '⚠️') }
+    setBusy(false)
+  }
+  return (
+    <div className="card col" style={{ gap: 8 }}>
+      <b className="small"><Ico i={BellRing} /> Auto-sell</b>
+      {orders.map((o) => (
+        <div key={o.id} className="row between small">
+          <span>{o.kind === 'stop' ? 'Stop-loss' : 'Take-profit'}: sell {o.shares} at {o.kind === 'stop' ? '≤' : '≥'} {money(o.trigger_price)}</span>
+          <button className="iconbtn" aria-label="Cancel this auto-sell" onClick={() => cancelOrder(o.id).then(load, (e) => toast(e.message, '⚠️'))}><Ico i={Trash2} /></button>
+        </div>
+      ))}
+      <div className="seg" role="tablist">
+        <button className={kind === 'stop' ? 'on' : ''} onClick={() => setKind('stop')}>Stop-loss</button>
+        <button className={kind === 'take' ? 'on' : ''} onClick={() => setKind('take')}>Take-profit</button>
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <label className="tiny sub row" style={{ gap: 4 }}>Sell <input className="in" inputMode="numeric" aria-label="Shares to sell" style={{ width: 56, textAlign: 'center' }} value={n} onChange={(e) => setN(Math.max(1, Math.min(held.shares, +e.target.value.replace(/\D/g, '') || 1)))} /> shares</label>
+        <label className="tiny sub row" style={{ gap: 4 }}>{kind === 'stop' ? 'if it drops to' : 'if it hits'} <input className="in" inputMode="decimal" aria-label="Trigger price" style={{ width: 80, textAlign: 'center' }} value={at} onChange={(e) => setAt(e.target.value.replace(/[^0-9.]/g, ''))} /> ZC</label>
+      </div>
+      <button className="btn small" disabled={busy || !ok || orders.length >= 10} onClick={add}>Set {kind === 'stop' ? 'stop-loss' : 'take-profit'}</button>
+      <div className="tiny sub">{kind === 'stop' ? 'Caps how much you can lose: it sells for you if the price falls this far.' : 'Locks in a win: it sells for you if the price climbs this high.'} It sells on the next market tick at the price then, and sends you an alert.</div>
+    </div>
+  )
+}
+
 function Spark({ pts }: { pts?: number[] }) {
   if (!pts || pts.length < 2) return <span className="zsx-spark" aria-hidden />
   const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1

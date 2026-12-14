@@ -50,9 +50,37 @@ export function loadIce(): Promise<void> {
 
 export const iceServers = (): RTCIceServer[] => [...STUN, ...relay]
 
-// bytes that went through the relay, sent to the monthly total once a minute (zt-turn stops the relay at 900 GB)
+// bytes that went through the relay, sent to the monthly total once a minute (zt-turn stops the relay at 900 GB).
+// The server also keeps each person's total for the day: past the daily limit (2 GB) their relayed calls go
+// voice-only until tomorrow (UTC). Direct calls cost nothing, so they keep video.
 let unsent = 0
 let flushT = 0
+/** true once my relay use today is past the daily limit */
+export let relayOver = false
+let dayBytes = 0
+let dayCap = 2e9
+let dayKey = ''
+const today = () => new Date().toISOString().slice(0, 10)
+function setDay(day: number, cap: number) {
+  dayBytes = day
+  dayCap = cap || 2e9
+  dayKey = today()
+  const over = dayBytes >= dayCap
+  if (over !== relayOver) {
+    relayOver = over
+    window.dispatchEvent(new CustomEvent('zeet:relay-over', { detail: over }))
+  }
+}
+/** a new day (UTC) clears the limit */
+export function relayOverNow() {
+  if (relayOver && dayKey && dayKey !== today()) setDay(0, dayCap)
+  return relayOver
+}
+/** ask the server for today's use (at the start of a call) */
+export async function loadRelayDay() {
+  const { data } = await sb.rpc('zt_relay_month')
+  if (data) setDay(Number(data.day) || 0, Number(data.day_cap) || 2e9)
+}
 export function reportRelay(bytes: number) {
   if (!(bytes > 0)) return
   unsent += bytes
@@ -63,15 +91,23 @@ export function flushRelay() {
   flushT = 0
   const n = Math.round(unsent)
   unsent = 0
-  if (n > 0) void sb.rpc('zt_relay_add', { p_bytes: n }).then(({ error }) => { if (error) unsent += n })
+  if (n > 0)
+    void sb.rpc('zt_relay_add', { p_bytes: n }).then(({ data, error }) => {
+      if (error) unsent += n
+      else if (data) setDay(Number(data.day) || 0, Number(data.day_cap) || 2e9)
+    })
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flushRelay)
-  if (import.meta.env.DEV) (window as any).__flushRelay = flushRelay // test hook
+  if (import.meta.env.DEV) {
+    // test hooks
+    ;(window as any).__flushRelay = flushRelay
+    ;(window as any).__relayDay = (day: number, cap = 2e9) => setDay(day, cap)
+  }
 }
 
 /** this month's relay use for everyone together, and the cap */
-export async function relayMonth(): Promise<{ bytes: number; cap: number } | null> {
+export async function relayMonth(): Promise<{ bytes: number; cap: number; day: number; dayCap: number } | null> {
   const { data } = await sb.rpc('zt_relay_month')
-  return data ? { bytes: Number(data.bytes) || 0, cap: Number(data.cap) || 9e11 } : null
+  return data ? { bytes: Number(data.bytes) || 0, cap: Number(data.cap) || 9e11, day: Number(data.day) || 0, dayCap: Number(data.day_cap) || 2e9 } : null
 }

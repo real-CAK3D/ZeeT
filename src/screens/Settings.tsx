@@ -1,7 +1,7 @@
 import { openZtsDocs, openStudio } from '../lib/zts/slash'
 import { cardTheme } from '../lib/shop'
 import { relayMonth } from '../call/ice'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { WhatsNew } from '../ui/WhatsNew'
 import { COPYRIGHT, OWNER } from '../lib/brand'
 import { motion } from 'motion/react'
@@ -29,7 +29,7 @@ import { IdeasCenter } from '../ui/Ideas'
 import { Ico } from '../ui/icons'
 import { TAP_LOOKS } from '../fx/Sparks'
 import { HoloEditor } from '../ui/HoloEditor'
-import { ImageCropper } from '../ui/ImageCropper'
+const ImageCropper = lazy(() => import('../ui/ImageCropper').then((m) => ({ default: m.ImageCropper })))
 import { StatusEditor, StatusLine } from '../ui/StatusEditor'
 import { activeStatus } from '../lib/presence'
 import { SectionTabs, type TabGroup } from '../ui/SectionTabs'
@@ -238,7 +238,7 @@ function ImagesEditor() {
           {me.header_url && <button className="chip" onClick={() => updateProfile({ header_url: null })}>Remove header</button>}
         </div>
       </div>
-      {crop && <ImageCropper src={crop.src} kind={crop.kind} onDone={(b) => save(crop.kind, b)} onClose={close} />}
+      {crop && <Suspense fallback={null}><ImageCropper src={crop.src} kind={crop.kind} onDone={(b) => save(crop.kind, b)} onClose={close} /></Suspense>}
       <Sheet open={bitmoji} onClose={() => setBitmoji(false)} title="Use your Bitmoji" portal>
         <div className="bitmoji-steps">
           <div className="bitmoji-step">
@@ -750,7 +750,8 @@ function AlertsSec() {
       )}
       <Row title="Gang & room alerts"><Toggle on={set.notifyFriends} onChange={(v) => settings.set({ notifyFriends: v })} /></Row>
       <PushRow />
-      <Row title="Message alerts"><Toggle on={set.notifyDMs} onChange={(v) => { settings.set({ notifyDMs: v }); syncPush() }} /></Row>
+      <Row title="Message alerts" desc="DMs and gang requests"><Toggle on={set.notifyDMs} onChange={(v) => { settings.set({ notifyDMs: v }); syncPush() }} /></Row>
+      <Row title="Room chat alerts" desc="New messages in your rooms. Mute one room with Alerts from this room in that room's settings"><Toggle on={set.notifyRooms} onChange={(v) => { settings.set({ notifyRooms: v }); syncPush() }} /></Row>
       <Row title="Call alerts" desc="When someone in your gang rings you into a room"><Toggle on={set.notifyCalls} onChange={(v) => { settings.set({ notifyCalls: v }); syncPush() }} /></Row>
       <Row title="Event reminders"><Toggle on={set.notifyEvents} onChange={(v) => { settings.set({ notifyEvents: v }); syncPush() }} /></Row>
       <h3>People</h3>
@@ -1238,7 +1239,7 @@ function AvatarPick({ value, onPick }: { value: string; onPick: (e: string) => v
 
 /** the gang's relay use this month (shared budget; at the cap the relay pauses until next month) */
 function RelayUse() {
-  const [u, setU] = useState<{ bytes: number; cap: number } | null>(null)
+  const [u, setU] = useState<{ bytes: number; cap: number; day: number; dayCap: number } | null>(null)
   useEffect(() => { void relayMonth().then(setU) }, [])
   if (!u) return null
   const gb = (b: number) => (b / 1e9 < 10 ? (b / 1e9).toFixed(1) : Math.round(b / 1e9)).toString()
@@ -1247,6 +1248,9 @@ function RelayUse() {
     <div className="tiny sub" style={{ marginTop: -4 }}>
       Relay used this month: {gb(u.bytes)} GB of {gb(u.cap)} GB.{' '}
       {full ? 'The relay is paused until next month, so calls only work when phones can connect directly.' : 'If it runs out, calls that need the relay stop until next month.'}
+      <br />
+      Your relay use today: {gb(u.day)} GB of {gb(u.dayCap)} GB.{' '}
+      {u.day >= u.dayCap ? 'Your relayed calls are voice-only until tomorrow. Direct calls keep video.' : 'Past that, calls that need the relay go voice-only until tomorrow.'}
     </div>
   )
 }

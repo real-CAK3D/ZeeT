@@ -5,7 +5,7 @@ import { settings } from '../lib/settings'
 import { uid, saveMsg, addMsg, type LocalMsg } from '../lib/db'
 import { playJoin, sfx, SOUNDBOARD, vibrate } from '../lib/sounds'
 import { P2PEngine, type CallEngine, type Signal } from './engine'
-import { loadIce } from './ice'
+import { loadIce, loadRelayDay, relayOverNow } from './ice'
 import { getMic, getCam, voiceFx, backgroundFx, levelMeter, type VoicePipe, type VideoPipe } from './media'
 import { reduce, emptyShared, type Action, type Shared } from './shared'
 import { app, chatXp, refreshMe, cleanCard } from '../lib/app'
@@ -38,6 +38,8 @@ export type Participant = {
   role: string
   away: boolean
   recording: boolean
+  /** past today's relay limit: friends send them no video over the relay (voice keeps going) */
+  relayVoice?: boolean
 }
 export type RemoteMedia = { streams: MediaStream[]; state: string }
 export const camOf = (p: Participant | undefined, m: RemoteMedia | undefined) => m?.streams.find((s) => s.id !== p?.screenId) || null
@@ -61,6 +63,10 @@ export type CallState = {
   pttDown: boolean
   error: string | null
   unreadChat: number
+  /** links that are voice-only right now because of the daily relay limit (by peerId) */
+  voiceOnly: Record<string, boolean>
+  /** I'm past today's relay limit */
+  relayOver: boolean
 }
 
 /** Shape-check a chat line that came over the room channel. */
@@ -103,7 +109,9 @@ export class RoomSession {
     mutedUntil: null,
     pttDown: false,
     error: null,
-    unreadChat: 0
+    unreadChat: 0,
+    voiceOnly: {},
+    relayOver: false
   })
   shared = createStore<Shared>(emptyShared())
   private rawMic: MediaStreamTrack | null = null
@@ -140,6 +148,8 @@ export class RoomSession {
   async join(opts: { mic: boolean; cam: boolean }) {
     this.store.set({ status: 'joining' })
     const ice = loadIce() // relay passwords, fetched while the camera starts
+    void loadRelayDay()
+    window.addEventListener('zeet:relay-over', this.onRelayOver)
     const { data: mem } = await sb.from('zt_room_members').select('role, muted_until').eq('room_id', this.room.id).eq('user_id', this.meProfile.id).maybeSingle()
     const mutedUntil = mem?.muted_until ? Date.parse(mem.muted_until) : null
     this.store.set({ role: mem?.role || 'member', mutedUntil: mutedUntil && mutedUntil > Date.now() ? mutedUntil : null })
@@ -185,9 +195,11 @@ export class RoomSession {
       joinedAt: Date.now(),
       role: this.store.get().role,
       away: false,
-      recording: false
+      recording: false,
+      relayVoice: relayOverNow()
     }
-    this.store.set({ me })
+    this.store.set({ me, relayOver: !!me.relayVoice })
+    this.engine.setVoiceOnly(!!me.relayVoice)
 
     const ch = await privateChannel('zt-room-' + this.room.id, { presence: { key: this.peerId }, broadcast: { self: false, ack: false } })
     if (this.left) {
@@ -280,6 +292,7 @@ export class RoomSession {
   async leave() {
     if (this.left || this.store.get().status === 'left') return
     this.left = true
+    window.removeEventListener('zeet:relay-over', this.onRelayOver)
     window.dispatchEvent(new CustomEvent('zeet:left-room', { detail: this.room.id }))
     this.logTime()
     this.setCaptions(false)
@@ -382,6 +395,7 @@ export class RoomSession {
     }
     const prev = this.store.get().peers
     this.store.set({ peers })
+    this.engine.setVoiceOnly(relayOverNow(), new Set(Object.values(peers).filter((p) => p.relayVoice).map((p) => p.peerId)))
     this.syncConnections()
     for (const k of Object.keys(prev)) if (!peers[k]) this.dropPeer(k)
   }
@@ -413,9 +427,25 @@ export class RoomSession {
 
   private linkSeen = new Map<string, number>()
   private linkReported = new Set<string>()
+  /** my relay use passed today's limit (or a new day cleared it) */
+  private onRelayOver = (e: Event) => {
+    const over = !!(e as CustomEvent).detail
+    if (this.left || !this.store.get().me) return
+    this.store.set({ relayOver: over })
+    this.updateMe({ relayVoice: over })
+    this.engine.setVoiceOnly(over)
+    if (over) toastEv("You've used today's relay data, so calls that need the relay are voice-only until tomorrow. Direct calls keep video.", '📶')
+  }
+
   private async checkLinks() {
     const { peers } = this.store.get()
     const now = Date.now()
+    // which links are voice-only right now (relay limit), for the tiles; also notices a new day
+    if (this.store.get().me?.relayVoice && !relayOverNow()) window.dispatchEvent(new CustomEvent('zeet:relay-over', { detail: false }))
+    const vo: Record<string, boolean> = {}
+    for (const pid of this.engine.peers()) if (!this.engine.videoAllowed(pid)) vo[pid] = true
+    const prevVo = this.store.get().voiceOnly
+    if (Object.keys(vo).join() !== Object.keys(prevVo).join()) this.store.set({ voiceOnly: vo })
     for (const pid of this.engine.peers()) {
       if (!this.linkSeen.has(pid)) this.linkSeen.set(pid, now)
       if (this.linkReported.has(pid) || now - this.linkSeen.get(pid)! < 20000 || document.visibilityState !== 'visible') continue
@@ -718,8 +748,15 @@ export class RoomSession {
     const saver = s.dataSaver || this.lowBattery
     const base = saver ? 250 : s.videoQuality === 'high' ? 4000 : s.videoQuality === 'medium' ? 2200 : 600
     // mesh: everyone uploads one copy per friend, so share the upload between them
-    const kbps = Math.max(saver ? 150 : 450, Math.round(base / Math.sqrt(n)))
-    this.engine.setVideoBitrate(kbps, saver ? 2 : 1)
+    let kbps = Math.max(saver ? 150 : 450, Math.round(base / Math.sqrt(n)))
+    let scale = saver ? 2 : 1
+    // 4 or more people: everyone sends a smaller picture (tiles are small anyway), saving data on both ends
+    // and on the relay. 6 or more: smaller still.
+    if (n + 1 >= 4) {
+      kbps = Math.min(kbps, n + 1 >= 6 ? 250 : 400)
+      scale = Math.max(scale, 2)
+    }
+    this.engine.setVideoBitrate(kbps, scale)
     this.engine.setRelayCap(s.relayQuality === 'same' ? null : s.relayQuality === 'medium' ? { kbps: 800, scale: 1 } : { kbps: 350, scale: 2 })
   }
 

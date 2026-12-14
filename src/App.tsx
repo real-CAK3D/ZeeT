@@ -17,7 +17,8 @@ import { ProfileCardHost } from './ui/ProfileCard'
 import UpdateBanner from './ui/UpdateBanner'
 import Progress from './screens/Progress'
 import Shop, { entranceBurst } from './screens/Shop'
-import Admin from './screens/Admin'
+// staff-only: downloaded the first time someone opens Admin, not with every update
+const Admin = lazy(() => import('./screens/Admin'))
 import { roles, config, isStaff } from './lib/roles'
 import { HelpButton, HelpBubble, Announcement } from './ui/Help'
 import { syncPush, wirePushClicks } from './lib/push'
@@ -62,7 +63,7 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'friends', icon: '👯', label: 'Gang' }
 ]
 
-/** links from push notifications: /?dm=<friend id> or /?join=<room code> */
+/** links from push notifications: /?dm=<friend id>, /?join=<room code> (room chat too), /?gang=1 (gang requests) */
 function openFromUrl(href: string) {
   const u = new URL(href, location.origin)
   const dm = u.searchParams.get('dm')
@@ -77,9 +78,11 @@ function openFromUrl(href: string) {
     sessionStorage.setItem('zeet:settings-sec', 'support')
     app.set({ tab: 'settings' })
   }
+  const gang = u.searchParams.get('gang')
+  if (gang) app.set({ tab: 'friends' })
   const botroom = u.searchParams.get('botroom')
   if (botroom) setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { visit: botroom } })), app.get().userId ? 0 : 3000)
-  if ((dm || join || ticket || call || botroom) && location.search) history.replaceState(null, '', '/')
+  if ((dm || join || ticket || call || botroom || gang) && location.search) history.replaceState(null, '', '/')
 }
 
 export default function App() {
@@ -312,7 +315,9 @@ export default function App() {
           <RestrictionBanner me={s.me} />
           <AnimatePresence mode="wait">
             <motion.div key={s.tab} className="page" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
-              <Page />
+              <Suspense fallback={<div className="card sub">Loading…</div>}>
+                <Page />
+              </Suspense>
             </motion.div>
           </AnimatePresence>
         </main>

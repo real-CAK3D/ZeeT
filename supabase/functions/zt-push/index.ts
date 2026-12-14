@@ -24,14 +24,16 @@ Deno.serve(async (req) => {
   webpush.setVapidDetails('https://zeetchat.vercel.app', vapid_public, vapid_private)
   const { data: row } = await sb.from('zt_push_out').select('*').eq('id', body.id).maybeSingle()
   if (!row) return Response.json({ ok: true, gone: true })
-  const { data: subs } = await sb.from('zt_push_subs').select('*').eq('user_id', row.to_id).eq(row.kind === 'call' ? 'calls' : row.kind === 'event' ? 'events' : 'dms', true)
+  // which switch covers it: room chat has its own; gang requests ride with messages
+  const col = row.kind === 'call' ? 'calls' : row.kind === 'event' ? 'events' : row.kind === 'room' ? 'rooms' : 'dms'
+  const { data: subs } = await sb.from('zt_push_subs').select('*').eq('user_id', row.to_id).eq(col, true)
   const payload = JSON.stringify({ title: row.title, body: row.body, tag: row.tag, url: row.url, kind: row.kind })
   let sent = 0
   for (const s of subs || []) {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
-        TTL: row.kind === 'call' ? 60 : row.kind === 'event' ? 900 : 6 * 3600,
-        urgency: 'high'
+        TTL: row.kind === 'call' ? 60 : row.kind === 'event' ? 900 : row.kind === 'room' ? 3600 : 6 * 3600,
+        urgency: row.kind === 'room' ? 'normal' : 'high'
       })
       sent++
     } catch (e) {

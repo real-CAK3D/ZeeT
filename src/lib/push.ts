@@ -1,4 +1,4 @@
-// Phone / desktop push notifications for DMs and calls while ZeeT is closed.
+// Phone / desktop push notifications while ZeeT is closed: DMs, gang requests, room chat, calls and events.
 // The server (zt-push edge function) holds the keys; we only store this device's subscription.
 import { sb } from './supabase'
 import { settings } from './settings'
@@ -28,7 +28,8 @@ async function save(sub: PushSubscription) {
     p_auth: j.keys!.auth,
     p_dms: s.notifyDMs,
     p_calls: s.notifyCalls,
-    p_events: s.notifyEvents
+    p_events: s.notifyEvents,
+    p_rooms: s.notifyRooms
   })
   if (error) throw error
 }

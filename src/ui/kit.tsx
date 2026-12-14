@@ -3,8 +3,9 @@ import { AvatarDeco } from './AvatarDeco'
 import { useBack } from '../lib/back'
 import { motion, AnimatePresence } from 'motion/react'
 import { createPortal } from 'react-dom'
-import QRCode from 'qrcode'
-import jsQR from 'jsqr'
+// the QR maker and reader download only when a QR code is shown or scanned
+const loadQR = () => import('qrcode').then((m) => m.default)
+const loadJsQR = () => import('jsqr').then((m) => m.default)
 import { app } from '../lib/app'
 import { settings } from '../lib/settings'
 import { currentBackground } from '../lib/theme'
@@ -371,7 +372,7 @@ function Stars() {
 export function QR({ text, size = 220 }: { text: string; size?: number }) {
   const [src, setSrc] = useState('')
   useEffect(() => {
-    QRCode.toDataURL(text, { width: size * 2, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#120d24', light: '#ffffff' } }).then(setSrc)
+    void loadQR().then((QRCode) => QRCode.toDataURL(text, { width: size * 2, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#120d24', light: '#ffffff' } })).then(setSrc)
   }, [text, size])
   return <div className="qrbox pop">{src && <img src={src} alt="QR code" style={{ width: size, height: size }} />}</div>
 }
@@ -417,7 +418,7 @@ export function Scanner({ onResult }: { onResult: (text: string) => void }) {
               canvas.height = v.videoHeight
               ctx.drawImage(v, 0, 0)
               const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
-              const r = jsQR(img.data, img.width, img.height)
+              const r = (await loadJsQR())(img.data, img.width, img.height)
               if (r) found = r.data
             }
             if (found) {

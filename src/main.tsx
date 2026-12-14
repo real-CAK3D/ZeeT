@@ -11,6 +11,15 @@ import type { DocId } from './lib/legal'
 
 applyTheme()
 startUpdates()
+// Parts of the app download when first opened. If a new version went live since this page loaded, the old part
+// is gone from the server: reload once to get the new version instead of showing a broken screen.
+window.addEventListener('vite:preloadError', (e) => {
+  const last = Number(sessionStorage.getItem('zeet:chunk-reload') || 0)
+  if (Date.now() - last < 30000) return // already tried just now: don't loop
+  e.preventDefault()
+  sessionStorage.setItem('zeet:chunk-reload', String(Date.now()))
+  location.reload()
+})
 // /terms, /privacy and /conduct are plain readable pages (no sign-in needed)
 const doc = ({ '/terms': 'terms', '/privacy': 'privacy', '/conduct': 'conduct' } as Record<string, DocId>)[location.pathname.replace(/\/$/, '')]
 // /home is the public landing page (what ZeeT is, then View app)

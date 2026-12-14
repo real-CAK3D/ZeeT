@@ -35,6 +35,8 @@ export type Settings = {
   notifyFriends: boolean
   notifyDMs: boolean
   notifyEvents: boolean
+  /** phone alerts for new messages in room chats (each room's bell decides too) */
+  notifyRooms: boolean
   notifyCalls: boolean
   pushOn: boolean
   holoShine: boolean
@@ -98,6 +100,7 @@ export const defaultSettings: Settings = {
   notifyFriends: true,
   notifyDMs: true,
   notifyEvents: true,
+  notifyRooms: true,
   notifyCalls: true,
   pushOn: false,
   holoShine: true,

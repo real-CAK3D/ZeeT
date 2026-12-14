@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { BotKeyCard, OilCard } from '../ui/BotKey'
 import { AnimatePresence, motion } from 'motion/react'
 import { sb } from '../lib/supabase'
 import { app, toast, refreshMe } from '../lib/app'
-import { shopLive, SHOP, SLOTS, TIERS, fmtPts, shortPts, item, itemCur, itemCost, balFor, type Flair, type ShopItem, type Slot } from '../lib/shop'
+import { shopLive, SHOP, SLOTS, TIERS, fmtPts, shortPts, item, itemCur, itemCost, payOptions, canPay, shortBy, type Flair, type PayOpt, type Part, type ShopItem, type Slot } from '../lib/shop'
+import { CUR, fmtZc } from '../lib/wallet'
 import { WalletBar, CurIco } from '../ui/Wallet'
 import { Avatar, Name, TitleTag, confetti, PointsCounter } from '../ui/kit'
 import { CardFx, ProfileFx } from '../ui/ProfileCard'
 import { sfx } from '../lib/sounds'
 import { BadgeMarket } from '../ui/Badges'
-import { Exchange } from '../ui/Exchange'
+// the stock market (and its chart) downloads when someone first opens Stonks
+const Exchange = lazy(() => import('../ui/Exchange').then((m) => ({ default: m.Exchange })))
 import { HeaderFx } from '../fx/HeaderFx'
 import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
 import { ScratchShop } from '../ui/ScratchCards'
@@ -58,7 +60,9 @@ export default function Shop() {
             <h1 style={{ margin: 0 }}>Stonks</h1>
             <WalletBar only={['zc', 'aura']} swap />
           </div>
-          <Exchange />
+          <Suspense fallback={<div className="card sub">Loading the ZSX…</div>}>
+            <Exchange />
+          </Suspense>
         </>
       ) : mode === 'flair' ? (
         <FlairShop />
@@ -96,11 +100,11 @@ function FlairShop() {
   const next = useMemo(() => SHOP.filter((i) => !off.has(i.id) && !owned.has(i.id) && itemCur(i) === 'aura' && i.price > me.points).sort((a, b) => a.price - b.price)[0], [owned, me.points, off])
   const ownedCount = owned.size
 
-  const buy = async (it: ShopItem) => {
-    const zp = itemCur(it) === 'zp'
-    if (!confirm(`Buy ${it.name} for ${fmtPts(itemCost(it))} ${zp ? 'ZeeT Points' : 'aura'}? ${zp ? 'ZP' : 'Aura'} can't be refunded.`)) return
+  const buy = async (it: ShopItem, o: PayOpt) => {
+    const say = o.parts.map((p) => `${fmtAmt(p)} ${CUR[p.c].name}`).join(' + ')
+    if (!confirm(`Buy ${it.name} for ${say}? It can't be refunded.`)) return
     setBusy(true)
-    const { data, error } = await sb.rpc('zt_buy_item', { p_item: it.id })
+    const { data, error } = await sb.rpc('zt_buy_item', { p_item: it.id, p_pay: o.pay })
     setBusy(false)
     if (error) return toast(error.message, '⚠️')
     if (!data.ok) return toast(data.reason, '🤔')
@@ -122,9 +126,11 @@ function FlairShop() {
     <div className="col" style={{ gap: 14 }}>
       <div className="row between">
         <h1 style={{ margin: 0 }}>Swag shop</h1>
-        <WalletBar only={['aura', 'zp']} />
+        <WalletBar />
       </div>
-      <div className="tiny sub" style={{ marginTop: -8 }}>Common to epic drip costs aura. Legendary and mythic drip costs <Ico e="⚡" /> ZeeT Points, which you get from levelling up and badges.</div>
+      <div className="tiny sub" style={{ marginTop: -8 }}>
+        Common and rare: <CurIco c="aura" /> aura. Epic: aura <b>or</b> <CurIco c="zc" /> ZeeTCoin. Legendary: <CurIco c="zp" /> ZP <b>or</b> ZeeTCoin. Mythic: ZP <b>and</b> ZeeTCoin together. Tap your wallet to see how to earn each one.
+      </div>
 
       <BotKeyCard />
       <OilCard />
@@ -205,7 +211,8 @@ function FlairShop() {
         {items.map((it, i) => {
           const has = owned.has(it.id)
           const on = flair[it.slot] === it.id
-          const can = balFor(it, me) >= itemCost(it)
+          const opts = payOptions(it)
+          const can = opts.some((o) => canPay(o, me))
           const streakLock = it.req_streak && me.best_streak < it.req_streak
           return (
             <motion.button
@@ -226,7 +233,7 @@ function FlairShop() {
               ) : streakLock ? (
                 <span className="tiny"><Ico e="🔥" /> {it.req_streak}-day streak · <CurIco c={itemCur(it)} /> {shortPts(itemCost(it))}</span>
               ) : (
-                <span className={'price' + (can ? '' : ' cant')}><CurIco c={itemCur(it)} /> {fmtPts(itemCost(it))}{itemCur(it) === 'zp' ? ' ZP' : ''}</span>
+                <span className={'price' + (can ? '' : ' cant')}><PriceTag opts={opts} short /></span>
               )}
             </motion.button>
           )
@@ -250,15 +257,50 @@ function FlairShop() {
               <button className="btn" disabled>Needs {sel.req_streak}-day streak</button>
             ) : off.has(sel.id) ? (
               <button className="btn" disabled>Not for sale</button>
-            ) : balFor(sel, me) >= itemCost(sel) ? (
-              <button className="btn primary" disabled={busy} onClick={() => buy(sel)}>Buy · <CurIco c={itemCur(sel)} /> {fmtPts(itemCost(sel))}{itemCur(sel) === 'zp' ? ' ZP' : ''}</button>
             ) : (
-              <button className="btn" disabled>Need <CurIco c={itemCur(sel)} /> {fmtPts(itemCost(sel) - balFor(sel, me))} more{itemCur(sel) === 'zp' ? ' ZP' : ''}</button>
+              <div className="col" style={{ gap: 6, alignItems: 'stretch' }}>
+                {payOptions(sel).map((o) =>
+                  canPay(o, me) ? (
+                    <button key={o.pay} className={'btn' + (o.pay === 'main' ? ' primary' : '')} disabled={busy} onClick={() => buy(sel, o)}>Buy · <Parts parts={o.parts} /></button>
+                  ) : (
+                    <button key={o.pay} className="btn" disabled>Need <Parts parts={shortBy(o, me)} /> more</button>
+                  )
+                )}
+              </div>
             )}
           </motion.div>
         )}
       </AnimatePresence>
     </div>
+  )
+}
+
+const fmtAmt = (p: Part) => (p.c === 'zc' ? fmtZc(p.n) : fmtPts(p.n))
+/** "✨ 100,000" or "⚡ 900 + 🪙 9,000" */
+function Parts({ parts, short }: { parts: Part[]; short?: boolean }) {
+  return (
+    <>
+      {parts.map((p, i) => (
+        <span key={p.c} style={{ whiteSpace: 'nowrap' }}>
+          {i > 0 && ' + '}
+          <CurIco c={p.c} /> {short ? shortPts(Math.ceil(p.n)) : fmtAmt(p)}
+          {p.c !== 'aura' ? ' ' + CUR[p.c].short : ''}
+        </span>
+      ))}
+    </>
+  )
+}
+/** an item's price: one way, "x or y" when either currency works, "x + y" when it takes both */
+export function PriceTag({ opts, short }: { opts: PayOpt[]; short?: boolean }) {
+  return (
+    <>
+      {opts.map((o, i) => (
+        <span key={o.pay}>
+          {i > 0 && <span className="sub"> or </span>}
+          <Parts parts={o.parts} short={short} />
+        </span>
+      ))}
+    </>
   )
 }
 

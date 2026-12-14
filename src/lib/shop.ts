@@ -1,6 +1,7 @@
 import raw from './shop.json'
 import { createStore } from './store'
 import { sb } from './supabase'
+import type { Cur } from './wallet'
 
 export type Slot = 'frame' | 'avatar_fx' | 'name_color' | 'name_fx' | 'title' | 'card_fx' | 'entrance' | 'bubble' | 'header_fx' | 'holo_fx' | 'profile_fx' | 'avatar_deco'
 export type Tier = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
@@ -21,13 +22,40 @@ export const itemCur = (it: ShopItem): 'aura' | 'zp' => (shopLive.get().loaded ?
 export const itemCost = (it: ShopItem) => (itemCur(it) === 'zp' ? Math.ceil(it.price / 1000) : it.price)
 /** your balance in the item's currency */
 export const balFor = (it: ShopItem, me: { points: number; zp?: number }) => (itemCur(it) === 'zp' ? me.zp || 0 : me.points)
+/** Second prices. Epic: aura OR ZeeTCoin. Legendary: ZP OR ZeeTCoin. Mythic: ZP AND ZeeTCoin together.
+ * The database has the final say; before it loads, the same rule is worked out from the tier. */
+const alts = new Map<string, { c: Cur; n: number; both: boolean }>()
+const tierAlt = (it: ShopItem): { c: Cur; n: number; both: boolean } | undefined =>
+  it.tier === 'epic' ? { c: 'zc', n: Math.ceil(it.price / 12), both: false }
+  : it.tier === 'legendary' ? { c: 'zc', n: Math.ceil(it.price / 25), both: false }
+  : it.tier === 'mythic' ? { c: 'zc', n: Math.ceil(it.price / 100), both: true }
+  : undefined
+export type Part = { c: Cur; n: number }
+/** ways to pay for an item: 'main' is its usual price (with the second currency added when it needs both),
+ * 'alt' is the other currency on its own */
+export type PayOpt = { pay: 'main' | 'alt'; parts: Part[] }
+export function payOptions(it: ShopItem): PayOpt[] {
+  const main: Part = { c: itemCur(it), n: itemCost(it) }
+  const a = shopLive.get().loaded ? alts.get(it.id) : tierAlt(it)
+  if (!a) return [{ pay: 'main', parts: [main] }]
+  if (a.both) return [{ pay: 'main', parts: [main, { c: a.c, n: a.n }] }]
+  return [{ pay: 'main', parts: [main] }, { pay: 'alt', parts: [{ c: a.c, n: a.n }] }]
+}
+type Bal = { points: number; zp?: number; zc?: number | string | null }
+export const balOf = (c: Cur, me: Bal) => (c === 'aura' ? me.points : c === 'zp' ? me.zp || 0 : +(me.zc || 0))
+export const canPay = (o: PayOpt, me: Bal) => o.parts.every((p) => balOf(p.c, me) >= p.n)
+/** the shortfall for one way of paying, per currency (empty when you can afford it) */
+export const shortBy = (o: PayOpt, me: Bal): Part[] => o.parts.filter((p) => balOf(p.c, me) < p.n).map((p) => ({ c: p.c, n: p.n - balOf(p.c, me) }))
+
 export async function loadShopLive() {
-  const { data } = await sb.from('zt_shop_items').select('id,price,active,currency')
+  const { data } = await sb.from('zt_shop_items').select('id,price,active,currency,alt_currency,alt_price,need_both')
   if (!data) return
   const off = new Set<string>()
   zpItems.clear()
-  for (const r of data as { id: string; price: number; active: boolean; currency?: string }[]) {
+  alts.clear()
+  for (const r of data as { id: string; price: number; active: boolean; currency?: string; alt_currency?: Cur | null; alt_price?: number | null; need_both?: boolean }[]) {
     if (r.currency === 'zp') zpItems.add(r.id)
+    if (r.alt_currency && r.alt_price) alts.set(r.id, { c: r.alt_currency, n: +r.alt_price, both: !!r.need_both })
     const it = byId.get(r.id)
     if (it) it.price = r.price
     if (!r.active) off.add(r.id)
