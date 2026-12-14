@@ -41,6 +41,7 @@ import Settings from './screens/Settings'
 import LockScreen from './screens/LockScreen'
 import Call from './call/Call'
 import PreJoin from './call/PreJoin'
+import RoomHome from './call/RoomHome'
 import { Ico } from './ui/icons'
 import { Ringer } from './call/Ringer'
 import { BotSheet } from './ui/Slash'
@@ -89,6 +90,8 @@ export default function App() {
   const accepted = s.me?.terms_version === LEGAL_VERSION
   roles.use((r) => r.list)
   const [prejoin, setPrejoin] = useState<Room | null>(null)
+  // a room opens to its text chat first (like a Discord channel); 1:1 calls go straight to the pre-join
+  const [roomHome, setRoomHome] = useState<Room | null>(null)
   const [inCall, setInCall] = useState<{ room: Room; mic: boolean; cam: boolean } | null>(null)
   const doneSplash = useCallback(() => setSplash(false), [])
   // banned or timed out while in a call: leave it
@@ -158,7 +161,7 @@ export default function App() {
     if (s.pendingJoin) {
       const code = s.pendingJoin
       app.set({ pendingJoin: null })
-      joinByCode(code).then((room) => room && setPrejoin(room))
+      joinByCode(code).then((room) => room && (room.is_call ? setPrejoin(room) : setRoomHome(room)))
     }
     if (s.pendingFriend) {
       const code = s.pendingFriend
@@ -219,10 +222,15 @@ export default function App() {
 
   // open a room (from anywhere): window event 'zeet:open-room'
   const [roomDetail, setRoomDetail] = useState<string | null>(null)
+  useBack(!!roomHome && !prejoin && !inCall, () => setRoomHome(null))
   useBack(!!roomDetail, () => setRoomDetail(null))
   useBack(!!prejoin && !inCall, () => setPrejoin(null))
   useEffect(() => {
-    const open = (e: Event) => setPrejoin((e as CustomEvent).detail as Room)
+    const open = (e: Event) => {
+      const r = (e as CustomEvent).detail as Room
+      if (r.is_call) setPrejoin(r)
+      else setRoomHome(r)
+    }
     window.addEventListener('zeet:open-room', open)
     const det = (e: Event) => setRoomDetail((e as CustomEvent).detail)
     window.addEventListener('zeet:room-detail', det)
@@ -323,6 +331,22 @@ export default function App() {
       <Background tick={s.activeRoom?.mode} />
       {content}
       <AnimatePresence>
+        {roomHome && !inCall && s.me && (
+          <RoomHome
+            key={roomHome.id}
+            room={roomHome}
+            inThisCall={false}
+            onClose={() => setRoomHome(null)}
+            onBackToCall={() => setRoomHome(null)}
+            onVideo={() => setPrejoin(roomHome)}
+            onVoice={() => {
+              if (restrictionOf(s.me) === 'timeout') return toast("You're in a timeout and can't join calls", '⏳')
+              setInCall({ room: roomHome, mic: !settings.get().joinMuted, cam: false })
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
         {prejoin && !inCall && (
           <PreJoin
             room={prejoin}
@@ -364,7 +388,7 @@ export default function App() {
       {s.me && accepted && <InboxWatch />}
       {s.me && accepted && !s.locked && <ButterflyWatch />}
       {s.me && accepted && !s.locked && !splash && !inCall && cfg.features.tour && <Tour />}
-      {s.me && accepted && !s.locked && !splash && <Helper hidden={!!inCall || !!prejoin || mapOpen} />}
+      {s.me && accepted && !s.locked && !splash && <Helper hidden={!!inCall || !!prejoin || !!roomHome || mapOpen} />}
       <UpdateBanner />
       <Toasts />
       <Sparks />

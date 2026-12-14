@@ -9,6 +9,7 @@ import { loadIce } from './ice'
 import { getMic, getCam, voiceFx, backgroundFx, levelMeter, type VoicePipe, type VideoPipe } from './media'
 import { reduce, emptyShared, type Action, type Shared } from './shared'
 import { app, chatXp, refreshMe, cleanCard } from '../lib/app'
+import { loadRoomChat, watchRoomChat, sayRoom } from '../lib/roomchat'
 import type { GameCard } from '../lib/commands'
 import { restrictionOf } from '../ui/Moderation'
 
@@ -238,9 +239,29 @@ export class RoomSession {
     if (this.meProfile.flair?.entrance) window.dispatchEvent(new CustomEvent('zeet:entrance', { detail: { id: this.meProfile.flair.entrance, name: this.meProfile.display_name } }))
     this.send('state-req', { from: this.peerId })
     this.send('hist-req', { from: this.peerId })
+    this.startRoomChat()
     this.startLoops()
     if (settings.get().captions) this.setCaptions(true)
     this.applyBitrate()
+  }
+
+  /** the room's saved text chat: show its history, and messages sent from outside the call */
+  private stopRoomChat: (() => void) | null = null
+  private startRoomChat() {
+    if (this.room.is_call) return
+    const merge = (list: LocalMsg[]) => {
+      const known = new Set(this.store.get().chat.map((m) => m.id))
+      const add = list.filter((m) => !known.has(m.id))
+      if (add.length) this.store.set((s) => ({ chat: [...s.chat, ...add].sort((a, b) => a.ts - b.ts).slice(-300) }))
+      return add
+    }
+    void loadRoomChat(this.room.id, 60).then(merge)
+    this.stopRoomChat = watchRoomChat(this.room.id, (m) => {
+      if (merge([m]).length && !m.mine) {
+        this.store.set((s) => ({ unreadChat: this.chatOpen ? 0 : s.unreadChat + 1 }))
+        if (!this.shared.get().focus) sfx('message')
+      }
+    })
   }
 
   /** stop every local track/pipe we hold (used when a join is abandoned half-way) */
@@ -263,6 +284,7 @@ export class RoomSession {
     this.logTime()
     this.setCaptions(false)
     this.timers.forEach((t) => clearInterval(t))
+    this.stopRoomChat?.()
     this.engine.close()
     this.voicePipe?.stop()
     this.videoPipe?.stop()
@@ -726,8 +748,10 @@ export class RoomSession {
     this.store.set((s) => ({ chat: [...s.chat, m].slice(-300) }))
     this.send('chat', m as unknown as Record<string, unknown>)
     chatXp()
-    // safety record (see Privacy Policy): room chat is peer-to-peer, so the sender files a copy
-    sb.rpc('zt_log_room_chat', { p_room: this.room.id, p_text: text, p_kind: kind }).then(() => {}, () => {})
+    // text, GIFs and stickers are saved in the room's text chat (which also files the safety record);
+    // photos only go to the people in the call, so the sender files the safety record for them
+    if (kind === 'image' || this.room.is_call) sb.rpc('zt_log_room_chat', { p_room: this.room.id, p_text: text, p_kind: kind }).then(() => {}, () => {})
+    else void sayRoom(this.room.id, m).then((why) => why && toastEv(why, '⚠️'))
   }
   /** a slash-command card everyone in the room sees */
   async sendCard(card: GameCard) {
@@ -739,7 +763,8 @@ export class RoomSession {
     await saveMsg(m)
     this.store.set((s) => ({ chat: [...s.chat, m].slice(-300) }))
     this.send('chat', m as unknown as Record<string, unknown>)
-    sb.rpc('zt_log_room_chat', { p_room: this.room.id, p_text: m.text, p_kind: 'text' }).then(() => {}, () => {})
+    if (this.room.is_call) sb.rpc('zt_log_room_chat', { p_room: this.room.id, p_text: m.text, p_kind: 'text' }).then(() => {}, () => {})
+    else void sayRoom(this.room.id, m).then((why) => why && toastEv(why, '⚠️'))
   }
   /** a card only I see (bot replies) */
   localCard(card: GameCard) {

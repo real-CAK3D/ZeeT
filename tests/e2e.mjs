@@ -65,12 +65,14 @@ try {
   ok('room created', /^[A-Z0-9]{6}$/.test(code), code)
   await A.screenshot({ path: `${OUT}/A-3-invite.png` })
   await A.getByRole('button', { name: 'Go in →' }).click()
+  await A.getByRole('button', { name: 'Join video' }).click({ timeout: 15000 })
   await A.getByRole('button', { name: /Start the hangout|Pull up to the hangout/ }).click({ timeout: 15000 })
   await A.locator('.call .tile').first().waitFor({ timeout: 20000 })
   ok('A in call', true)
 
   // B joins via the QR/link URL
   await B.goto(`${BASE}/j/${code}`)
+  await B.getByRole('button', { name: 'Join video' }).click({ timeout: 25000 })
   await B.getByRole('button', { name: /Pull up to the hangout|Start the hangout/ }).click({ timeout: 25000 })
   await B.locator('.call .tile').first().waitFor({ timeout: 20000 })
   ok('B in call via link', true)
@@ -125,9 +127,12 @@ try {
   await A.screenshot({ path: `${OUT}/A-6-hand-muted.png` })
 
   // leave
+  // leaving a call goes back to the room's text chat; Back from there returns home
   await B.getByRole('button', { name: 'Leave' }).click()
+  await B.locator('.roomhome').getByRole('button', { name: 'Back' }).click({ timeout: 8000 })
   ok('B left', await B.getByText("Who's around").waitFor({ timeout: 8000 }).then(() => true, () => false))
   await A.getByRole('button', { name: 'Leave' }).click()
+  await A.locator('.roomhome').getByRole('button', { name: 'Back' }).click({ timeout: 8000 })
   await A.getByText("Who's around").waitFor({ timeout: 8000 })
 
   // ---------- wave 2 ----------

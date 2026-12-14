@@ -66,12 +66,14 @@ try {
   ok('room created', /^[A-Z0-9]{6}$/.test(code), code)
   await A.screenshot({ path: `${OUT}/A-3-invite.png` })
   await A.getByRole('button', { name: 'Go in →' }).click()
+  await A.getByRole('button', { name: 'Join video' }).click({ timeout: 15000 })
   await A.getByRole('button', { name: /Start the hangout|Pull up to the hangout/ }).click({ timeout: 15000 })
   await A.locator('.call .tile').first().waitFor({ timeout: 20000 })
   ok('A in call', true)
 
   // B joins via the QR/link URL
   await B.goto(`${BASE}/j/${code}`)
+  await B.getByRole('button', { name: 'Join video' }).click({ timeout: 25000 })
   await B.getByRole('button', { name: /Pull up to the hangout|Start the hangout/ }).click({ timeout: 25000 })
   await B.locator('.call .tile').first().waitFor({ timeout: 20000 })
   ok('B in call via link', true)

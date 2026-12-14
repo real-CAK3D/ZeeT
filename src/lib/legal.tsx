@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.1'
+export const LEGAL_VERSION = '2026-12-14.2'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Room chat: rooms now have a text chat you can use without joining a call. Text messages, GIFs and stickers sent in a room (including from a call in that room) are saved in the room for 30 days (the newest 500), so members can read them later. Only people in the room can see them. Photos sent in a call still only go to the people in the call.',
   'Call relay: if your device can’t connect straight to the others in a call or Bot Room voice (common on mobile data), the audio and video go through Cloudflare’s relay instead. It only passes the encrypted stream along, can’t see or hear it, and records nothing.',
   'Voice in Bot Rooms: if you tap Talk, your mic goes directly to the people in that room (peer-to-peer, like calls). It is never sent to or recorded by our servers, and you can mute or leave voice any time.',
   'Stonks live trades: the exchange now shows the latest trades (ticker, buy or sell, how many shares, price and when) without ever saying who traded, plus how many people hold each stock. A company owner can see the fees their company has earned them.',
@@ -172,6 +173,9 @@ export function Privacy() {
         </li>
         <li>
           <b>Delivering messages:</b> while a private message waits to be delivered it also sits in a delivery box, which is emptied as soon as the other person's app picks it up. Reactions, poll votes and "Seen" receipts travel the same way (turn off read receipts in Settings if you don't want to send them). After that your messages live on your devices (and in the 90-day safety record above).
+        </li>
+        <li>
+          <b>Room chat:</b> text messages, GIFs and stickers you send in a room, from its chat or from a call in it, are saved in that room on our servers for <b>30 days</b> (only the newest 500 are kept), with your name, avatar and when you sent it, so the room's members can scroll back. Only current members of the room can read them, and you won't see messages from people you've blocked. Photos sent in a call aren't saved there; they only go to the people in the call. Room chat is also in the 90-day safety record above.
         </li>
         <li>
           <b>Drip market:</b> badges you own, their serial numbers, and badge sales (who sold, who bought, the price) are visible to everyone in ZeeT.
