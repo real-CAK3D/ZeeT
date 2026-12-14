@@ -16,6 +16,8 @@ export interface CallEngine {
   relayedPeers(): string[]
   peers(): string[]
   stats(): Promise<Record<string, { rtt?: number; kbpsIn?: number; state: string }>>
+  /** technical note about one link (route types and states, no addresses) */
+  report(peerId: string): Promise<{ conn: string; inV: number; [k: string]: unknown } | null>
   close(): void
 }
 
@@ -26,7 +28,7 @@ export type EngineEvents = {
   sendSignal: (to: string, sig: Signal) => void
 }
 
-import { iceServers, reportRelay } from './ice'
+import { hasRelay, iceServers, loadIce, reportRelay } from './ice'
 
 /** test switch: localStorage 'zeet:forceRelay' = '1' sends every call through the relay */
 const forceRelay = () => { try { return localStorage.getItem('zeet:forceRelay') === '1' } catch { return false } }
@@ -65,6 +67,7 @@ class Peer {
   relayBytes = 0
   constructor(public id: string, public polite: boolean, private ev: EngineEvents) {
     this.pc = new RTCPeerConnection({ iceServers: iceServers(), bundlePolicy: 'max-bundle', iceTransportPolicy: forceRelay() ? 'relay' : 'all' })
+    this.dog = window.setInterval(() => void this.watch(), 3000)
     this.pc.onnegotiationneeded = async () => {
       try {
         this.makingOffer = true
@@ -77,7 +80,14 @@ class Peer {
       }
     }
     this.pc.onicecandidate = ({ candidate }) => {
-      if (candidate) this.ev.sendSignal(this.id, { candidate: candidate.toJSON() })
+      if (candidate) {
+        const t = candidate.type || 'x'
+        this.localTypes[t] = (this.localTypes[t] || 0) + 1
+        this.ev.sendSignal(this.id, { candidate: candidate.toJSON() })
+      }
+    }
+    this.pc.onicecandidateerror = (e: any) => {
+      if (this.iceErrors.length < 6) this.iceErrors.push(e.errorCode + ' ' + String(e.url || '').split('?')[0].replace(/:\d+$/, ''))
     }
     const seen = new Set<string>()
     this.pc.ontrack = (e) => {
@@ -110,11 +120,61 @@ class Peer {
     }
   }
   retry = 0
+  /** what kinds of routes each side found (for the call report; no addresses kept) */
+  localTypes: Record<string, number> = {}
+  remoteTypes: Record<string, number> = {}
+  iceErrors: string[] = []
+  signals = 0
+  get kickCount() {
+    return this.kicks
+  }
+  /** watchdog: a link that never comes up gets a fresh offer, then goes through the relay */
+  private dog = 0
+  private since = Date.now()
+  private kicks = 0
+  private async watch() {
+    const s = this.pc.connectionState
+    if (s === 'closed') return
+    if (s === 'connected') {
+      this.since = Date.now()
+      this.kicks = 0
+      return
+    }
+    // phones lose signalling messages (bad signal, the app went to the background for a moment), and then
+    // nothing else ever retries: offer again. The impolite side goes first so the two don't keep colliding.
+    const wait = (this.polite ? 12000 : 7000) + 4000 * Math.min(this.kicks, 3)
+    if (Date.now() - this.since < wait) return
+    this.since = Date.now()
+    this.kicks++
+    void loadIce() // for the next try, if the relay passwords never came
+    try {
+      // fresh relay passwords (they may have arrived after the call started), and relay-only from the 2nd try
+      this.pc.setConfiguration({ ...this.pc.getConfiguration(), iceServers: iceServers(), iceTransportPolicy: forceRelay() || (this.kicks >= 2 && hasRelay) ? 'relay' : 'all' })
+    } catch (e) {
+      console.warn('ice config', e)
+    }
+    if (this.pc.signalingState === 'have-remote-offer') return
+    try {
+      this.makingOffer = true
+      await this.pc.setLocalDescription(await this.pc.createOffer({ iceRestart: true }))
+      this.ev.sendSignal(this.id, { description: this.pc.localDescription!.toJSON() })
+    } catch (e) {
+      console.warn('retry offer', e)
+    } finally {
+      this.makingOffer = false
+    }
+  }
   close() {
     clearInterval(this.retry)
+    clearInterval(this.dog)
     this.pc.close()
   }
   async onSignal({ description, candidate }: Signal) {
+    this.signals++
+    if (candidate?.candidate) {
+      const t = / typ (\w+)/.exec(candidate.candidate)?.[1] || 'x'
+      this.remoteTypes[t] = (this.remoteTypes[t] || 0) + 1
+    }
     try {
       if (description) {
         const collision = description.type === 'offer' && (this.makingOffer || this.pc.signalingState !== 'stable')
@@ -182,6 +242,52 @@ export class P2PEngine implements CallEngine {
     if (changed) this.applyBitrate()
   }
   /** links currently going through the relay */
+  /** a short technical note about one link, for when it never shows video (route types only, no IP addresses) */
+  async report(peerId: string) {
+    const p = this.map.get(peerId)
+    if (!p) return null
+    let pair = '', inV = 0, outV = 0, codec = ''
+    try {
+      const r = await p.pc.getStats()
+      const by = new Map<string, any>()
+      r.forEach((s: any) => by.set(s.id, s))
+      r.forEach((s: any) => {
+        if (s.type === 'transport' && s.selectedCandidatePairId) {
+          const c = by.get(s.selectedCandidatePairId)
+          if (c) pair = (by.get(c.localCandidateId)?.candidateType || '?') + '/' + (by.get(c.localCandidateId)?.protocol || '?') + ' -> ' + (by.get(c.remoteCandidateId)?.candidateType || '?')
+        }
+        if (s.type === 'inbound-rtp' && s.kind === 'video') {
+          inV += s.bytesReceived || 0
+          codec = by.get(s.codecId)?.mimeType || codec
+        }
+        if (s.type === 'outbound-rtp' && s.kind === 'video') outV += s.bytesSent || 0
+      })
+    } catch {
+      /* stats not available */
+    }
+    const cfg = p.pc.getConfiguration()
+    return {
+      conn: p.pc.connectionState,
+      ice: p.pc.iceConnectionState,
+      gather: p.pc.iceGatheringState,
+      sig: p.pc.signalingState,
+      polite: p.polite,
+      policy: cfg.iceTransportPolicy,
+      relay: hasRelay,
+      servers: (cfg.iceServers || []).length,
+      local: p.localTypes,
+      remote: p.remoteTypes,
+      errors: p.iceErrors,
+      signals: p.signals,
+      kicks: p.kickCount,
+      pair,
+      inV,
+      outV,
+      codec,
+      recv: p.pc.getReceivers().map((r) => r.track.kind + ':' + r.track.readyState + (r.track.muted ? ':muted' : '')),
+      send: p.pc.getSenders().map((s) => (s.track ? s.track.kind + ':' + s.track.readyState : 'none'))
+    }
+  }
   relayedPeers() {
     return [...this.map.values()].filter((p) => p.relayed).map((p) => p.id)
   }

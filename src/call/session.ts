@@ -331,6 +331,9 @@ export class RoomSession {
         this.store.set({ levels })
       }, 150)
     )
+    // call report: someone who has been here 20 s but whose video never arrived. Saves one short technical note
+    // per person per call (route types and states, no addresses) so a broken call can be looked into later.
+    this.timers.push(window.setInterval(() => void this.checkLinks(), 5000))
     // attendance/XP every 5 minutes
     this.timers.push(window.setInterval(() => this.logTime(), 60000))
     // server-side temp mute expiry + kicks
@@ -406,6 +409,28 @@ export class RoomSession {
   private setMedia(peerId: string, patch: Partial<RemoteMedia>) {
     const cur = this.store.get().media[peerId] || { streams: [], state: 'new' }
     this.store.set({ media: { ...this.store.get().media, [peerId]: { ...cur, ...patch } } })
+  }
+
+  private linkSeen = new Map<string, number>()
+  private linkReported = new Set<string>()
+  private async checkLinks() {
+    const { peers } = this.store.get()
+    const now = Date.now()
+    for (const pid of this.engine.peers()) {
+      if (!this.linkSeen.has(pid)) this.linkSeen.set(pid, now)
+      if (this.linkReported.has(pid) || now - this.linkSeen.get(pid)! < 20000 || document.visibilityState !== 'visible') continue
+      const r = await this.engine.report(pid)
+      if (!r) continue
+      const theirCam = !!peers[pid]?.cam
+      if (r.conn === 'connected' && (!theirCam || r.inV > 50000)) {
+        this.linkReported.add(pid) // fine: never report this one
+        continue
+      }
+      this.linkReported.add(pid)
+      const ua = navigator.userAgent
+      const info = { ...r, theirCam, myCam: !!this.rawCam, secs: Math.round((now - this.linkSeen.get(pid)!) / 1000), android: /Android/.test(ua), ios: /iPhone|iPad/.test(ua), chrome: /Chrome\/(\d+)/.exec(ua)?.[1] || null, samsung: /SamsungBrowser/.test(ua), standalone: matchMedia('(display-mode: standalone)').matches, net: (navigator as any).connection?.type || null }
+      void sb.rpc('zt_call_diag_add', { p_room: this.room.id, p_info: info }).then(({ error }) => error && console.warn('call report', error.message))
+    }
   }
 
   private onRemoteStream(peerId: string, stream: MediaStream) {

@@ -5,6 +5,7 @@ import { app } from '../lib/app'
 import { settings } from '../lib/settings'
 import { MODE_THEMES } from '../lib/theme'
 import { getCam, getMic, levelMeter } from './media'
+import { loadIce } from './ice'
 import { useNow } from '../ui/kit'
 import { Ico } from '../ui/icons'
 import { Mic, MicOff, Video, VideoOff, X } from 'lucide-react'
@@ -24,6 +25,8 @@ export default function PreJoin({ room, onJoin, onCancel }: { room: Room; onJoin
   const deadline = room.join_deadline ? Date.parse(room.join_deadline) : null
   const late = deadline !== null && now > deadline && ((app.get().rooms.find((r) => r.id === room.id)?.role || 'member') === 'member')
 
+  // get the relay passwords while people pick mic/camera, so the call can use the relay from the first second
+  useEffect(() => void loadIce(), [])
   useEffect(() => {
     let v: MediaStreamTrack | null = null
     if (cam)

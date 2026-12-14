@@ -21,7 +21,8 @@ if (import.meta.env.VITE_TURN_URL) {
   hasRelay = true
 }
 
-/** fetch relay passwords if we don't have fresh ones. Never throws; gives up after 4 s so a call still starts. */
+/** fetch relay passwords if we don't have fresh ones. Never throws; gives up after 8 s so a call still starts
+ * (a call's watchdog asks again and picks them up later). */
 export function loadIce(): Promise<void> {
   if (Date.now() < until - 30 * 60 * 1000) return Promise.resolve()
   if (!pending) {
@@ -29,7 +30,7 @@ export function loadIce(): Promise<void> {
       try {
         const r = await Promise.race([
           sb.functions.invoke('zt-turn', { body: {} }),
-          new Promise<null>((res) => setTimeout(() => res(null), 4000))
+          new Promise<null>((res) => setTimeout(() => res(null), 8000))
         ])
         const list = (r && !r.error && Array.isArray(r.data?.iceServers) ? r.data.iceServers : []) as RTCIceServer[]
         if (list.length) {
