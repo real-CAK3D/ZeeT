@@ -3,11 +3,11 @@ import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 const OUT = process.env.OUT || '.'
-const srv = createServer((_, r) => r.setHeader('content-type', 'text/html').end(readFileSync('public/activity/index.html'))).listen(5260)
+const srv = createServer((q, r) => q.url.startsWith('/game.js') ? r.setHeader('content-type', 'text/javascript').end(readFileSync('public/activity/game.js')) : r.setHeader('content-type', 'text/html').end(readFileSync('public/activity/index.html'))).listen(5260)
 const b = await chromium.launch(); let fails = 0
 const ok = (n, v, x = '') => { if (!v) fails++; console.log(v ? 'PASS' : 'FAIL', n, x) }
 const errs = []
-const open = async (vp) => { const p = await b.newPage({ viewport: vp }); p.on('pageerror', (e) => errs.push(e.message)); await p.goto('http://localhost:5260/?room=t-' + process.pid); await p.waitForFunction(() => document.body.dataset.live, null, { timeout: 15000 }); return p }
+const open = async (vp) => { const p = await b.newPage({ viewport: vp }); p.on('pageerror', (e) => errs.push(e.message)); await p.goto(process.env.LIVE ? `https://1582169819631849506.discordsays.com/?frame_id=t&platform=desktop&instance_id=i-t-${process.pid}-x` : 'http://localhost:5260/?room=t-' + process.pid); await p.waitForFunction(() => document.body.dataset.live, null, { timeout: 15000 }); return p }
 const emo = (p) => p.locator('.cell').allInnerTexts()
 const oddI = (t) => t.findIndex((x) => t.filter((y) => y === x).length === 1)
 try {
