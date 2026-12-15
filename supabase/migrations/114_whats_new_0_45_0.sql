@@ -1,0 +1,3 @@
+insert into public.zt_updates (version, title, items) values
+('0.45.0', 'ZeeT Chat + ZeeT Bot on Discord', '[{"k":"new","t":"ZeeT Chat is our Discord server. Pull up: discord.gg/epneXG5BYm. Lock in, pick what you play on, and your squad channel unlocks"},{"k":"new","t":"ZeeT Bot keeps your gamer card live from Discord even when ZeeT is closed. Link your Discord ID in Settings and join ZeeT Chat"},{"k":"new","t":"Linked on ZeeT? You get the ZeeT Gang role and the ZeeT Gang channels in ZeeT Chat"},{"k":"better","t":"No more joining the Lanyard server to link Discord (it still works if you already did)"}]')
+on conflict (version) do nothing;

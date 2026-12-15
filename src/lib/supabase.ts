@@ -27,6 +27,8 @@ export type Profile = {
   ghost: boolean
   join_sound: string
   last_seen: string
+  /** last time ZeeT Bot saw them online on Discord (keeps the card live with the app closed) */
+  presence_at?: string | null
   listening: Listening | null
   game: Game | null
   steam_id: string | null

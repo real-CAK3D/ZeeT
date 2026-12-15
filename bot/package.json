@@ -1,0 +1,12 @@
+{
+  "name": "zeetbot",
+  "private": true,
+  "type": "module",
+  "description": "ZeeTBot: live ZeeT gamer cards from Discord + ZeeT Chat roles",
+  "scripts": {
+    "setup": "node --env-file=.env setup.mjs",
+    "start": "node --env-file=.env bot.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": { "discord.js": "^14.28.1" }
+}

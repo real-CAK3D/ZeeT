@@ -1,0 +1,16 @@
+[Unit]
+Description=ZeeTBot (ZeeT Chat Discord bot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/zeetbot
+ExecStart=/usr/bin/node --env-file=/home/ubuntu/zeetbot/.env bot.mjs
+Restart=always
+RestartSec=10
+MemoryMax=300M
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

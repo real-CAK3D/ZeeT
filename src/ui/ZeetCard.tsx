@@ -42,7 +42,8 @@ const dur = (ms: number) => {
 /** the live "now playing" line: streaming beats gaming beats music. Live only while they're actually online */
 export function nowLine(p: Profile): { live: boolean; kind: 'stream' | 'game' | 'music' | 'last' | 'into'; head: string; sub?: string; url?: string } | null {
   const t = Date.now()
-  const online = !!p.last_seen && t - Date.parse(p.last_seen) < 5 * 60e3
+  // on ZeeT in the last 5 min, or ZeeT Bot saw them online on Discord in the last 3
+  const online = (!!p.last_seen && t - Date.parse(p.last_seen) < 5 * 60e3) || (!!p.presence_at && t - Date.parse(p.presence_at) < 3 * 60e3)
   const fresh = (at?: number) => !!at && t - at < 6 * 3600e3
   const st = p.show_streaming !== false && p.streaming && fresh(p.streaming.at) ? p.streaming : null
   if (st) return { live: true, kind: 'stream', head: `Live on ${st.platform}`, sub: st.title, url: st.url }

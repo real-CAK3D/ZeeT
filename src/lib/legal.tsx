@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.12'
+export const LEGAL_VERSION = '2026-12-14.13'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'ZeeT Bot on Discord: if you linked your Discord ID and you are in our ZeeT Chat Discord server, ZeeT Bot (run by ZeeT) reads your Discord status (the game, music or stream Discord shows, and whether you are online) and updates your ZeeT gamer card, even while ZeeT is closed. It saves only what your Show settings allow, plus the time it last saw you online (not saved in ghost mode). It also gives you ZeeT Chat roles. Discord requires you to be 13 or older. Stop it any time by clearing your Discord ID in Settings or leaving the server.',
   'Game rich presence: if you linked Discord and show what you play, we now also save what you are doing in the game as Discord reports it (like the mode or map) and when you started, and show it on your gamer card with a live dot while you are online. Turn off showing your game in Settings any time.',
   'ZeeT gamer card: your profile card can show a ZeeT gamer card made from things already on your profile (name, username, avatar, level, top badges, gaming time, best streak, what you are playing, and the icons of the platforms and socials you added, not the tags themselves). You can turn it off in Settings. Save as picture makes the image on your device; we don\'t upload it.',
   'Gamer cards: you can add up to 3 Exophase gamer cards (each with a label like PSN or Xbox) to your profile. We save only each card\'s number, label and your Exophase username. The card picture loads from Exophase (card.exophase.com) when someone opens your profile card or your settings, so Exophase sees that a device asked for it, like any website does. Remove it any time in Settings.',
@@ -249,7 +250,7 @@ export function Privacy() {
       <p>Your messages, settings, passcode and app preferences are stored in your browser so the app works fast and offline.</p>
       <H>Who helps run ZeeT</H>
       <p>
-        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Lanyard/Discord</b> and <b>YouTube</b> get the requests needed to show now-playing or videos. In the Bot Room, <b>Open-Meteo</b> gets your rough location if you share it for the weather, and the <b>Internet Archive</b> streams the TV channels to your device (like any website, both see your IP address). In calls and Bot Room voice, <b>Cloudflare</b>'s relay passes the encrypted audio and video along when devices can't connect directly, and sees your IP address while it does.
+        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Lanyard/Discord</b> and <b>YouTube</b> get the requests needed to show now-playing or videos. If you join our ZeeT Chat Discord server with your Discord ID linked, <b>Discord</b> shares your status with ZeeT Bot, which runs on our own server at <b>Oracle Cloud</b> and only passes that status to ZeeT. In the Bot Room, <b>Open-Meteo</b> gets your rough location if you share it for the weather, and the <b>Internet Archive</b> streams the TV channels to your device (like any website, both see your IP address). In calls and Bot Room voice, <b>Cloudflare</b>'s relay passes the encrypted audio and video along when devices can't connect directly, and sees your IP address while it does.
       </p>
       <H>Who can see what</H>
       <p>

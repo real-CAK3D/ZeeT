@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import type { Profile } from '../lib/supabase'
+import { sb, type Profile } from '../lib/supabase'
 import { app, updateProfile, toast } from '../lib/app'
 import { GAMES, PLATFORMS, PLATFORM_ICON, STREAM_PLATFORMS, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, checkSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, type LanyardCheck } from '../lib/nowplaying'
 import { Sheet, Toggle } from './kit'
@@ -91,17 +91,31 @@ function Guide({ icon, title, sub, on, children }: { icon: string; title: string
   )
 }
 
-/** Discord via Lanyard: the one way to show Xbox, PlayStation and most PC games (Rockstar, Epic, Battle.net…) */
+/** ZeeT Chat invite: ZeeT Bot lives there and reads your Discord status, even with ZeeT closed */
+export const ZEET_DISCORD = 'https://discord.gg/epneXG5BYm'
+
+/** Discord (ZeeT Bot, or Lanyard as a backup): the one way to show Xbox, PlayStation and most PC games (Rockstar, Epic, Battle.net…) */
 function DiscordGuide({ music }: { music?: boolean }) {
   const me = app.use((s) => s.me)!
   const [id, setId] = useState(me.discord_id || '')
   const [busy, setBusy] = useState(false)
   const [seen, setSeen] = useState<LanyardCheck | null>(null)
+  /** ZeeT Bot saw this account online in the last few minutes? (it only sees ZeeT Chat members) */
+  async function botSees() {
+    const { data } = await sb.from('zt_profiles').select('presence_at').eq('id', me.id).maybeSingle()
+    return !!data?.presence_at && Date.now() - Date.parse(data.presence_at) < 3 * 60e3
+  }
+  async function check(clean: string): Promise<LanyardCheck> {
+    const [lan, bot] = await Promise.all([checkDiscord(clean), me.discord_id === clean ? botSees() : Promise.resolve(false)])
+    if (lan.ok) return lan
+    if (bot) return { ok: true }
+    return { ok: false, why: me.discord_id === clean ? "ZeeT Bot can't see you yet. Join ZeeT Chat on Discord, make sure your status isn't Invisible, then give it 2 minutes." : 'Link it first, then join ZeeT Chat on Discord.' }
+  }
   async function test() {
     const clean = (id || me.discord_id || '').trim()
     if (!/^\d{15,21}$/.test(clean)) return toast('Paste your Discord user ID first', '🤔')
     setBusy(true)
-    setSeen(await checkDiscord(clean))
+    setSeen(await check(clean))
     setBusy(false)
   }
   async function link() {
@@ -112,12 +126,12 @@ function DiscordGuide({ music }: { music?: boolean }) {
     }
     if (!/^\d{15,21}$/.test(clean)) return toast("That's not a Discord user ID. It's only numbers (see step 4)", '⚠️')
     setBusy(true)
+    // ZeeT Bot picks new links up within 2 minutes, so linking doesn't need Lanyard any more
+    await updateProfile({ discord_id: clean })
     const c = await checkDiscord(clean)
     setBusy(false)
-    setSeen(c)
-    if (!c.ok) return toast(c.why || 'Lanyard cannot see you yet', '💬')
-    await updateProfile({ discord_id: clean })
-    toast(c.game ? `Linked, bet. Lanyard sees you playing ${c.game} (${c.platform})` : c.song ? `Linked, bet. Lanyard sees you listening to ${c.song}` : 'Linked, bet. Start a game and it shows up within a minute', '🎮')
+    setSeen(c.ok ? c : null)
+    toast(c.ok && c.game ? `Linked, bet. Right now you're playing ${c.game} (${c.platform})` : 'Linked, bet. Join ZeeT Chat on Discord and your game shows up within 2 minutes', '🎮')
   }
   return (
     <Guide icon="💬" title={music ? 'Spotify through Discord' : 'Xbox, PlayStation & PC (through Discord)'} sub={me.discord_id ? 'Linked' : music ? "No Spotify app needed if your Spotify is connected to Discord" : 'Covers Xbox, PlayStation, Rockstar, Epic, Battle.net, Minecraft…'} on={!!me.discord_id}>
@@ -133,11 +147,11 @@ function DiscordGuide({ music }: { music?: boolean }) {
           </li>
         )}
         <li>
-          Join the free Lanyard server so ZeeT can read your status:{' '}
-          <a href="https://discord.gg/lanyard" target="_blank" rel="noreferrer">
-            discord.gg/lanyard
+          Join <b>ZeeT Chat</b>, our Discord server:{' '}
+          <a href={ZEET_DISCORD} target="_blank" rel="noreferrer">
+            {ZEET_DISCORD.replace('https://', '')}
           </a>
-          . Just stay in it, nothing else to do.
+          . ZeeT Bot lives there: it keeps your card live even when ZeeT is closed, and gives you the ZeeT Gang role.
         </li>
         <li>
           Turn on <b>Developer Mode</b>: on a computer it's <b>User Settings → Advanced</b>; on a phone, tap your picture (bottom right) → <Ico e="⚙" /> → <b>Advanced</b>.
@@ -164,11 +178,11 @@ function DiscordGuide({ music }: { music?: boolean }) {
           ) : seen.song ? (
             <><span className="okdot"><Check size={14} strokeWidth={3} /></span> Working. Right now you're listening to <b>{seen.song}</b>.</>
           ) : (
-            <><span className="okdot"><Check size={14} strokeWidth={3} /></span> Lanyard can see you. Nothing playing right now: start a game or a song and check again.</>
+            <><span className="okdot"><Check size={14} strokeWidth={3} /></span> ZeeT can see you. Nothing playing right now: start a game or a song and check again.</>
           )}
         </div>
       )}
-      <p className="tiny sub">Lanyard is a free public service, so there's nothing to install or host. Your Discord status must not be Invisible. Xbox and PlayStation only report through Discord. They don't share it with apps directly.</p>
+      <p className="tiny sub">ZeeT Bot only reads your status (game, music, stream) while you're in ZeeT Chat and your ID is linked here. Leave the server or clear the ID to stop it. Already in the Lanyard server? That still works too, but only while ZeeT is open. Your Discord status must not be Invisible. Xbox and PlayStation only report through Discord.</p>
     </Guide>
   )
 }
