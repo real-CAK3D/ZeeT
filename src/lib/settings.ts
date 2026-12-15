@@ -42,6 +42,8 @@ export type Settings = {
   holoShine: boolean
   particles: boolean
   showBug: boolean
+  /** my user id once the age check is done (saves asking the server each time) */
+  ageOk: string
   heroStyle: string // the home card's colours: a HERO_STYLES id, or 'custom'
   /** a small moving effect on the home card (HERO_FX in ui/HeroFx) */
   heroFx?: string
@@ -108,6 +110,7 @@ export const defaultSettings: Settings = {
   holoShine: true,
   particles: true,
   showBug: true,
+  ageOk: '',
   dockColor: '',
   heroStyle: 'theme',
   heroCustom: ['#b026ff', '#ff2bd6'],

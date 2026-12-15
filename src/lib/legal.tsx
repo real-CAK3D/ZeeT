@@ -4,10 +4,14 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-15.17'
+export const LEGAL_VERSION = '2026-12-15.18'
 export const LEGAL_UPDATED = 'December 15, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Age check: we ask your birthday once. The date is used to work out your age and then thrown away; we keep only an age group (13-17 or 18+) that only you can see. Birthdays on profiles are now month and day only.',
+  'Crash reports: when ZeeT breaks, it sends us the error text, where in the code it happened, the screen you were on, the app version and your phone and browser type. Emails, link details and codes are removed first. Staff see the error without your name. Kept 60 days after it last happened.',
+  'Connect Discord now also sends Discord your ZeeT username, level, join date and whether you have the Day One badge, so servers can give you roles for them. You can remove it in Discord under Settings > Connections or Authorized Apps. /card posts your gamer card where you run it.',
+  'Live rooms: if a room owner or admin turns on "Show in ZeeT Chat when live", our Discord shows the room name, icon, mode and how many people are in the call, with a join button. No names. It is off by default.',
   'Invites: if you use /invite on the ZeeT Chat Discord, we save which invite link is yours and the Discord IDs of people who join with it, so invites can count toward promotion rewards when those are on. Rewards are in-app Aura and badges only, never money. Fake or duplicate accounts do not count and rewards from them can be removed.',
   'ZeeT Chat sync: ideas and bug reports you send in the app also appear on the ZeeT Chat Discord with your display name (for bugs: only the subject and what you typed, never your device info, errors or screenshots), and posts made there come into the app. ZeeT events scheduled on Discord show in the app. Joining the Android beta on Discord asks for the Google account email and phone model needed for Google Play testing; only ZeeT admins see them, and they are deleted after testing.',
   'Gang plans: plans you make on the Gang map are seen only by your gang (accepted friends). If you add a spot, it is saved with the plan, so do not use your home address. When you tap "I\'m here", your location is checked once to see if you are within about 300 m of the spot and is not saved; only "here" is saved. Delete your plans any time.',
@@ -182,10 +186,16 @@ export function Privacy() {
       <H>What we store on our servers</H>
       <ul>
         <li>
-          <b>Your profile:</b> display name, username, avatar and colors, and anything you choose to add: about me, pronouns, birthday, gamer tags, social handles, Exophase gamer cards, profile picture and banner. Friends and people in your rooms can see your profile.
+          <b>Your profile:</b> display name, username, avatar and colors, and anything you choose to add: about me, pronouns, birthday (month and day only), gamer tags, social handles, Exophase gamer cards, profile picture and banner. Friends and people in your rooms can see your profile.
         </li>
         <li>
           <b>Account:</b> a private sign-in ID, and if you set one, a scrambled (hashed) version of your password. We never see your actual password.
+        </li>
+        <li>
+          <b>Age group:</b> we ask your birthday once to check your age. We don't keep the date, only whether you're 13-17 or 18+. Only you can see it.
+        </li>
+        <li>
+          <b>Crash reports:</b> when the app breaks, the error text, where in the code it happened, the screen, app version and your phone and browser type. They're linked to your account ID only to count how many people are affected; staff don't see who. Deleted 60 days after the crash last happened.
         </li>
         <li>
           <b>Your activity in the app:</b> friends, blocks, rooms and groups you're in, board posts and reactions, event RSVPs, aura, XP, streaks, drip you own, gifts, roles and badges, badge votes you cast, scratch-off tickets and what they won, what you put into the pot (monthly pool), your Stonks company (its name, ticker and blurb, shown to everyone), and your shares and trades (only you can see them; others see each stock's price, how many shares traded, how many people hold it, and a list of recent trades that never says who made them), how many minutes you spend in calls, and how many minutes a day you have the app open (used for streaks, rewards and badges like Day One).

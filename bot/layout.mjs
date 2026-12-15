@@ -111,6 +111,7 @@ export const CATEGORIES = [
           '📅 **Events** (top of the channel list) happen in the ZeeT app. They show up there too.',
           '',
           'Discord is the quick stop. The real hangout, games and leveling up are in the ZeeT app.'].join('\n') } },
+      { key: 'live', name: '🔴┃' + caps('live-rooms'), topic: 'ZeeT rooms that are live rn and open to everyone here. Tap Pull up to join in the app. Owners: Room → Settings → Show in ZeeT Chat.', perms: readOnly(MEMBERS) },
       { key: 'board', name: '🏆┃' + caps('leaderboard'), topic: 'Top 10 by W\'s from /trivia, /scramble and /rps. Updates by itself.', perms: readOnly(MEMBERS) },
       { key: 'polls', name: '📊┃' + caps('polls'), topic: 'Vote on stuff. New poll every few days.', perms: readOnly(MEMBERS) },
       { key: 'suggest', name: '💡┃' + caps('suggestions'), forum: true,

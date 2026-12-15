@@ -9,11 +9,13 @@ import { AnimatePresence, motion } from 'motion/react'
 import { app, boot, go, toast, joinGroup, refreshMe, pullMail, type Tab } from './lib/app'
 import { sb, type Room } from './lib/supabase'
 import { hasPasscode, lockAfterMinutes } from './lib/passcode'
-import { finishSpotifyLogin, startNowPlaying, takeDiscordReturn, finishDiscordLogin } from './lib/nowplaying'
+import { finishSpotifyLogin, startNowPlaying, takeDiscordReturn, finishDiscordLogin, takeRolesAsk, finishRolesAsk } from './lib/nowplaying'
 import { settings } from './lib/settings'
 import { levelFor } from './lib/theme'
 import { Background, Splash, Toasts, confetti } from './ui/kit'
 import { ProfileCardHost } from './ui/ProfileCard'
+import { AgeGate } from './ui/AgeCheck'
+import { SearchHost } from './ui/Search'
 import UpdateBanner from './ui/UpdateBanner'
 import Progress from './screens/Progress'
 import Shop, { entranceBurst } from './screens/Shop'
@@ -124,6 +126,7 @@ export default function App() {
     armBack()
     // Connect Discord comes back to /discord#access_token=…: take it before anything reads the URL
     const discordBack = takeDiscordReturn()
+    takeRolesAsk()
     const path = location.pathname
     openFromUrl(location.href)
     wirePushClicks(openFromUrl)
@@ -171,6 +174,7 @@ export default function App() {
   const meId = s.me?.id
   useEffect(() => {
     if (meId && !s.locked) checkRinging()
+    if (meId && !s.locked) finishRolesAsk()
   }, [meId, s.locked])
 
   // handle pending join / friend links once signed in
@@ -412,6 +416,8 @@ export default function App() {
       <AnimatePresence>{splash && <Splash onDone={doneSplash} />}</AnimatePresence>
       {s.locked && !splash && <LockScreen />}
       <ProfileCardHost />
+      {s.me && accepted && !s.locked && !splash && !inCall && <AgeGate />}
+      {s.me && accepted && <SearchHost />}
       {s.me && accepted && !s.locked && !splash && showHelp !== false && <HelpButton inCall={!!inCall} />}
       <HelpBubble />
       {s.me && accepted && !s.locked && !splash && showBug !== false && <BugButton inCall={!!inCall} />}

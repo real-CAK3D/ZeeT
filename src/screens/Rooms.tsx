@@ -679,6 +679,13 @@ function RoomSettings({ room, update }: { room: MyRoom; update: (p: Partial<Room
   const [maxUses, setMaxUses] = useState(room.invite_max_uses ? String(room.invite_max_uses) : '')
   return (
     <div className="col">
+      {!room.group_id && <div className="setrow">
+        <div className="grow">
+          <div style={{ fontWeight: 700 }}>Show in ZeeT Chat when live</div>
+          <div className="tiny sub">When 2 or more people are in the call, ZeeT Bot posts the room's name and how many are in it on our Discord, with a button anyone there can use to join. No names are shown. Off unless you turn it on. Locked rooms never show.</div>
+        </div>
+        <Toggle label="Show in ZeeT Chat when live" on={!!room.share_live} onChange={(v) => update({ share_live: v })} />
+      </div>}
       <label className="small sub">Name</label>
       <div className="row">
         <input className="in grow" aria-label="Room name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />

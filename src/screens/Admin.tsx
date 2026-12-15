@@ -1,3 +1,4 @@
+import AdminCrashes from './AdminCrashes'
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { app, go, toast, copyText, refreshMe } from '../lib/app'
@@ -14,7 +15,7 @@ import { SectionTabs } from '../ui/SectionTabs'
 
 const BUILT_IN_ART = ['creator', 'admin', 'mod', 'support', 'developer', 'verified', 'streamer', 'vip', 'donor', 'tester', 'beta', 'member', 'newcomer'].map((k) => `/badges/${k}.png`).concat(ROLE_ART_EXTRA)
 
-type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'shop' | 'scratch' | 'app' | 'beta' | 'services' | 'commands'
+type Sec = 'overview' | 'users' | 'roles' | 'tickets' | 'badges' | 'transcripts' | 'audit' | 'shop' | 'scratch' | 'app' | 'beta' | 'services' | 'commands' | 'crashes'
 
 // Supabase / Vercel free-tier limits, for the usage bars
 const DB_LIMIT = 500 * 1024 * 1024
@@ -25,7 +26,7 @@ const fmtN = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? 
 
 const ADMIN_GROUPS: { id: string; label: string; ids: Sec[] }[] = [
   { id: 'people', label: '👥 People', ids: ['users', 'roles', 'tickets'] },
-  { id: 'records', label: '📊 Stats & records', ids: ['overview', 'transcripts', 'audit'] },
+  { id: 'records', label: '📊 Stats & records', ids: ['overview', 'crashes', 'transcripts', 'audit'] },
   { id: 'economy', label: '🛍️ Economy', ids: ['shop', 'scratch', 'badges'] },
   { id: 'app', label: '🎛️ App', ids: ['app', 'commands', 'beta', 'services'] }
 ]
@@ -35,6 +36,7 @@ export default function Admin() {
   roles.use((s) => s.list)
   const secs: [Sec, string, string][] = [
     ['overview', '📊 Stats', 'view_stats'],
+    ['crashes', '🐞 Crashes', 'view_stats'],
     ['users', '👥 Users', 'view_users'],
     ['roles', '🎖️ Roles', 'manage_roles'],
     ['tickets', '🛟 Tickets', 'view_reports'],
@@ -67,6 +69,7 @@ export default function Admin() {
       />
       <motion.div key={sec} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="col" style={{ gap: 12 }}>
         {sec === 'overview' && <Overview />}
+        {sec === 'crashes' && <AdminCrashes />}
         {sec === 'users' && <Users />}
         {sec === 'roles' && <Roles />}
         {sec === 'tickets' && <Tickets />}

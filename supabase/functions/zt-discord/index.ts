@@ -34,5 +34,20 @@ Deno.serve(async (req) => {
   await sb.from('zt_profiles').update({ discord_id: null, discord_verified: false, discord_name: null, presence_at: null }).eq('discord_id', d.id).neq('id', u.user.id)
   const { error } = await sb.from('zt_profiles').update({ discord_id: d.id, discord_verified: true, discord_name: name }).eq('id', u.user.id)
   if (error) return json({ error: "We're cooked. Try again?" }, 500)
-  return json({ id: d.id, name })
+
+  // Linked Roles: tell Discord this person's ZeeT level, join date and Day One (only if they allowed it).
+  let roles = false
+  if (Array.isArray(info.scopes) && info.scopes.includes('role_connections.write')) {
+    const { data: p } = await sb.from('zt_profiles').select('handle, xp, created_at').eq('id', u.user.id).maybeSingle()
+    const { data: day1 } = await sb.from('zt_user_badges').select('badge_key').eq('user_id', u.user.id).eq('badge_key', 'day-one').maybeSingle()
+    if (p) {
+      const level = Math.floor(Math.sqrt(Math.max(0, p.xp) / 10)) + 1
+      const c = await fetch(`https://discord.com/api/v10/users/@me/applications/${ZEET_DISCORD_APP}/role-connection`, {
+        method: 'PUT', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        body: JSON.stringify({ platform_name: 'ZeeT', platform_username: '@' + p.handle, metadata: { level: String(level), since: new Date(p.created_at).toISOString(), dayone: day1 ? '1' : '0' } })
+      })
+      roles = c.ok
+    }
+  }
+  return json({ id: d.id, name, roles })
 })

@@ -195,7 +195,7 @@ const discordRedirect = () => location.origin + '/discord'
 export function connectDiscord() {
   const state = b64url(crypto.getRandomValues(new Uint8Array(16)))
   localStorage.setItem(DISCORD_STATE, state)
-  const q = new URLSearchParams({ client_id: DISCORD_APP, response_type: 'token', redirect_uri: discordRedirect(), scope: 'identify', state })
+  const q = new URLSearchParams({ client_id: DISCORD_APP, response_type: 'token', redirect_uri: discordRedirect(), scope: 'identify role_connections.write', state })
   location.href = 'https://discord.com/oauth2/authorize?' + q
 }
 type DiscordReturn = { token?: string; error?: string }
@@ -223,7 +223,20 @@ export async function finishDiscordLogin(ret: DiscordReturn | null) {
     return toast(msg, '💬')
   }
   await refreshMe()
+  if (data.roles) toast('Your ZeeT level is on Discord now. Linked roles in ZeeT Chat can see it.', '🔗')
   toast(`Discord connected${data.name ? ' as ' + data.name : ''}. Bet. Join ZeeT Chat so ZeeT Bot can show your games.`, '🎮')
+}
+/** Discord opens /discord-roles when someone wants a role that needs ZeeT: send them through Connect Discord */
+const ROLES_ASK = 'zeet:discord-roles'
+export function takeRolesAsk() {
+  if (location.pathname.replace(/\/$/, '') !== '/discord-roles') return
+  history.replaceState(null, '', '/')
+  sessionStorage.setItem(ROLES_ASK, '1')
+}
+export function finishRolesAsk() {
+  if (!sessionStorage.getItem(ROLES_ASK) || !app.get().me) return
+  sessionStorage.removeItem(ROLES_ASK)
+  connectDiscord()
 }
 export async function disconnectDiscord() {
   const { error } = await sb.rpc('zt_discord_unlink')

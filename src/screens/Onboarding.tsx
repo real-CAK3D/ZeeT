@@ -5,8 +5,9 @@ import { sb } from '../lib/supabase'
 import { config } from '../lib/roles'
 import { LEGAL_VERSION } from '../lib/legal'
 import { AcceptRules } from '../ui/Legal'
+import { AgeForm } from '../ui/AgeCheck'
 import { Ico } from '../ui/icons'
-import { Avatar, COLORS, EMOJIS, confetti } from '../ui/kit'
+import { Avatar, COLORS, EMOJIS, Toggle, confetti } from '../ui/kit'
 import { HumanCheck } from '../ui/HumanCheck'
 
 export default function Onboarding() {
@@ -17,7 +18,8 @@ export default function Onboarding() {
   const [handle, setHandle] = useState('')
   const [avatar, setAvatar] = useState('😎')
   const [color, setColor] = useState(COLORS[0])
-  const [bday, setBday] = useState('')
+  const [born, setBorn] = useState('')
+  const [showBday, setShowBday] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [pw, setPw] = useState('')
@@ -35,7 +37,7 @@ export default function Onboarding() {
     setBusy(true)
     setErr('')
     try {
-      await createProfile({ handle: h, display_name: name.trim(), avatar, color, birthday: bday || null }, LEGAL_VERSION)
+      await createProfile({ handle: h, display_name: name.trim(), avatar, color, birthday: showBday && born ? '2000' + born.slice(4) : null }, LEGAL_VERSION)
       // save the username + password so this account works on any device
       const r = await sb.rpc('zt_set_login', { p_username: h, p_password: pw, p_current: null })
       if (r.error) throw r.error
@@ -70,7 +72,7 @@ export default function Onboarding() {
                 </p>
               </div>
             ) : (
-              <button className="btn primary block" onClick={() => setStep(agreed ? 1 : 5)}>
+              <button className="btn primary block" onClick={() => setStep(!born ? 6 : agreed ? 1 : 5)}>
                 Wsg, let's go →
               </button>
             )}
@@ -82,6 +84,7 @@ export default function Onboarding() {
             </div>
           </div>
         )}
+        {step === 6 && <AgeForm back={() => setStep(0)} onOk={(b) => { setBorn(b); setStep(agreed ? 1 : 5) }} />}
         {step === 5 && (
           <AcceptRules
             title="Our rules"
@@ -133,8 +136,10 @@ export default function Onboarding() {
                 <button key={c} onClick={() => setColor(c)} style={{ width: 32, height: 32, borderRadius: '50%', background: c, outline: c === color ? '3px solid var(--text)' : 'none', outlineOffset: 2 }} aria-label={c} />
               ))}
             </div>
-            <label className="sub small">Birthday (optional, for birthday confetti <Ico e="🎂" />)</label>
-            <input className="in" type="date" value={bday} onChange={(e) => setBday(e.target.value)} />
+            <div className="row small">
+              <span className="grow">Show my birthday on my profile (month and day only) <Ico e="🎂" /></span>
+              <Toggle on={showBday} onChange={setShowBday} label="Show my birthday" />
+            </div>
             <div className="row">
               <button className="btn" onClick={() => setStep(1)}>
                 Back

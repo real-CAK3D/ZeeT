@@ -2,6 +2,7 @@
 //   node --env-file=.env bot.mjs     (runs as the zeetbot systemd service on garden-a1)
 import { Client, GatewayIntentBits, ActivityType, Events, MessageFlags } from 'discord.js'
 import { ROLES, PLATFORMS, PINGS, CATEGORIES } from './layout.mjs'
+import { setupLive } from './live.mjs'
 import { setupFun } from './fun.mjs'
 
 const { DISCORD_TOKEN, GUILD_ID, SUPABASE_URL, SUPABASE_ANON_KEY, ZEETBOT_KEY } = process.env
@@ -138,6 +139,7 @@ client.once(Events.ClientReady, async () => {
   setInterval(heartbeat, 60000)
   setInterval(syncLinked, 2 * 60000)
   await startFun()
+  await startLive()
   // rotating status under the bot's name (points people at the app)
   const STATUS = ['💜 zeetchat.vercel.app', '🎮 Link ZeeT: /link', '📅 Game Night Fridays in the app', '🧪 Android beta: /beta', '✨ Weekly games: /checkin']
   let s = 0
@@ -255,6 +257,7 @@ client.on(Events.InteractionCreate, async (i) => {
   }
 })
 
+const startLive = setupLive({ client, getGuild: () => guild, rpc, chan, log })
 const startFun = setupFun({ client, getGuild: () => guild, rpc, chan, role, log, askAI, GUILD_ID })
 
 process.on('unhandledRejection', (e) => log('! unhandled', e?.message || e))

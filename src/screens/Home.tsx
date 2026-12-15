@@ -21,6 +21,7 @@ import { Ico } from '../ui/icons'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
 import { Vibes } from '../ui/Vibes'
 import { ServerEvents } from '../ui/ServerEvents'
+import { SearchButton } from '../ui/Search'
 import { openGangMap } from '../lib/gangmap'
 import { callFriend } from '../lib/calls'
 import { Phone } from 'lucide-react'
@@ -116,6 +117,7 @@ export default function Home() {
               {ballLeft > 0 && <span className="ball-mini-n">{ballLeft}</span>}
             </button>
           )}
+          <SearchButton />
           <InboxBell />
           <button className="iconbtn" onClick={() => go('settings')} aria-label="Settings" data-help="nav-settings">
             <Ico e="⚙️" />

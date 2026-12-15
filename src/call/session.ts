@@ -297,6 +297,7 @@ export class RoomSession {
     this.logTime()
     this.setCaptions(false)
     this.timers.forEach((t) => clearInterval(t))
+    sb.rpc('zt_call_ping', { p_room: null }).then(() => {}, () => {})
     this.stopRoomChat?.()
     this.engine.close()
     this.voicePipe?.stop()
@@ -326,7 +327,12 @@ export class RoomSession {
     })
   }
 
+  /** tells the server I'm in this call (only kept if the room shows in ZeeT Chat) */
+  private pingLive() { if (!this.left) sb.rpc('zt_call_ping', { p_room: this.room.id }).then(() => {}, () => {}) }
+
   private startLoops() {
+    this.pingLive()
+    this.timers.push(window.setInterval(() => this.pingLive(), 60000))
     // speaking levels
     this.timers.push(
       window.setInterval(() => {

@@ -24,3 +24,11 @@ export async function passHuman(page, { tap = false } = {}) {
   tap ? await check.tap() : await check.click()
   await page.locator('.human.ok').waitFor({ timeout: 5000 })
 }
+/** the birthday step (v0.50): comes right after "let's go" */
+export async function passAge(page, year = 1995) {
+  await page.getByLabel('Month').selectOption('4')
+  await page.getByLabel('Day', { exact: true }).selectOption('9')
+  await page.getByLabel('Year').selectOption(String(year))
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: "Yep, that's right" }).click()
+}

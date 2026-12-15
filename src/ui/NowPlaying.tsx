@@ -113,6 +113,7 @@ export function ConnectDiscord({ compact }: { compact?: boolean }) {
           Join ZeeT Chat
         </a>
       )}
+      <button className="btn sm ghost" onClick={connectDiscord} title="Sends your ZeeT level to Discord again">Update roles</button>
       <button className="btn sm ghost" onClick={disconnectDiscord}>Disconnect</button>
     </div>
   )
@@ -140,7 +141,7 @@ function DiscordGuide({ music }: { music?: boolean }) {
     <Guide icon="💬" title={music ? 'Spotify through Discord' : 'Xbox, PlayStation & PC (through Discord)'} sub={linked ? 'Connected' : music ? "No Spotify app needed if your Spotify is connected to Discord" : 'Covers Xbox, PlayStation, Rockstar, Epic, Battle.net, Minecraft…'} on={linked}>
       <ol className="steps small">
         <li>
-          <b>Connect Discord</b> so your gang can see what you're playing. You sign in with Discord and ZeeT only gets your Discord name and ID.
+          <b>Connect Discord</b> so your gang can see what you're playing. You sign in with Discord. ZeeT gets your Discord name and ID, and sends Discord your ZeeT level, join date and whether you're a Day One, so servers can give you roles for them.
           <div style={{ marginTop: 6 }}><ConnectDiscord /></div>
         </li>
         <li>

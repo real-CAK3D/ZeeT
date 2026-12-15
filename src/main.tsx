@@ -7,9 +7,12 @@ import { installTapSounds } from './lib/sounds'
 import App from './App'
 import { LegalPage } from './ui/Legal'
 import { Landing } from './ui/Landing'
+import { startCrashReports } from './lib/crash'
+import { CrashScreen } from './ui/CrashScreen'
 import type { DocId } from './lib/legal'
 
 applyTheme()
+startCrashReports()
 startUpdates()
 // Parts of the app download when first opened. If a new version went live since this page loaded, the old part
 // is gone from the server: reload once to get the new version instead of showing a broken screen.
@@ -26,4 +29,4 @@ const doc = ({ '/terms': 'terms', '/privacy': 'privacy', '/conduct': 'conduct' }
 const landing = location.pathname.replace(/\/$/, '') === '/home'
 // ZeeT is a video app: keep the phone screen on while it's open (not on the info pages)
 if (!doc && !landing) { startWakeLock(); installTapSounds() }
-createRoot(document.getElementById('root')!).render(doc ? <LegalPage id={doc} /> : landing ? <Landing /> : <App />)
+createRoot(document.getElementById('root')!).render(doc ? <LegalPage id={doc} /> : landing ? <Landing /> : <CrashScreen><App /></CrashScreen>)

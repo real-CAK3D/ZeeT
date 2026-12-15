@@ -27,6 +27,7 @@ import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfter
 import { listDevices, getCam, levelMeter } from '../call/media'
 import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, openProfile, Name, RoleBadges } from '../ui/kit'
 import { NowPlayingEditor, ConnectDiscord } from '../ui/NowPlaying'
+import { BirthdayPick } from '../ui/AgeCheck'
 import { SupportCenter } from '../ui/Support'
 import { IdeasCenter } from '../ui/Ideas'
 import { Ico } from '../ui/icons'
@@ -178,7 +179,7 @@ function ProfileSec() {
         </select>
       </Row>
       <Row title="Birthday" desc="Your gang gets a confetti banner on your day">
-        <input className="in" type="date" style={{ width: 'auto' }} value={me.birthday || ''} onChange={(e) => updateProfile({ birthday: e.target.value || null })} />
+        <BirthdayPick value={me.birthday} onChange={(v) => updateProfile({ birthday: v })} />
       </Row>
       <TagsEditor />
       <SocialsEditor />

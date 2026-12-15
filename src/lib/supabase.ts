@@ -130,6 +130,8 @@ export type Room = {
   created_at: string
   group_id: string | null
   group_default: boolean
+  /** owner lets ZeeT Bot post this room in ZeeT Chat while people are in the call */
+  share_live?: boolean
 }
 
 export type Role = 'owner' | 'admin' | 'mod' | 'member'
