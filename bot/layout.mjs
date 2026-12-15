@@ -32,6 +32,10 @@ export const ROLES = {
   booster: { name: '🚀 ' + caps('Booster'),      color: 0xff73fa, hoist: true,  perms: 0n }, // the bot gives it to anyone boosting
   beta:    { name: '🧪 ' + caps('Beta Tester'),  color: 0x2ee6c5, hoist: true,  perms: 0n }, // /beta join, or given by hand
   dayone:  { name: '🏆 ' + caps('Day One'),      color: 0xff7ad9, hoist: true,  perms: 0n },
+  // Linked Roles: Discord gives these itself after checking ZeeT (the "ZeeT level" link is set in Server Settings > Roles > Links)
+  lvl50:   { name: '💎 ' + caps('Level 50'),     color: 0x7df9ff, perms: 0n },
+  lvl25:   { name: '🔥 ' + caps('Level 25'),     color: 0xff8c42, perms: 0n },
+  lvl10:   { name: '⭐ ' + caps('Level 10'),     color: 0xffd166, perms: 0n },
   gang:    { name: '💜 ' + caps('ZeeT Gang'),    color: 0xa970ff, hoist: true,  perms: 0n },
   // from onboarding ("What are you here for?"): unlock The Hang / Game Night
   yapper:  { name: '💬 ' + caps('Yapper'),       color: 0x5dade2, perms: 0n },
