@@ -67,13 +67,14 @@ for (const cat of CATEGORIES) {
   else await rest.patch(Routes.channel(c.id), { body: { permission_overwrites: catOw } })
   chanId[cat.key] = c.id
   for (const ch of cat.channels) {
-    const type = ch.voice ? 2 : 0
+    const type = ch.voice ? 2 : ch.forum ? 15 : 0
     // a channel's own rules replace the category's for the same role; a full list (with
     // @everyone) replaces the category's completely (platform channels)
     const own = ch.chat ? [...(ch.perms || []), { who: 'everyone', allow: CHAT_EVERYONE }] : ch.perms || []
     const perms = own.some((e) => e.who === 'everyone') && ch.perms?.some((e) => e.who === 'everyone') ? ow(own) : ow([...cat.perms, ...own])
     const body = { name: ch.name, type, parent_id: c.id, permission_overwrites: perms, ...(ch.topic && !ch.voice ? { topic: ch.topic } : {}) }
     let x = channels.find((y) => y.type === type && (y.name === ch.name || (ch.was && y.name === ch.was)))
+    if (!x && ch.forum) Object.assign(body, { available_tags: ch.tags.map(([name, emoji_name]) => ({ name, emoji_name })), default_reaction_emoji: { emoji_name: '👍' }, default_sort_order: 0 })
     if (!x) { x = await rest.post(Routes.guildChannels(G), { body }); log('made channel', ch.name) }
     else { const { type: _t, ...upd } = body; await rest.patch(Routes.channel(x.id), { body: upd }) }
     chanId[ch.key] = x.id
@@ -81,7 +82,17 @@ for (const cat of CATEGORIES) {
 }
 channels = await rest.get(Routes.guildChannels(G))
 // keep each category's channels in layout order
-await rest.patch(Routes.guildChannels(G), { body: CATEGORIES.flatMap((cat) => cat.channels.map((ch, i) => ({ id: chanId[ch.key], position: i }))) })
+await rest.patch(Routes.guildChannels(G), { body: [
+  ...CATEGORIES.map((cat, i) => ({ id: chanId[cat.key], position: i })),
+  ...CATEGORIES.flatMap((cat) => cat.channels.map((ch, i) => ({ id: chanId[ch.key], position: i })))] })
+// one intro message in channels that have one
+for (const ch of CATEGORIES.flatMap((c) => c.channels).filter((c) => c.intro)) {
+  const msgs = await rest.get(Routes.channelMessages(chanId[ch.key]), { query: new URLSearchParams({ limit: '20' }) })
+  const body = { embeds: [{ color: 0xa970ff, ...ch.intro }] }
+  const old = msgs.find((m) => m.author.id === me.id && m.embeds?.[0]?.title === ch.intro.title)
+  if (old) await rest.patch(Routes.channelMessage(chanId[ch.key], old.id), { body })
+  else { await rest.post(Routes.channelMessages(chanId[ch.key]), { body }); log('intro', ch.name) }
+}
 
 // ---------- server safety settings ----------
 await rest.patch(Routes.guild(G), {
@@ -187,7 +198,7 @@ if (old) await rest.patch(Routes.channelMessage(chanId.wsg, old.id), { body: wel
 else { await rest.post(Routes.channelMessages(chanId.wsg), { body: welcome }); log('posted welcome') }
 
 // ---------- owner role + invite ----------
-await rest.put(Routes.guildMemberRole(G, guild.owner_id, roleId.owner)).catch((e) => console.warn('! owner role', e.message))
+for (const k of ['owner', 'admin']) await rest.put(Routes.guildMemberRole(G, guild.owner_id, roleId[k])).catch((e) => console.warn('! owner role', e.message))
 const invites = await rest.get(Routes.guildInvites(G)).catch(() => [])
 let inv = invites.find((i) => i.inviter?.id === me.id && i.max_age === 0 && i.channel?.id === chanId.wsg)
 if (!inv) inv = await rest.post(Routes.channelInvites(chanId.wsg), { body: { max_age: 0, max_uses: 0, unique: true } })

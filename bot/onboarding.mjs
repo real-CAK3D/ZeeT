@@ -29,8 +29,8 @@ const body = {
   prompts: [
     { id: oldPrompt('What are you here for?')?.id || snow(), type: 0, title: 'What are you here for?', single_select: false, required: true, in_onboarding: true,
       options: [
-        opt('Hang out & yap', 'Opens The Hang: chat, memes, clips, music and voice', '💬', { roles: ['yapper'], channels: ['yap', 'clips', 'memes', 'vibes', 'yapsesh'] }),
-        opt('Gaming', 'Opens Game Night: find a squad and voice for game night', '🎮', { roles: ['gamer'], channels: ['pullup', 'gamevc', 'chillvc'] })
+        opt('Hang out & yap', 'Opens The Hang + The Club: chat, memes, games, polls, voice', '💬', { roles: ['yapper'], channels: ['yap', 'clips', 'memes', 'vibes', 'yapsesh', 'games', 'suggest', 'polls', 'board'] }),
+        opt('Gaming', 'Opens Game Night + The Club: squads, game nights, bot games', '🎮', { roles: ['gamer'], channels: ['pullup', 'gamevc', 'chillvc', 'games', 'suggest', 'polls', 'board'] })
       ] },
     { id: oldPrompt('What do you play on?')?.id || snow(), type: 0, title: 'What do you play on?', single_select: false, required: false, in_onboarding: true,
       options: [

@@ -16,14 +16,20 @@ export const P = {
   EMBED: 1n << 14n, ATTACH: 1n << 15n, HISTORY: 1n << 16n, REACT: 1n << 6n, AUDIT: 1n << 7n,
   EXT_EMOJI: 1n << 18n, CONNECT: 1n << 20n, SPEAK: 1n << 21n, MUTE: 1n << 22n, DEAFEN: 1n << 23n,
   MOVE: 1n << 24n, MANAGE_THREADS: 1n << 34n, PUBLIC_THREADS: 1n << 35n, THREAD_SEND: 1n << 38n,
-  TIMEOUT: 1n << 40n
+  TIMEOUT: 1n << 40n, BAN: 1n << 2n, MANAGE_CHANNELS: 1n << 4n, MANAGE_GUILD: 1n << 5n, MANAGE_ROLES: 1n << 28n,
+  MANAGE_NICK: 1n << 27n, EVENTS: 1n << 33n, CREATE_EVENTS: 1n << 44n, PIN: 1n << 51n, POLLS: 1n << 49n
 }
 
 // roles, top to bottom (all sit under ZeeTBot's own role)
 export const ROLES = {
   owner:   { name: '👑 ' + caps('Owner'),        color: 0xf5c542, hoist: true,  perms: 0n },
+  admin:   { name: '🔧 ' + caps('Admin'),        color: 0xff5c5c, hoist: true,
+             perms: P.KICK | P.BAN | P.AUDIT | P.MANAGE_MESSAGES | P.MANAGE_THREADS | P.TIMEOUT | P.MUTE | P.DEAFEN | P.MOVE |
+                    P.MANAGE_CHANNELS | P.MANAGE_GUILD | P.MANAGE_ROLES | P.MANAGE_NICK | P.EVENTS | P.CREATE_EVENTS | P.PIN },
   mod:     { name: '🛡️ ' + caps('Mod'),          color: 0x3ba7ff, hoist: true,
              perms: P.KICK | P.AUDIT | P.MANAGE_MESSAGES | P.MANAGE_THREADS | P.TIMEOUT | P.MUTE | P.DEAFEN | P.MOVE },
+  booster: { name: '🚀 ' + caps('Booster'),      color: 0xff73fa, hoist: true,  perms: 0n }, // the bot gives it to anyone boosting
+  beta:    { name: '🧪 ' + caps('Beta Tester'),  color: 0x2ee6c5, hoist: true,  perms: 0n }, // /beta join, or given by hand
   dayone:  { name: '🏆 ' + caps('Day One'),      color: 0xff7ad9, hoist: true,  perms: 0n },
   gang:    { name: '💜 ' + caps('ZeeT Gang'),    color: 0xa970ff, hoist: true,  perms: 0n },
   // from onboarding ("What are you here for?"): unlock The Hang / Game Night
@@ -48,10 +54,14 @@ const VOICE = P.VIEW | P.CONNECT | P.SPEAK
 // "hidden until" = @everyone can't see it; a role unlocks it
 const gated = (role, extra = CHAT) => [
   { who: 'everyone', deny: P.VIEW },
-  { who: role, allow: extra },
+  ...[role].flat().map((r) => ({ who: r, allow: extra })),
+  { who: 'admin', allow: CHAT | VOICE },
   { who: 'mod', allow: CHAT },
   { who: 'bot', allow: CHAT }
 ]
+// read and react only (the bot posts)
+const readOnly = (roles) => [{ who: 'everyone', deny: P.VIEW }, ...roles.map((r) => ({ who: r, allow: READ, deny: P.SEND | P.PUBLIC_THREADS })), { who: 'admin', allow: CHAT }, { who: 'mod', allow: CHAT }, { who: 'bot', allow: CHAT | P.POLLS }]
+const MEMBERS = ['yapper', 'gamer']
 
 export const CATEGORIES = [
   // the 7 channels everyone sees (Discord onboarding's default channels). Read-only unless chat: true
@@ -87,6 +97,44 @@ export const CATEGORIES = [
       { key: 'gamevc',  name: '🔊 ' + caps('Game Night'), voice: true },
       { key: 'chillvc', name: '🔊 ' + caps('Chill'),      voice: true }
     ] },
+  // shared by everyone who picked Yapper or Gamer
+  { key: 'club', name: '🎲 ' + caps('The Club'), perms: gated(MEMBERS, CHAT | VOICE),
+    channels: [
+      { key: 'games', name: '🎲┃' + caps('games'), topic: 'Play ZeeT Bot: /trivia /scramble /rps /daily /rank /leaderboard. Linked to ZeeT? Wins drop a little Aura (max 100 a day).',
+        intro: { title: '🎲 How games work', description: [
+          '`/trivia` · `/scramble` · `/rps` · `/8ball` · `/daily` · `/rank` · `/leaderboard`',
+          '',
+          '🏆 **W\'s** put you on the 🏆 leaderboard.',
+          '✨ **Linked to ZeeT?** (`/link`) Wins, dailies and events drop a little **Aura** in the app, **max 100 a day** from Discord.',
+          '📅 **Events** (top of the channel list): hang in the event voice channel while it\'s live for bonus Aura.',
+          '',
+          'Discord is the fun side. You level up in the ZeeT app itself. No spamming, follow the rules or no drops.'].join('\n') } },
+      { key: 'board', name: '🏆┃' + caps('leaderboard'), topic: 'Top 10 by W\'s from /trivia, /scramble and /rps. Updates by itself.', perms: readOnly(MEMBERS) },
+      { key: 'polls', name: '📊┃' + caps('polls'), topic: 'Vote on stuff. New poll every few days.', perms: readOnly(MEMBERS) },
+      { key: 'suggest', name: '💡┃' + caps('suggestions'), forum: true,
+        topic: 'One idea per post. Give it a clear title, pick a tag, and upvote ideas you like with 👍. Mods tag what gets planned or shipped.',
+        tags: [['ZeeT app', '📱'], ['Discord', '💬'], ['Games', '🎮'], ['Planned', '🗓️'], ['Shipped', '✅']] }
+    ] },
+  { key: 'beta', name: '🧪 ' + caps('Beta Lab'), perms: gated('beta'),
+    channels: [
+      { key: 'betanews', name: '📣┃' + caps('beta-news'), topic: 'What to test this week. Beta builds can break, no cap.', perms: readOnly(['beta']),
+        intro: { title: '🧪 Welcome to the Beta Lab', description: [
+          'You see new ZeeT stuff first and help make it fire.',
+          '',
+          '🐞 **Bugs** → one post per bug in beta-bugs: what you did, what happened, your phone/browser.',
+          '📝 **Feedback** → beta-feedback: what\'s fire, what\'s mid, what\'s confusing.',
+          '🧪 **Chat** → beta-chat · 🔊 **Beta Test** voice for test sessions.',
+          '',
+          'Beta stuff can break or change. Don\'t post screenshots of unreleased stuff outside the Lab. Leave any time with `/beta`.'].join('\n') } },
+      { key: 'betachat', name: '🧪┃' + caps('beta-chat'), topic: 'Talk with the other testers.' },
+      { key: 'betabugs', name: '🐞┃' + caps('beta-bugs'), forum: true,
+        topic: 'One bug per post: what you did, what happened, what you expected, your phone/browser. Screenshots help.',
+        tags: [['Bug', '🐞'], ['Crash', '💥'], ['Looks off', '🎨'], ['Fixed', '✅']] },
+      { key: 'betafeedback', name: '📝┃' + caps('beta-feedback'), forum: true,
+        topic: 'How does the new stuff feel? What\'s fire, what\'s mid?',
+        tags: [['Fire', '🔥'], ['Mid', '😐'], ['Confusing', '❓']] },
+      { key: 'betavc', name: '🔊 ' + caps('Beta Test'), voice: true }
+    ] },
   { key: 'zeet', name: '💜 ' + caps('ZeeT Gang'), perms: gated('gang'), // after linking ZeeT
     channels: [
       { key: 'nowplaying', name: '🎧┃' + caps('now-playing'), topic: 'What the ZeeT gang is playing. Link Discord in ZeeT settings to show up here.' },
@@ -95,10 +143,14 @@ export const CATEGORIES = [
       { key: 'bugs',   name: '🐛┃' + caps('bugs'),   topic: 'Something broke? Say what you did and what happened.' }
     ] },
   { key: 'dayones', name: '🏆 ' + caps('Day Ones'), perms: gated('dayone'), // given by hand
-    channels: [{ key: 'lounge', name: '🏆┃' + caps('day-ones'), topic: 'For the real ones who were here first.' }] },
-  { key: 'staff', name: '🛡️ ' + caps('Staff'),
-    perms: [{ who: 'everyone', deny: P.VIEW }, { who: 'mod', allow: CHAT }, { who: 'bot', allow: CHAT }],
     channels: [
+      { key: 'lounge', name: '🏆┃' + caps('day-ones'), topic: 'For the real ones who were here first.' },
+      { key: 'boostlounge', name: '🚀┃' + caps('booster-lounge'), topic: 'Thank you for boosting ZeeT Chat 💖 Boosters hang here.', perms: gated(['booster', 'dayone']) }
+    ] },
+  { key: 'staff', name: '🛡️ ' + caps('Staff'),
+    perms: [{ who: 'everyone', deny: P.VIEW }, { who: 'admin', allow: CHAT | VOICE }, { who: 'mod', allow: CHAT }, { who: 'bot', allow: CHAT }],
+    channels: [
+      { key: 'admin', name: '🔧┃' + caps('admin'), topic: 'Admins only.', perms: [{ who: 'everyone', deny: P.VIEW }, { who: 'admin', allow: CHAT }, { who: 'bot', allow: CHAT }] },
       { key: 'modchat', name: '🛡️┃' + caps('mod-chat'), topic: 'Mods only.' },
       { key: 'modlog',  name: '📋┃' + caps('mod-log'),  topic: 'AutoMod alerts land here.' }
     ] }

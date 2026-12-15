@@ -2,13 +2,14 @@
 //   node --env-file=.env bot.mjs     (runs as the zeetbot systemd service on garden-a1)
 import { Client, GatewayIntentBits, ActivityType, Events, MessageFlags } from 'discord.js'
 import { ROLES, PLATFORMS, PINGS, CATEGORIES } from './layout.mjs'
+import { setupFun } from './fun.mjs'
 
 const { DISCORD_TOKEN, GUILD_ID, SUPABASE_URL, SUPABASE_ANON_KEY, ZEETBOT_KEY } = process.env
 for (const [k, v] of Object.entries({ DISCORD_TOKEN, GUILD_ID, SUPABASE_URL, SUPABASE_ANON_KEY, ZEETBOT_KEY }))
   if (!v) throw new Error('Missing ' + k + ' in .env')
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a)
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildPresences, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] })
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildPresences, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildScheduledEvents] })
 
 // ---------- ZeeT database (two narrow functions, bot key only) ----------
 async function rpc(fn, args) {
@@ -135,6 +136,7 @@ client.once(Events.ClientReady, async () => {
   setInterval(flush, 5000)
   setInterval(heartbeat, 60000)
   setInterval(syncLinked, 2 * 60000)
+  await startFun()
 })
 
 client.on(Events.PresenceUpdate, (_old, now) => {
@@ -198,7 +200,7 @@ async function askAI(msg, question) {
 
 client.on(Events.MessageCreate, async (msg) => {
   if (msg.author.bot || msg.guildId !== GUILD_ID) return
-  const inAsk = msg.channel.name === CHAN.ask
+  const inAsk = msg.channel.name === CHAN.ask && !msg.interaction
   const mentioned = msg.mentions.users.has(client.user.id)
   if (!inAsk && !mentioned) return
   const question = msg.content.replace(/<@!?\d+>/g, '').trim().slice(0, 600)
@@ -245,6 +247,8 @@ client.on(Events.InteractionCreate, async (i) => {
     return reply("We're cooked. Try again?")
   }
 })
+
+const startFun = setupFun({ client, getGuild: () => guild, rpc, chan, role, log, askAI, GUILD_ID })
 
 process.on('unhandledRejection', (e) => log('! unhandled', e?.message || e))
 client.login(DISCORD_TOKEN)
