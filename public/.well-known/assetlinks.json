@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.cak3d.zeet",
+    "sha256_cert_fingerprints": ["6F:D2:8A:D9:08:03:30:25:E9:AA:A9:B4:CD:B3:3C:AB:09:65:B0:CE:26:28:D9:63:6C:69:3E:72:B1:2D:80:21"]
+  }
+}]

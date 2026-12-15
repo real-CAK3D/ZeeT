@@ -1,0 +1,33 @@
+// ZeeT for Android: the live web app, full screen, opened by the phone's own browser engine
+// (a Trusted Web Activity). Updates to the site show up without a new app version.
+plugins { id 'com.android.application' }
+
+// signing key lives outside this PUBLIC repo: ZEET_KEYS points at its folder (default G:/ZeeT-keys)
+def keys = new Properties()
+def keyFile = file((System.getenv('ZEET_KEYS') ?: 'G:/ZeeT-keys') + '/keystore.properties')
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
+android {
+  namespace 'com.cak3d.zeet'
+  compileSdk 36
+  defaultConfig {
+    applicationId 'com.cak3d.zeet'
+    minSdk 24
+    targetSdk 36
+    versionCode 1
+    versionName '1.0.0'
+  }
+  signingConfigs {
+    release {
+      if (keyFile.exists()) {
+        storeFile new File(keyFile.parentFile, keys.getProperty('file'))
+        storePassword keys.getProperty('password')
+        keyAlias keys.getProperty('alias')
+        keyPassword keys.getProperty('password')
+      }
+    }
+  }
+  buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); signingConfig keyFile.exists() ? signingConfigs.release : null } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2' }

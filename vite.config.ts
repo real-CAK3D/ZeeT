@@ -80,10 +80,10 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/version\.json/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/version\.json/, /^\/activity/, /^\/\.well-known/],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // role badge art is big; fetch it when first shown, then keep it
-        globIgnores: ['badges/**', '**/roboto-flex-*'],
+        globIgnores: ['badges/**', 'activity/**', '**/roboto-flex-*'],
         // keep only what the app needs to start; the rest is cached the first time it's opened (below)
         manifestTransforms: [
           async (entries) => ({
