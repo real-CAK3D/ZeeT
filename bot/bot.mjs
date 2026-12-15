@@ -9,7 +9,7 @@ for (const [k, v] of Object.entries({ DISCORD_TOKEN, GUILD_ID, SUPABASE_URL, SUP
   if (!v) throw new Error('Missing ' + k + ' in .env')
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a)
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildPresences, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildScheduledEvents] })
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildPresences, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildScheduledEvents, GatewayIntentBits.GuildInvites] })
 
 // ---------- ZeeT database (two narrow functions, bot key only) ----------
 async function rpc(fn, args) {

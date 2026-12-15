@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PromoTiers } from '../ui/Promo'
 import { ZeetCoin } from '../ui/icons'
 import { fmtZc } from '../lib/wallet'
 import { sfx } from '../lib/sounds'
@@ -218,7 +219,7 @@ export default function Progress() {
       <div className="card invite-card">
         <h3 style={{ marginTop: 0 }}><Ico e="💌" /> Pull up with the gang, earn aura</h3>
         <p className="small sub" style={{ marginTop: 0 }}>
-          Share your link. New people who join with it get <b>250 aura</b>. You get <b>1,000 aura</b> once they've earned 1,000 aura of their own, so it only counts for real friends.
+          Share your link. New people who join with it get <b>250 aura</b>. You get <b>1,000 aura</b> once they've made a login and used ZeeT on 3 different days, so it only counts for real friends.
         </p>
         <div className="row">
           <input className="in grow" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
@@ -234,6 +235,7 @@ export default function Progress() {
             Share
           </button>
         </div>
+        <PromoTiers />
         {invites.length > 0 && (
           <div className="col" style={{ gap: 4, marginTop: 10 }}>
             <div className="tiny sub">

@@ -31,6 +31,7 @@ export const COMMANDS = [
   { name: 'leaderboard', description: 'Top 10 in ZeeT Chat' },
   { name: 'ask', description: 'Ask ZeeT Bot (kid-safe AI, can be wrong)', options: [{ type: O.String, name: 'question', description: 'What do you want to know?', required: true, max_length: 600 }] },
   { name: 'beta', description: 'Join the ZeeT Android beta (Play Store testing)' },
+  { name: 'invite', description: 'Your own ZeeT Chat invite link. Bring real people, unlock rewards' },
   { name: 'link', description: 'How to link ZeeT and get the 💜 ZeeT Gang role' },
   { name: 'betaadmin', description: 'Admins: run the Play Store beta', default_member_permissions: ADMIN, options: [
     { type: O.Subcommand, name: 'open', description: 'Open beta sign-ups (first come, first served)', options: [{ type: O.Integer, name: 'spots', description: 'How many testers (default 30)', min_value: 1, max_value: 500 }] },
@@ -285,6 +286,48 @@ export function setupFun({ client, getGuild, rpc, chan, role, log, askAI, GUILD_
     } catch (e) { log('! beta form', e.message); return i.reply({ content: "We're cooked. Try again?", flags: MessageFlags.Ephemeral }).catch(() => {}) }
   })
 
+  // ---------- personal invites + 📣 Promoter (promotion rewards; an admin turns them on in the app) ----------
+  const uses = new Map()
+  const invites = async () => { const g = getGuild(); return g ? g.invites.fetch().catch((e) => (log('! invites', e.message), null)) : null }
+  async function loadInvites() { const list = await invites(); if (list) { uses.clear(); for (const i of list.values()) uses.set(i.code, i.uses || 0) } }
+  client.on(Events.InviteCreate, (i) => uses.set(i.code, i.uses || 0))
+  client.on(Events.GuildMemberAdd, async (m) => {
+    if (m.guild.id !== GUILD_ID || m.user.bot) return
+    const list = await invites()
+    if (!list) return
+    const hit = [...list.values()].filter((i) => (i.uses || 0) > (uses.get(i.code) ?? 0)) // the code that just went up by one
+    for (const i of list.values()) uses.set(i.code, i.uses || 0)
+    if (hit.length !== 1) return // two people at once: don't guess
+    const r = await rpc('zt_bot_join', { p_member: m.id, p_code: hit[0].code }).catch((e) => (log('! join', e.message), null))
+    if (r?.ok) log('invite credit', r.inviter, '->', m.id)
+  })
+  async function syncPromoters() {
+    const g = getGuild(), r = role('promoter')
+    if (!g || !r) return
+    try {
+      const ids = new Set(await rpc('zt_bot_promoters', {}))
+      for (const id of ids) { const m = g.members.cache.get(id); if (m && !m.roles.cache.has(r.id)) { await m.roles.add(r, 'ZeeT Promoter tier').catch(() => {}); log('promoter', m.displayName) } }
+      if (ids.size) for (const m of r.members.values()) if (!ids.has(m.id)) await m.roles.remove(r, 'Promo tier no longer held').catch(() => {})
+    } catch (e) { log('! promoters', e.message) }
+  }
+  async function inviteReply(i, me, eph) {
+    let p = await rpc('zt_bot_promo', { p_discord: me.id })
+    const list = p.code ? await invites() : null
+    if (!p.code || (list && !list.has(p.code))) { // none yet, or someone deleted it
+      const inv = await (chan('welcome') || i.channel).createInvite({ maxAge: 0, maxUses: 0, unique: true, reason: 'Personal invite for ' + me.name })
+      uses.set(inv.code, 0)
+      await rpc('zt_bot_invite_code', { p_owner: me.id, p_code: inv.code })
+      p = { ...p, code: inv.code }
+    }
+    const tiers = [[3, '📣 Hype Starter'], [10, '🚀 Promoter + role'], [25, '👑 Ambassador']]
+    return eph(`**Your ZeeT Chat invite:** https://discord.gg/${p.code}\n` +
+      (p.on
+        ? `${p.joined} joined with it. **${p.count}** real ${p.count === 1 ? 'person' : 'people'} so far (your ZeeT friend link counts too).\n` +
+          tiers.map(([n, t]) => `${p.claimed.includes(n) ? '✅' : p.count >= n ? '🎁 claim in the app →' : '⬜'} ${n}: ${t}`).join('\n') +
+          `\n-# Counts once they link ZeeT and use it on 3 days. ${p.linked ? 'Claim in ZeeT → Progress.' : 'Link ZeeT (`/link`) to claim.'}`
+        : 'Share it with your friends! Promo rewards aren\'t on yet, but your invites are already being counted.'), { components: [appBtn('Open ZeeT')] })
+  }
+
   // ---------- slash commands ----------
   client.on(Events.InteractionCreate, async (i) => {
     if (!i.isChatInputCommand() || i.guildId !== GUILD_ID) return
@@ -335,6 +378,7 @@ export function setupFun({ client, getGuild, rpc, chan, role, log, askAI, GUILD_
             ? `All ${st.cap} beta spots are taken right now. You're on the waitlist (#${r.waiting}) for the next round.`
             : `🧪 You're on the waitlist for the ZeeT Android beta!\nWhen the Play Store test opens we'll ping you here. Then run \`/beta\` again to grab a spot (${st.cap} spots, first come first served).`)
         }
+        case 'invite': return await inviteReply(i, me, eph)
         case 'link': return eph('**Link ZeeT ↔ Discord**\n1. Open ZeeT\n2. Settings → Gamer cards → **Connect Discord**\n3. Done: you get 💜 ZeeT Gang here, your game shows live on your card, and your weekly Discord games drop Aura in ZeeT.', { components: [appBtn('Open ZeeT')] })
         case 'betaadmin': {
           const sub = i.options.getSubcommand()
@@ -381,11 +425,12 @@ export function setupFun({ client, getGuild, rpc, chan, role, log, askAI, GUILD_
   return async function start() {
     const g = getGuild()
     await g.commands.set(COMMANDS).then(() => log('commands', COMMANDS.length)).catch((e) => log('! commands', e.message))
-    syncBoard(); autoPoll(); syncBoosters(); events(); syncForums()
+    syncBoard(); autoPoll(); syncBoosters(); events(); syncForums(); loadInvites().then(syncPromoters)
     setInterval(syncBoard, 10 * 60000)
     setInterval(autoPoll, 60 * 60000)
     setInterval(syncBoosters, 10 * 60000)
     setInterval(events, 60000)
     setInterval(syncForums, 60000)
+    setInterval(syncPromoters, 10 * 60000)
   }
 }

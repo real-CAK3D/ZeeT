@@ -28,6 +28,7 @@ export const ROLES = {
                     P.MANAGE_CHANNELS | P.MANAGE_GUILD | P.MANAGE_ROLES | P.MANAGE_NICK | P.EVENTS | P.CREATE_EVENTS | P.PIN },
   mod:     { name: '🛡️ ' + caps('Mod'),          color: 0x3ba7ff, hoist: true,
              perms: P.KICK | P.AUDIT | P.MANAGE_MESSAGES | P.MANAGE_THREADS | P.TIMEOUT | P.MUTE | P.DEAFEN | P.MOVE },
+  promoter: { name: '📣 ' + caps('Promoter'),    color: 0x4aa8ff, hoist: true,  perms: 0n }, // 10 real invites (promotion rewards)
   booster: { name: '🚀 ' + caps('Booster'),      color: 0xff73fa, hoist: true,  perms: 0n }, // the bot gives it to anyone boosting
   beta:    { name: '🧪 ' + caps('Beta Tester'),  color: 0x2ee6c5, hoist: true,  perms: 0n }, // /beta join, or given by hand
   dayone:  { name: '🏆 ' + caps('Day One'),      color: 0xff7ad9, hoist: true,  perms: 0n },
@@ -40,7 +41,7 @@ export const ROLES = {
   pc:      { name: '🖥️ ' + caps('PC'),           color: 0x9aa4b1, perms: 0n },
   switch:  { name: '🎮 ' + caps('Switch'),       color: 0xe60012, perms: 0n },
   mobile:  { name: '📱 ' + caps('Mobile'),       color: 0xf0b232, perms: 0n },
-  pingdrops:{ name: '🔔 ' + caps('Drop Pings'),  color: 0, perms: 0n },
+  pingdrops:{ name: '🔔 ' + caps('Drops'),  color: 0, perms: 0n },
   pinggame:{ name: '🔔 ' + caps('Game Night Pings'), color: 0, perms: 0n }
 }
 export const PLATFORMS = ['ps', 'xbox', 'pc', 'switch', 'mobile']
@@ -72,7 +73,7 @@ export const CATEGORIES = [
       { key: 'welcome', name: '🎉┃' + caps('welcome'),   chat: true, topic: 'Everyone who pulls up lands here. Show them love.' },
       { key: 'rules',   name: '📜┃' + caps('rules'),     topic: 'Server rules. Breaking them gets you timed out or banned.' },
       { key: 'about',   name: '💜┃' + caps('about-zeet'), topic: 'What ZeeT is and how to get it.' },
-      { key: 'drops',   name: '📢┃' + caps('updates'),   was: '📢┃' + caps('drops'), topic: 'ZeeT news and new versions. Pick Drop Pings in Channels & Roles to get pinged.' },
+      { key: 'drops',   name: '📢┃' + caps('updates'),   was: '📢┃' + caps('drops'), topic: 'ZeeT news and new versions. Pick Drops in Channels & Roles to get pinged.' },
       { key: 'changelog', name: '📋┃' + caps('changelog'), topic: 'Every ZeeT version and what changed.' },
       { key: 'ask',     name: '🤖┃' + caps('ask-zeet-bot'), chat: true, topic: 'Ask ZeeT Bot anything. It\'s an AI running on ZeeT\'s own server: kid-safe, can be wrong, and it doesn\'t save your messages (it remembers your last 3 questions until it restarts). Never share personal info.' }
     ] },

@@ -72,7 +72,7 @@ export const topPosition = (keys?: string[] | null) => Math.max(0, ...roles.get(
 export type AppConfig = {
   announcement: { on: boolean; text: string; color: string; link: string }
   welcome: string
-  features: { shop: boolean; board: boolean; nowplaying: boolean; tour: boolean; newcomer_badge: boolean }
+  features: { shop: boolean; board: boolean; nowplaying: boolean; tour: boolean; newcomer_badge: boolean; /** bonus Aura + badges for bringing real people (migration 122) */ promo: boolean }
   newcomer_days: number
   launch_date: string
   badge_votes: number
@@ -84,7 +84,7 @@ export type AppConfig = {
 export const DEFAULT_CONFIG: AppConfig = {
   announcement: { on: false, text: '', color: '#b026ff', link: '' },
   welcome: 'Video and voice hangouts for you and your friends: study, work out, game, or just chill.',
-  features: { shop: true, board: true, nowplaying: true, tour: true, newcomer_badge: true },
+  features: { shop: true, board: true, nowplaying: true, tour: true, newcomer_badge: true, promo: false },
   newcomer_days: 7,
   launch_date: '',
   badge_votes: 5,

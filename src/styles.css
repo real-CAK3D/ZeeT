@@ -2106,3 +2106,10 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .gm-plan span { font-size: 10px; opacity: .8; }
 .gmap-pick { position: absolute; top: calc(env(safe-area-inset-top) + 64px); left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
 .gmap-canvas.picking { cursor: crosshair; }
+
+/* promo rewards (v0.49) */
+.promo { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.promo-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.promo-tier { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 10px 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--soft); min-width: 0; }
+.promo-tier.ready { border-color: var(--accent); }
+.promo-tier.got { opacity: .85; }

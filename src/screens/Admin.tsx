@@ -609,6 +609,7 @@ function AppSettings() {
         {feat('board', 'Board', 'The shared posts and polls wall')}
         {feat('nowplaying', 'Now playing', 'Music and game status on profiles')}
         {feat('tour', 'New-user tour', 'Walk new people through the app')}
+        {feat('promo', 'Promotion rewards', 'Bonus Aura + badges when someone brings 3, 10 or 25 real people (friend link or their ZeeT Chat Discord invite). Off until you turn it on.')}
         {feat('newcomer_badge', 'Newcomer badge', 'A seedling badge for people who just joined')}
         <div className="setrow">
           <span className="grow">Votes needed for a community badge</span>
