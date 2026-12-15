@@ -2094,3 +2094,15 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .discord-btn { background: #5865f2; color: #fff; align-self: flex-start; }
 .discord-btn:hover { background: #4752c4; }
 .gc-boost { border: 1px solid color-mix(in srgb, var(--accent, #a970ff) 40%, transparent); }
+
+/* gang plans */
+.plan-count { margin-left: 4px; background: var(--accent, #b026ff); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; font-weight: 800; }
+.plan-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+.plan-live { font-size: 10px; font-weight: 900; letter-spacing: .08em; color: #fff; background: #ef4444; padding: 2px 7px; border-radius: 8px; }
+.plan-ppl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.plan-ppl .here { color: #4ade80; font-weight: 700; }
+.gm-plan { display: flex; flex-direction: column; align-items: center; width: 150px; padding: 5px 8px; border-radius: 12px; background: #1a1225ee; border: 2px solid var(--accent, #b026ff); color: #fff; box-shadow: 0 4px 14px #0008; text-align: center; line-height: 1.2; }
+.gm-plan b { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-plan span { font-size: 10px; opacity: .8; }
+.gmap-pick { position: absolute; top: calc(env(safe-area-inset-top) + 64px); left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.gmap-canvas.picking { cursor: crosshair; }

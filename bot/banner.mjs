@@ -18,16 +18,15 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" 
 <rect width="${W}" height="${H}" fill="url(#glow)"/>
 ${dots}
 <g stroke="#ffffff" stroke-opacity=".08" stroke-width="2">${Array.from({ length: 13 }, (_, i) => `<line x1="${i * 100}" y1="${H}" x2="${600 + (i - 6) * 260}" y2="${H * 0.62}"/>`).join('')}</g>
-<g transform="translate(860 120)">
+<g transform="translate(900 70)">
   <rect x="0" y="40" width="220" height="170" rx="46" fill="#120720" stroke="#ff73fa" stroke-width="6"/>
   <rect x="96" y="0" width="28" height="44" rx="10" fill="#ff73fa"/><circle cx="110" cy="0" r="18" fill="#ffe38a"/>
   <rect x="34" y="84" width="152" height="80" rx="30" fill="#2a1450"/>
   <circle cx="80" cy="124" r="18" fill="#7ef9ff"/><circle cx="140" cy="124" r="18" fill="#7ef9ff"/>
   <path d="M86 176 q24 18 48 0" stroke="#7ef9ff" stroke-width="7" fill="none" stroke-linecap="round"/>
 </g>
-<text x="90" y="230" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="120" fill="url(#txt)">ZeeT Bot</text>
-<text x="96" y="300" font-family="DejaVu Sans, sans-serif" font-size="34" fill="#ffffff" fill-opacity=".85">games · trivia · events · AI</text>
-<text x="96" y="380" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="34" fill="#ff73fa">zeetchat.vercel.app</text>
+<text x="90" y="250" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="120" fill="url(#txt)">ZeeT Bot</text>
+<text x="1150" y="430" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="34" fill="#ff73fa">zeetchat.vercel.app</text>
 </svg>`
 
 const png = new Resvg(svg, { font: { loadSystemFonts: true } }).render().asPng()

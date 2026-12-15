@@ -7,7 +7,8 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'motion/react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { X, MapPin, Ghost, LocateFixed, Shuffle, Palette, ChevronLeft, ChevronRight } from 'lucide-react'
+import { X, MapPin, Ghost, LocateFixed, Shuffle, Palette, ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react'
+import { PlansSheet, loadPlans, type Plan, type Draft } from './GangPlans'
 import { app, toast, updateProfile } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
 import { gangMap } from '../lib/gangmap'
@@ -34,6 +35,12 @@ function MapScreen() {
   const [pick, setPick] = useState<'precise' | 'nearby'>('nearby')
   const [maker, setMaker] = useState(false)
   const [spots, setSpots] = useState<Spot[]>([])
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [showPlans, setShowPlans] = useState(false)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [picking, setPicking] = useState(false)
+  const [flyTo, setFlyTo] = useState<[number, number] | null>(null)
+  const reloadPlans = () => loadPlans().then(setPlans)
   const close = () => gangMap.set({ open: false })
   useBack(true, close)
 
@@ -78,7 +85,8 @@ function MapScreen() {
   const loadSpots = () => sb.from('zt_locations').select('*').then(({ data }) => setSpots((data as Spot[]) || []))
   useEffect(() => {
     loadSpots()
-    const t = setInterval(loadSpots, 30000)
+    reloadPlans()
+    const t = setInterval(() => { loadSpots(); reloadPlans() }, 30000)
     return () => clearInterval(t)
   }, [])
   // while the map is open, keep my spot fresh (every 2 minutes)
@@ -103,10 +111,14 @@ function MapScreen() {
 
   return (
     <motion.div className="gmap" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }}>
-      <MapView spots={spots.filter((s) => people[s.user_id])} people={people} meId={me.id} />
+      <MapView spots={spots.filter((s) => people[s.user_id])} people={people} meId={me.id} plans={plans} flyTo={flyTo}
+        onPlan={() => setShowPlans(true)}
+        onPick={picking ? (lat, lng) => { setDraft((d) => d && { ...d, spot: 'map', lat, lng }); setPicking(false); setShowPlans(true) } : undefined} />
+      {picking && <div className="gmap-pick card small"><MapPin size={14} /> Tap the map where the plan is <button className="btn sm" onClick={() => { setPicking(false); setShowPlans(true) }}>Cancel</button></div>}
       <div className="gmap-top">
         <button className="iconbtn" aria-label="Close map" onClick={close}><X size={20} /></button>
         <b className="grow">Gang map</b>
+        <button className="btn" onClick={() => setShowPlans(true)}><CalendarDays size={16} /> Plans{plans.length ? <span className="plan-count">{plans.length}</span> : null}</button>
         <button className="btn" onClick={() => setMaker(true)}><Palette size={16} /> My avatar</button>
       </div>
       <div className="gmap-bottom card">
@@ -158,11 +170,20 @@ function MapScreen() {
         </div>
       </Sheet>
       <AvatarMaker open={maker} onClose={() => setMaker(false)} />
+      <PlansSheet open={showPlans} onClose={() => { setShowPlans(false); setDraft(null) }} plans={plans} people={people} meId={me.id} reload={reloadPlans}
+        draft={draft} setDraft={setDraft} onPick={() => { setShowPlans(false); setPicking(true) }}
+        onShow={(p) => { setShowPlans(false); setFlyTo([p.lat!, p.lng!]) }} />
     </motion.div>
   )
 }
 
-function MapView({ spots, people, meId }: { spots: Spot[]; people: Record<string, Profile>; meId: string }) {
+function MapView({ spots, people, meId, plans, flyTo, onPlan, onPick }: {
+  spots: Spot[]; people: Record<string, Profile>; meId: string; plans: Plan[]; flyTo: [number, number] | null
+  onPlan: () => void; onPick?: (lat: number, lng: number) => void
+}) {
+  const planMarks = useRef<L.Marker[]>([])
+  const pickRef = useRef(onPick)
+  pickRef.current = onPick
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const markers = useRef<Record<string, L.Marker>>({})
@@ -174,6 +195,7 @@ function MapView({ spots, people, meId }: { spots: Spot[]; people: Record<string
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' }).addTo(m)
     L.control.zoom({ position: 'bottomright' }).addTo(m)
     m.on('zoomend', () => setZoom(m.getZoom()))
+    m.on('click', (e: L.LeafletMouseEvent) => pickRef.current?.(e.latlng.lat, e.latlng.lng))
     map.current = m
     return () => {
       m.remove()
@@ -214,6 +236,23 @@ function MapView({ spots, people, meId }: { spots: Spot[]; people: Record<string
       else m.fitBounds(L.latLngBounds(spots.map((s) => [s.lat, s.lng] as [number, number])).pad(0.4), { maxZoom: 12 })
     }
   }, [spots, people, zoom])
+
+  // plan pins: a calendar tag with the title and how many are going / here
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    planMarks.current.forEach((x) => x.remove())
+    planMarks.current = plans.filter((p) => p.lat != null).map((p) => {
+      const hereN = p.zt_plan_people.filter((x) => x.status === 'here').length
+      const html = `<div class="gm-plan"><b>${escapeHtml(p.title)}</b><span>${p.zt_plan_people.length} going${hereN ? ` · ${hereN} here` : ''}</span></div>`
+      return L.marker([p.lat!, p.lng!], { icon: L.divIcon({ html, className: 'gm-icon', iconSize: [150, 46], iconAnchor: [75, 46] }), title: p.title, zIndexOffset: -100 })
+        .addTo(m).on('click', onPlan)
+    })
+    const first = plans.find((p) => p.lat != null)
+    if (!centred.current && !spots.length && first) { centred.current = true; m.setView([first.lat!, first.lng!], 13) }
+  }, [plans])
+  useEffect(() => { if (flyTo) map.current?.flyTo(flyTo, 16, { duration: 0.8 }) }, [flyTo])
+  useEffect(() => { el.current?.classList.toggle('picking', !!onPick) }, [onPick])
 
   return <div ref={el} className="gmap-canvas" />
 }

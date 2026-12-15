@@ -4,10 +4,12 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.14'
+export const LEGAL_VERSION = '2026-12-14.15'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Gang plans: plans you make on the Gang map are seen only by your gang (accepted friends). If you add a spot, it is saved with the plan, so do not use your home address. When you tap "I\'m here", your location is checked once to see if you are within about 300 m of the spot and is not saved; only "here" is saved. Delete your plans any time.',
+  'ZeeT Chat on Discord: if your Discord is linked, ZeeT Bot can add a little Aura to your ZeeT account for games, daily claims and events in the ZeeT Chat server (at most 100 a day, never XP or levels). It keeps a Discord-only scoreboard of your Discord ID, Discord name and wins. Boosting the server adds a Server Booster badge to your ZeeT profile.',
   'Connect Discord: linking Discord now uses a real Discord sign-in instead of typing your ID, so nobody can link your Discord to their profile. Discord gives ZeeT only your Discord user ID and display name (the identify permission); we save those two things and never keep the sign-in itself. Disconnect any time in Settings, which also clears anything that came from Discord.',
   'ZeeT Bot on Discord: if you linked your Discord ID and you are in our ZeeT Chat Discord server, ZeeT Bot (run by ZeeT) reads your Discord status (the game, music or stream Discord shows, and whether you are online) and updates your ZeeT gamer card, even while ZeeT is closed. It saves only what your Show settings allow, plus the time it last saw you online (not saved in ghost mode). It also gives you ZeeT Chat roles. Discord requires you to be 13 or older. Stop it any time by clearing your Discord ID in Settings or leaving the server.',
   'Game rich presence: if you linked Discord and show what you play, we now also save what you are doing in the game as Discord reports it (like the mode or map) and when you started, and show it on your gamer card with a live dot while you are online. Turn off showing your game in Settings any time.',
