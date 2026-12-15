@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-14.15'
+export const LEGAL_VERSION = '2026-12-14.16'
 export const LEGAL_UPDATED = 'December 14, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'ZeeT Chat sync: ideas and bug reports you send in the app also appear on the ZeeT Chat Discord with your display name (for bugs: only the subject and what you typed, never your device info, errors or screenshots), and posts made there come into the app. ZeeT events scheduled on Discord show in the app. Joining the Android beta on Discord asks for the Google account email and phone model needed for Google Play testing; only ZeeT admins see them, and they are deleted after testing.',
   'Gang plans: plans you make on the Gang map are seen only by your gang (accepted friends). If you add a spot, it is saved with the plan, so do not use your home address. When you tap "I\'m here", your location is checked once to see if you are within about 300 m of the spot and is not saved; only "here" is saved. Delete your plans any time.',
   'ZeeT Chat on Discord: if your Discord is linked, ZeeT Bot can add a little Aura to your ZeeT account for games, daily claims and events in the ZeeT Chat server (at most 100 a day, never XP or levels). It keeps a Discord-only scoreboard of your Discord ID, Discord name and wins. Boosting the server adds a Server Booster badge to your ZeeT profile.',
   'Connect Discord: linking Discord now uses a real Discord sign-in instead of typing your ID, so nobody can link your Discord to their profile. Discord gives ZeeT only your Discord user ID and display name (the identify permission); we save those two things and never keep the sign-in itself. Disconnect any time in Settings, which also clears anything that came from Discord.',

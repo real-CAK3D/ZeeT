@@ -100,32 +100,36 @@ export const CATEGORIES = [
   // shared by everyone who picked Yapper or Gamer
   { key: 'club', name: '🎲 ' + caps('The Club'), perms: gated(MEMBERS, CHAT | VOICE),
     channels: [
-      { key: 'games', name: '🎲┃' + caps('games'), topic: 'Play ZeeT Bot: /trivia /scramble /rps /daily /rank /leaderboard. Linked to ZeeT? Wins drop a little Aura (max 100 a day).',
+      { key: 'games', name: '🎲┃' + caps('games'), topic: 'Weekly games: /checkin /trivia /scramble /rps /8ball, one go each every 7 days. Linked to ZeeT? They drop Aura in the app.',
         intro: { title: '🎲 How games work', description: [
-          '`/trivia` · `/scramble` · `/rps` · `/8ball` · `/daily` · `/rank` · `/leaderboard`',
+          '`/checkin` · `/trivia` · `/scramble` · `/rps` · `/8ball`: **one go each every 7 days**',
+          '`/rank` · `/leaderboard` any time',
           '',
+          '✨ **Linked to ZeeT?** (`/link`) Your weekly games drop **Aura** in the app: check-in 120, trivia or scramble win 150, rps win 100.',
           '🏆 **W\'s** put you on the 🏆 leaderboard.',
-          '✨ **Linked to ZeeT?** (`/link`) Wins, dailies and events drop a little **Aura** in the app, **max 100 a day** from Discord.',
-          '📅 **Events** (top of the channel list): hang in the event voice channel while it\'s live for bonus Aura.',
+          '📅 **Events** (top of the channel list) happen in the ZeeT app. They show up there too.',
           '',
-          'Discord is the fun side. You level up in the ZeeT app itself. No spamming, follow the rules or no drops.'].join('\n') } },
+          'Discord is the quick stop. The real hangout, games and leveling up are in the ZeeT app.'].join('\n') } },
       { key: 'board', name: '🏆┃' + caps('leaderboard'), topic: 'Top 10 by W\'s from /trivia, /scramble and /rps. Updates by itself.', perms: readOnly(MEMBERS) },
       { key: 'polls', name: '📊┃' + caps('polls'), topic: 'Vote on stuff. New poll every few days.', perms: readOnly(MEMBERS) },
       { key: 'suggest', name: '💡┃' + caps('suggestions'), forum: true,
         topic: 'One idea per post. Give it a clear title, pick a tag, and upvote ideas you like with 👍. Mods tag what gets planned or shipped.',
-        tags: [['ZeeT app', '📱'], ['Discord', '💬'], ['Games', '🎮'], ['Planned', '🗓️'], ['Shipped', '✅']] }
+        tags: [['ZeeT app', '📱'], ['Discord', '💬'], ['Games', '🎮'], ['Planned', '🗓️'], ['Shipped', '✅']] },
+      { key: 'bugreports', name: '🐞┃' + caps('bug-reports'), forum: true,
+        topic: 'Something broke in ZeeT? One post per bug: what you did, what happened, your phone/browser. It goes straight to the ZeeT team, and bugs reported in the app show up here too.',
+        tags: [['Bug', '🐞'], ['Looks off', '🎨'], ['Fixed', '✅']] }
     ] },
   { key: 'beta', name: '🧪 ' + caps('Beta Lab'), perms: gated('beta'),
     channels: [
       { key: 'betanews', name: '📣┃' + caps('beta-news'), topic: 'What to test this week. Beta builds can break, no cap.', perms: readOnly(['beta']),
         intro: { title: '🧪 Welcome to the Beta Lab', description: [
-          'You see new ZeeT stuff first and help make it fire.',
+          'This is the crew testing the ZeeT Android app before it hits the Play Store. Chat with each other and with us here.',
           '',
           '🐞 **Bugs** → one post per bug in beta-bugs: what you did, what happened, your phone/browser.',
           '📝 **Feedback** → beta-feedback: what\'s fire, what\'s mid, what\'s confusing.',
           '🧪 **Chat** → beta-chat · 🔊 **Beta Test** voice for test sessions.',
           '',
-          'Beta stuff can break or change. Don\'t post screenshots of unreleased stuff outside the Lab. Leave any time with `/beta`.'].join('\n') } },
+          'Beta stuff can break or change. Keep the app installed for the whole test (Google needs at least 14 days). Don\'t post screenshots of unreleased stuff outside the Lab.'].join('\n') } },
       { key: 'betachat', name: '🧪┃' + caps('beta-chat'), topic: 'Talk with the other testers.' },
       { key: 'betabugs', name: '🐞┃' + caps('beta-bugs'), forum: true,
         topic: 'One bug per post: what you did, what happened, what you expected, your phone/browser. Screenshots help.',
@@ -139,8 +143,6 @@ export const CATEGORIES = [
     channels: [
       { key: 'nowplaying', name: '🎧┃' + caps('now-playing'), topic: 'What the ZeeT gang is playing. Link Discord in ZeeT settings to show up here.' },
       { key: 'stonks', name: '📈┃' + caps('stonks'), topic: 'ZSX talk. Not real money, no cap.' },
-      { key: 'ideas',  name: '💡┃' + caps('ideas'),  topic: 'Ideas for ZeeT.' },
-      { key: 'bugs',   name: '🐛┃' + caps('bugs'),   topic: 'Something broke? Say what you did and what happened.' }
     ] },
   { key: 'dayones', name: '🏆 ' + caps('Day Ones'), perms: gated('dayone'), // given by hand
     channels: [

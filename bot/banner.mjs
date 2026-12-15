@@ -35,4 +35,4 @@ const T = process.env.DISCORD_TOKEN
 const api = (path, body) => fetch('https://discord.com/api/v10' + path, { method: 'PATCH', headers: { Authorization: 'Bot ' + T, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   .then(async (r) => console.log(path, r.status, r.ok ? '' : (await r.text()).slice(0, 300)))
 await api('/users/@me', { banner: 'data:image/png;base64,' + png.toString('base64') })
-await api('/applications/@me', { description: 'The official bot of ZeeT 💜 Play /trivia, /scramble and /rps, claim /daily, climb the leaderboard, ask me anything in ask-zeet-bot, and link ZeeT to show your game live on your gamer card. zeetchat.vercel.app' })
+await api('/applications/@me', { tags: ['social', 'games', 'trivia', 'rich presence', 'community'], description: 'The official bot of ZeeT 💜 Link ZeeT to show what you play live on your gamer card, grab your weekly drops with /checkin, /trivia and /scramble, and ask me anything in ask-zeet-bot. zeetchat.vercel.app' })

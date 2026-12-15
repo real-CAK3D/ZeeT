@@ -20,6 +20,7 @@ import { NowPlayingEditor, NowPlayingLine } from '../ui/NowPlaying'
 import { Ico } from '../ui/icons'
 import { CreateRoomSheet, joinByCode, handleScan } from './Rooms'
 import { Vibes } from '../ui/Vibes'
+import { ServerEvents } from '../ui/ServerEvents'
 import { openGangMap } from '../lib/gangmap'
 import { callFriend } from '../lib/calls'
 import { Phone } from 'lucide-react'
@@ -274,6 +275,8 @@ export default function Home() {
           </div>
         )}
       </section>
+
+      <ServerEvents />
 
       <Vibes scope="gang" limit={5} more={() => go('feed')} />
 

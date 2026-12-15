@@ -19,7 +19,8 @@ async function rpc(fn, args) {
     body: JSON.stringify({ p_key: ZEETBOT_KEY, ...args })
   })
   if (!r.ok) throw new Error(`${fn} ${r.status} ${(await r.text()).slice(0, 200)}`)
-  return r.json()
+  const t = await r.text()
+  return t ? JSON.parse(t) : null
 }
 
 // ---------- presence → ZeeT shapes (same as the app's Discord check) ----------
@@ -137,6 +138,12 @@ client.once(Events.ClientReady, async () => {
   setInterval(heartbeat, 60000)
   setInterval(syncLinked, 2 * 60000)
   await startFun()
+  // rotating status under the bot's name (points people at the app)
+  const STATUS = ['💜 zeetchat.vercel.app', '🎮 Link ZeeT: /link', '📅 Game Night Fridays in the app', '🧪 Android beta: /beta', '✨ Weekly games: /checkin']
+  let s = 0
+  const setStatus = () => client.user.setPresence({ activities: [{ type: ActivityType.Custom, name: 'status', state: STATUS[s++ % STATUS.length] }], status: 'online' })
+  setStatus()
+  setInterval(setStatus, 5 * 60000)
 })
 
 client.on(Events.PresenceUpdate, (_old, now) => {

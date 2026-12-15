@@ -95,6 +95,7 @@ export function BugSheet() {
       {mode === 'idea' ? (
         <div className="col">
           <IdeaForm onDone={close} />
+          <div className="tiny sub">Ideas also show up in the suggestions board on the ZeeT Chat Discord.</div>
           <button className="btn ghost sm" onClick={() => { close(); sessionStorage.setItem('zeet:settings-sec', 'ideas'); go('settings'); window.dispatchEvent(new CustomEvent('zeet:settings-sec', { detail: 'ideas' })) }}>See all ideas and vote</button>
         </div>
       ) : (
@@ -112,6 +113,7 @@ export function BugSheet() {
         <button className="btn primary" disabled={busy} onClick={send}>
           {busy ? 'Sending…' : 'Send bug report'}
         </button>
+        <div className="tiny sub">What you type here also shows up in the bug-reports board on the ZeeT Chat Discord with your display name. Your device info and screenshot stay private.</div>
       </div>
       )}
     </Sheet>
