@@ -1,4 +1,4 @@
-import { app, updateProfile, toast } from './app'
+import { app, updateProfile, toast, refreshMe } from './app'
 import { sb, type Listening } from './supabase'
 
 // ================= my own connection keys (private, synced to my account) =================
@@ -183,6 +183,53 @@ export async function checkSteam(id: string): Promise<{ ok: boolean; persona?: s
   if (!r.ok) return { ok: false, why: r.status === 503 ? 'Add your Steam key first (step 3)' : j.error || 'Steam is not responding' }
   if (!j.persona) return { ok: false, why: 'Steam found no public profile with that ID. Check step 1 (Public profile)' }
   return { ok: true, persona: j.persona, game: j.game }
+}
+
+// ================= Connect Discord (verified sign-in) =================
+// Signs in with Discord (identify only: your Discord ID and name). The zt-discord edge function
+// checks the sign-in with Discord and saves the ID, so nobody can link someone else's account.
+// The Redirect in the Discord Developer Portal (OAuth2) must be exactly <site>/discord.
+export const DISCORD_APP = '1582169819631849506'
+const DISCORD_STATE = 'zeet:discord-state'
+const discordRedirect = () => location.origin + '/discord'
+export function connectDiscord() {
+  const state = b64url(crypto.getRandomValues(new Uint8Array(16)))
+  localStorage.setItem(DISCORD_STATE, state)
+  const q = new URLSearchParams({ client_id: DISCORD_APP, response_type: 'token', redirect_uri: discordRedirect(), scope: 'identify', state })
+  location.href = 'https://discord.com/oauth2/authorize?' + q
+}
+type DiscordReturn = { token?: string; error?: string }
+/** on boot, before anything else touches the URL: grab Discord's answer and clean the address bar */
+export function takeDiscordReturn(): DiscordReturn | null {
+  if (location.pathname !== '/discord') return null
+  const h = new URLSearchParams(location.hash.slice(1) || location.search.slice(1))
+  history.replaceState(null, '', '/')
+  const want = localStorage.getItem(DISCORD_STATE)
+  localStorage.removeItem(DISCORD_STATE)
+  if (h.get('error')) return { error: h.get('error') === 'access_denied' ? 'Discord connect cancelled' : 'Discord said no. Try again.' }
+  if (!want || h.get('state') !== want) return { error: "That Discord sign-in didn't come from this device. Try again from Settings." }
+  const token = h.get('access_token')
+  return token ? { token } : { error: 'Discord sent no sign-in. Try again.' }
+}
+/** after boot (signed in): hand the token to zt-discord to check and save */
+export async function finishDiscordLogin(ret: DiscordReturn | null) {
+  if (!ret) return
+  if (ret.error || !ret.token) return toast(ret.error || 'Discord connect failed', '💬')
+  if (!app.get().me) return toast('Sign in to ZeeT first, then connect Discord', '💬')
+  const { data, error } = await sb.functions.invoke('zt-discord', { body: { access_token: ret.token } })
+  if (error || !data?.id) {
+    let msg = "We're cooked. Try again?"
+    try { msg = (await (error as any)?.context?.json())?.error || msg } catch {}
+    return toast(msg, '💬')
+  }
+  await refreshMe()
+  toast(`Discord connected${data.name ? ' as ' + data.name : ''}. Bet. Join ZeeT Chat so ZeeT Bot can show your games.`, '🎮')
+}
+export async function disconnectDiscord() {
+  const { error } = await sb.rpc('zt_discord_unlink')
+  if (error) return toast("We're cooked. Try again?", '💬')
+  await refreshMe()
+  toast('Discord disconnected', '💬')
 }
 
 // ================= Discord (via Lanyard): Xbox, PlayStation, PC games, Spotify =================

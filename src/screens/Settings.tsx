@@ -26,7 +26,7 @@ import { COMMIT, versionLabel, updates, applyUpdate, checkForUpdate } from '../l
 import { hasPasscode, setPasscode, clearPasscode, lockAfterMinutes, setLockAfterMinutes } from '../lib/passcode'
 import { listDevices, getCam, levelMeter } from '../call/media'
 import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, openProfile, Name, RoleBadges } from '../ui/kit'
-import { NowPlayingEditor } from '../ui/NowPlaying'
+import { NowPlayingEditor, ConnectDiscord } from '../ui/NowPlaying'
 import { SupportCenter } from '../ui/Support'
 import { IdeasCenter } from '../ui/Ideas'
 import { Ico } from '../ui/icons'
@@ -419,13 +419,24 @@ function GamerCardEditor() {
   return (
     <div className="col" style={{ gap: 8 }}>
       <h3 style={{ margin: '10px 0 0' }}><Ico e="🎮" /> Gamer cards</h3>
-      <div className="tiny sub">Your ZeeT gamer card is made from your level, badges, gaming time, what you're playing, your gamertags and socials. It's on the back of your profile card.</div>
+      <div className="tiny sub">Your ZeeT gamer card is made from your level, badges, gaming time, what you're playing, your gamertags and socials. People swipe up on your profile card to see it.</div>
+      <div className="card small col gc-boost" style={{ gap: 10 }}>
+        <b>Level up your card</b>
+        <div className="col" style={{ gap: 6 }}>
+          <div><b>Connect Discord</b> and your card shows what you're playing (PC, Xbox, PlayStation), your music and when you go live, even with ZeeT closed.</div>
+          <ConnectDiscord compact />
+        </div>
+        <div className="col" style={{ gap: 6 }}>
+          <div><b>Add your Exophase card</b> and people can see your trophies, achievements and game stats.</div>
+          <button className="btn sm" onClick={() => document.getElementById('exophase-cards')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Add Exophase</button>
+        </div>
+      </div>
       <label className="row" style={{ gap: 10, alignItems: 'center' }}>
         <input type="checkbox" checked={me.zcard !== false} onChange={async (e) => { await updateProfile({ zcard: e.target.checked }); await refreshMe() }} />
         <span>Show my ZeeT gamer card</span>
       </label>
       <ZeetCard p={me} canSave live />
-      <h3 style={{ margin: '14px 0 0', fontSize: 15 }}>Exophase cards ({cards.length}/{MAX_CARDS})</h3>
+      <h3 id="exophase-cards" style={{ margin: '14px 0 0', fontSize: 15 }}>Exophase cards ({cards.length}/{MAX_CARDS})</h3>
       <div className="tiny sub">
         Got trophies and achievements on Exophase? Add up to {MAX_CARDS} of their cards, like one for PSN, Xbox and Google Play. On exophase.com open your profile, then Gamercard, and copy any of the codes. Exophase decides what's on each card.
       </div>

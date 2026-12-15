@@ -9,7 +9,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { app, boot, go, toast, joinGroup, refreshMe, pullMail, type Tab } from './lib/app'
 import { sb, type Room } from './lib/supabase'
 import { hasPasscode, lockAfterMinutes } from './lib/passcode'
-import { finishSpotifyLogin, startNowPlaying } from './lib/nowplaying'
+import { finishSpotifyLogin, startNowPlaying, takeDiscordReturn, finishDiscordLogin } from './lib/nowplaying'
 import { settings } from './lib/settings'
 import { levelFor } from './lib/theme'
 import { Background, Splash, Toasts, confetti } from './ui/kit'
@@ -122,6 +122,8 @@ export default function App() {
   useEffect(() => {
     if (hasPasscode()) app.set({ locked: true })
     armBack()
+    // Connect Discord comes back to /discord#access_token=…: take it before anything reads the URL
+    const discordBack = takeDiscordReturn()
     const path = location.pathname
     openFromUrl(location.href)
     wirePushClicks(openFromUrl)
@@ -141,6 +143,7 @@ export default function App() {
       .then(() => {
         if (app.get().me) startNowPlaying()
         if (app.get().me) syncPush()
+        finishDiscordLogin(discordBack).catch(() => toast('Discord connect did not finish. Try again from Settings.', '💬'))
       })
       .catch((e) => setErr(e.message || String(e)))
     const bip = (e: Event) => {

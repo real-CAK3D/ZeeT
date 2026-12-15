@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { sb, type Profile } from '../lib/supabase'
 import { app, updateProfile, toast } from '../lib/app'
-import { GAMES, PLATFORMS, PLATFORM_ICON, STREAM_PLATFORMS, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, checkSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, type LanyardCheck } from '../lib/nowplaying'
+import { GAMES, PLATFORMS, PLATFORM_ICON, STREAM_PLATFORMS, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, checkSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, connectDiscord, disconnectDiscord, type LanyardCheck } from '../lib/nowplaying'
 import { Sheet, Toggle } from './kit'
 import { Ico } from './icons'
 import { Check, Radio } from 'lucide-react'
@@ -94,10 +94,34 @@ function Guide({ icon, title, sub, on, children }: { icon: string; title: string
 /** ZeeT Chat invite: ZeeT Bot lives there and reads your Discord status, even with ZeeT closed */
 export const ZEET_DISCORD = 'https://discord.gg/epneXG5BYm'
 
-/** Discord (ZeeT Bot, or Lanyard as a backup): the one way to show Xbox, PlayStation and most PC games (Rockstar, Epic, Battle.net…) */
+/** Connect Discord: one button, a real Discord sign-in. Shows "Connected as …" once linked. */
+export function ConnectDiscord({ compact }: { compact?: boolean }) {
+  const me = app.use((s) => s.me)!
+  const linked = !!me.discord_id && me.discord_verified !== false
+  if (!linked)
+    return (
+      <button className="btn discord-btn" onClick={connectDiscord}>
+        <Ico e="🎮" /> Connect Discord
+      </button>
+    )
+  return (
+    <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <span className="okdot"><Check size={14} strokeWidth={3} /></span>
+      <span>Connected{me.discord_name ? <> as <b>{me.discord_name}</b></> : ''}</span>
+      {!compact && (
+        <a className="btn sm" href={ZEET_DISCORD} target="_blank" rel="noreferrer">
+          Join ZeeT Chat
+        </a>
+      )}
+      <button className="btn sm ghost" onClick={disconnectDiscord}>Disconnect</button>
+    </div>
+  )
+}
+
+/** Discord: the one way to show Xbox, PlayStation and most PC games (Rockstar, Epic, Battle.net…) */
 function DiscordGuide({ music }: { music?: boolean }) {
   const me = app.use((s) => s.me)!
-  const [id, setId] = useState(me.discord_id || '')
+  const linked = !!me.discord_id && me.discord_verified !== false
   const [busy, setBusy] = useState(false)
   const [seen, setSeen] = useState<LanyardCheck | null>(null)
   /** ZeeT Bot saw this account online in the last few minutes? (it only sees ZeeT Chat members) */
@@ -105,47 +129,20 @@ function DiscordGuide({ music }: { music?: boolean }) {
     const { data } = await sb.from('zt_profiles').select('presence_at').eq('id', me.id).maybeSingle()
     return !!data?.presence_at && Date.now() - Date.parse(data.presence_at) < 3 * 60e3
   }
-  async function check(clean: string): Promise<LanyardCheck> {
-    const [lan, bot] = await Promise.all([checkDiscord(clean), me.discord_id === clean ? botSees() : Promise.resolve(false)])
-    if (lan.ok) return lan
-    if (bot) return { ok: true }
-    return { ok: false, why: me.discord_id === clean ? "ZeeT Bot can't see you yet. Join ZeeT Chat on Discord, make sure your status isn't Invisible, then give it 2 minutes." : 'Link it first, then join ZeeT Chat on Discord.' }
-  }
   async function test() {
-    const clean = (id || me.discord_id || '').trim()
-    if (!/^\d{15,21}$/.test(clean)) return toast('Paste your Discord user ID first', '🤔')
+    if (!me.discord_id) return
     setBusy(true)
-    setSeen(await check(clean))
+    const [lan, bot] = await Promise.all([checkDiscord(me.discord_id), botSees()])
+    setSeen(lan.ok ? lan : bot ? { ok: true } : { ok: false, why: "ZeeT Bot can't see you yet. Join ZeeT Chat on Discord, make sure your status isn't Invisible, then give it 2 minutes." })
     setBusy(false)
-  }
-  async function link() {
-    const clean = id.trim()
-    if (!clean) {
-      await updateProfile({ discord_id: null })
-      return toast('Discord unlinked', '💬')
-    }
-    if (!/^\d{15,21}$/.test(clean)) return toast("That's not a Discord user ID. It's only numbers (see step 4)", '⚠️')
-    setBusy(true)
-    // ZeeT Bot picks new links up within 2 minutes, so linking doesn't need Lanyard any more
-    await updateProfile({ discord_id: clean })
-    const c = await checkDiscord(clean)
-    setBusy(false)
-    setSeen(c.ok ? c : null)
-    toast(c.ok && c.game ? `Linked, bet. Right now you're playing ${c.game} (${c.platform})` : 'Linked, bet. Join ZeeT Chat on Discord and your game shows up within 2 minutes', '🎮')
   }
   return (
-    <Guide icon="💬" title={music ? 'Spotify through Discord' : 'Xbox, PlayStation & PC (through Discord)'} sub={me.discord_id ? 'Linked' : music ? "No Spotify app needed if your Spotify is connected to Discord" : 'Covers Xbox, PlayStation, Rockstar, Epic, Battle.net, Minecraft…'} on={!!me.discord_id}>
+    <Guide icon="💬" title={music ? 'Spotify through Discord' : 'Xbox, PlayStation & PC (through Discord)'} sub={linked ? 'Connected' : music ? "No Spotify app needed if your Spotify is connected to Discord" : 'Covers Xbox, PlayStation, Rockstar, Epic, Battle.net, Minecraft…'} on={linked}>
       <ol className="steps small">
-        {!music && (
-          <li>
-            In Discord go to <b>User Settings → Connections</b> and add <b>Xbox</b> and/or <b>PlayStation Network</b>. Turn on <b>Display on profile</b> and <b>Display … as your status</b>. PC games show automatically while Discord is open.
-          </li>
-        )}
-        {music && (
-          <li>
-            In Discord go to <b>User Settings → Connections</b>, add <b>Spotify</b>, and turn on <b>Display Spotify as your status</b>.
-          </li>
-        )}
+        <li>
+          <b>Connect Discord</b> so your gang can see what you're playing. You sign in with Discord and ZeeT only gets your Discord name and ID.
+          <div style={{ marginTop: 6 }}><ConnectDiscord /></div>
+        </li>
         <li>
           Join <b>ZeeT Chat</b>, our Discord server:{' '}
           <a href={ZEET_DISCORD} target="_blank" rel="noreferrer">
@@ -153,22 +150,22 @@ function DiscordGuide({ music }: { music?: boolean }) {
           </a>
           . ZeeT Bot lives there: it keeps your card live even when ZeeT is closed, and gives you the ZeeT Gang role.
         </li>
-        <li>
-          Turn on <b>Developer Mode</b>: on a computer it's <b>User Settings → Advanced</b>; on a phone, tap your picture (bottom right) → <Ico e="⚙" /> → <b>Advanced</b>.
-        </li>
-        <li>
-          Copy your ID: on a computer, right-click your name (bottom left) → <b>Copy User ID</b>. On a phone, open your profile → <b>⋯</b> → <b>Copy User ID</b>. Paste it here:
-        </li>
+        {!music && (
+          <li>
+            In Discord go to <b>User Settings → Connections</b> and add <b>Xbox</b> and/or <b>PlayStation Network</b>. Turn on <b>Display on profile</b> and <b>Display … as your status</b>. PC games show automatically while Discord is open on your PC.
+          </li>
+        )}
+        {music && (
+          <li>
+            In Discord go to <b>User Settings → Connections</b>, add <b>Spotify</b>, and turn on <b>Display Spotify as your status</b>.
+          </li>
+        )}
       </ol>
-      <div className="row">
-        <input className="in grow" inputMode="numeric" placeholder="Discord user ID (numbers)" value={id} onChange={(e) => setId(e.target.value)} />
-        <button className="btn" disabled={busy} onClick={link}>
-          {busy ? 'Checking…' : me.discord_id ? 'Update' : 'Link'}
+      {linked && (
+        <button className="btn sm ghost" disabled={busy} onClick={test}>
+          <Ico e="🔍" /> {busy ? 'Checking…' : 'Check what ZeeT can see'}
         </button>
-      </div>
-      <button className="btn sm ghost" disabled={busy} onClick={test}>
-        <Ico e="🔍" /> Check what ZeeT can see
-      </button>
+      )}
       {seen && (
         <div className={'card small linkresult ' + (seen.ok ? 'good' : 'bad')}>
           {!seen.ok ? (
@@ -182,7 +179,7 @@ function DiscordGuide({ music }: { music?: boolean }) {
           )}
         </div>
       )}
-      <p className="tiny sub">ZeeT Bot only reads your status (game, music, stream) while you're in ZeeT Chat and your ID is linked here. Leave the server or clear the ID to stop it. Already in the Lanyard server? That still works too, but only while ZeeT is open. Your Discord status must not be Invisible. Xbox and PlayStation only report through Discord.</p>
+      <p className="tiny sub">ZeeT Bot only reads your status (game, music, stream) while you're in ZeeT Chat and Discord is connected here. Disconnect or leave the server to stop it. Your Discord status must not be Invisible. Xbox and PlayStation only report through Discord.</p>
     </Guide>
   )
 }

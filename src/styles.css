@@ -2089,3 +2089,8 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .wallet-lists ul { margin: 2px 0 0; padding-left: 16px; }
 .wallet-lists li { margin: 1px 0; }
 @media (max-width: 420px) { .wallet-lists { grid-template-columns: 1fr; } }
+
+/* Connect Discord (v0.46) */
+.discord-btn { background: #5865f2; color: #fff; align-self: flex-start; }
+.discord-btn:hover { background: #4752c4; }
+.gc-boost { border: 1px solid color-mix(in srgb, var(--accent, #a970ff) 40%, transparent); }

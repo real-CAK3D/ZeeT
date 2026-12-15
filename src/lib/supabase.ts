@@ -87,6 +87,9 @@ export type Profile = {
   reward_day?: string | null
   reward_step?: number
   discord_id: string | null
+  /** discord_id came from a real Discord sign-in (Connect Discord) */
+  discord_verified?: boolean
+  discord_name?: string | null
   created_at: string
   /** which version of the Terms / Privacy / Code of Conduct they accepted */
   terms_version: string | null
