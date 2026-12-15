@@ -26,7 +26,9 @@ export const ROLES = {
              perms: P.KICK | P.AUDIT | P.MANAGE_MESSAGES | P.MANAGE_THREADS | P.TIMEOUT | P.MUTE | P.DEAFEN | P.MOVE },
   dayone:  { name: '🏆 ' + caps('Day One'),      color: 0xff7ad9, hoist: true,  perms: 0n },
   gang:    { name: '💜 ' + caps('ZeeT Gang'),    color: 0xa970ff, hoist: true,  perms: 0n },
-  lockedin:{ name: '✅ ' + caps('Locked In'),    color: 0x57f287, hoist: false, perms: 0n },
+  // from onboarding ("What are you here for?"): unlock The Hang / Game Night
+  yapper:  { name: '💬 ' + caps('Yapper'),       color: 0x5dade2, perms: 0n },
+  gamer:   { name: '🎮 ' + caps('Gamer'),        color: 0x57f287, perms: 0n },
   ps:      { name: '🎮 ' + caps('PlayStation'),  color: 0x2e6db4, perms: 0n },
   xbox:    { name: '🎮 ' + caps('Xbox'),         color: 0x107c10, perms: 0n },
   pc:      { name: '🖥️ ' + caps('PC'),           color: 0x9aa4b1, perms: 0n },
@@ -52,32 +54,38 @@ const gated = (role, extra = CHAT) => [
 ]
 
 export const CATEGORIES = [
-  { key: 'spawn', name: '🌱 ' + caps('Spawn Point'), // everyone sees this, read-only
+  // the 7 channels everyone sees (Discord onboarding's default channels). Read-only unless chat: true
+  { key: 'spawn', name: '🌱 ' + caps('Spawn Point'),
     perms: [{ who: 'everyone', allow: READ, deny: P.SEND | P.PUBLIC_THREADS }, { who: 'mod', allow: CHAT }, { who: 'bot', allow: CHAT }],
     channels: [
-      { key: 'wsg',   name: '👋┃' + caps('wsg'),   topic: 'New here? Read the rules, then hit Lock in to unlock the server.' },
-      { key: 'rules', name: '📜┃' + caps('rules'), topic: 'Server rules. Breaking them gets you timed out or banned.' },
-      { key: 'drops', name: '📢┃' + caps('drops'), topic: 'New ZeeT updates and server news.' }
+      { key: 'wsg',     name: '👋┃' + caps('wsg'),       chat: true, topic: 'Say wsg! Then pick what you\'re into in Channels & Roles to unlock the rest of the server.' },
+      { key: 'welcome', name: '🎉┃' + caps('welcome'),   chat: true, topic: 'Everyone who pulls up lands here. Show them love.' },
+      { key: 'rules',   name: '📜┃' + caps('rules'),     topic: 'Server rules. Breaking them gets you timed out or banned.' },
+      { key: 'about',   name: '💜┃' + caps('about-zeet'), topic: 'What ZeeT is and how to get it.' },
+      { key: 'drops',   name: '📢┃' + caps('updates'),   was: '📢┃' + caps('drops'), topic: 'ZeeT news and new versions. Pick Drop Pings in Channels & Roles to get pinged.' },
+      { key: 'changelog', name: '📋┃' + caps('changelog'), topic: 'Every ZeeT version and what changed.' },
+      { key: 'ask',     name: '🤖┃' + caps('ask-zeet-bot'), chat: true, topic: 'Ask ZeeT Bot anything. It\'s an AI running on ZeeT\'s own server: kid-safe, can be wrong, and it doesn\'t save your messages (it remembers your last 3 questions until it restarts). Never share personal info.' }
     ] },
-  { key: 'hang', name: '💬 ' + caps('The Hang'), perms: gated('lockedin'), // after Lock in
+  // unlocked by onboarding: Yapper → The Hang, Gamer → Game Night, platform → squad channel
+  { key: 'hang', name: '💬 ' + caps('The Hang'), perms: gated('yapper', CHAT | VOICE),
     channels: [
       { key: 'yap',   name: '💬┃' + caps('yap'),        topic: 'General chat. Be cool.' },
       { key: 'clips', name: '🎬┃' + caps('clips-n-pics'), topic: 'Clips, screenshots, pics. Keep it clean.' },
       { key: 'memes', name: '😂┃' + caps('memes'),      topic: 'Memes only. Keep it kid-safe.' },
       { key: 'vibes', name: '🎧┃' + caps('vibe-check'), topic: 'What are you listening to rn?' },
-      { key: 'yapsesh', name: '🔊 ' + caps('Yap Sesh'), voice: true, perms: [{ who: 'lockedin', allow: VOICE }] }
+      { key: 'yapsesh', name: '🔊 ' + caps('Yap Sesh'), voice: true }
     ] },
-  { key: 'game', name: '🎮 ' + caps('Game Night'), perms: gated('lockedin'),
+  { key: 'game', name: '🎮 ' + caps('Game Night'), perms: gated('gamer', CHAT | VOICE),
     channels: [
       { key: 'pullup', name: '🎮┃' + caps('pull-up'), topic: 'Looking for a squad? Drop the game, platform and time.' },
-      // each one only shows if you picked that platform in wsg
+      // each one only shows if you picked that platform (onboarding, or Channels & Roles)
       { key: 'c_ps',     name: '🟦┃' + caps('playstation'), topic: 'PlayStation squad.', perms: gated('ps') },
       { key: 'c_xbox',   name: '🟩┃' + caps('xbox'),        topic: 'Xbox squad.', perms: gated('xbox') },
       { key: 'c_pc',     name: '🖥️┃' + caps('pc'),          topic: 'PC squad.', perms: gated('pc') },
       { key: 'c_switch', name: '🟥┃' + caps('switch'),      topic: 'Switch squad.', perms: gated('switch') },
       { key: 'c_mobile', name: '📱┃' + caps('mobile'),      topic: 'Mobile squad.', perms: gated('mobile') },
-      { key: 'gamevc',  name: '🔊 ' + caps('Game Night'), voice: true, perms: [{ who: 'lockedin', allow: VOICE }] },
-      { key: 'chillvc', name: '🔊 ' + caps('Chill'),      voice: true, perms: [{ who: 'lockedin', allow: VOICE }] }
+      { key: 'gamevc',  name: '🔊 ' + caps('Game Night'), voice: true },
+      { key: 'chillvc', name: '🔊 ' + caps('Chill'),      voice: true }
     ] },
   { key: 'zeet', name: '💜 ' + caps('ZeeT Gang'), perms: gated('gang'), // after linking ZeeT
     channels: [
@@ -107,5 +115,5 @@ export const RULES = [
   '6. Listen to mods. Breaking rules gets a timeout, a kick or a ban.',
   '7. See something bad? Tell a mod or use Discord\'s Report.',
   '',
-  'Read them? Go to wsg and hit **Lock in**.'
+  'Change what you play on or your pings any time in **Channels & Roles** (top of the channel list).'
 ].join('\n')

@@ -11,6 +11,14 @@ Redeploy: copy the files to `~/zeetbot`, then `sudo systemctl restart zeetbot`.
 Server layout: edit `bot/layout.mjs`, then run `node --env-file=.env setup.mjs` on the VM.
 Logs: `journalctl -u zeetbot -f`.
 
+**v0.46 additions (2026-12-14):** Community enabled; Discord onboarding (`bot/onboarding.mjs`) with 7
+public default channels (wsg, welcome, rules, about-zeet, updates, changelog, ask-zeet-bot). The Hang
+needs the Yapper role, Game Night needs Gamer (onboarding question "What are you here for?", required).
+The bot posts welcome cards, mirrors zt_updates into changelog/updates (pings Drop Pings), and answers in
+ask-zeet-bot / on @mention with a local AI: Ollama on garden-a1 (127.0.0.1:11434 only), llama3.2:3b with
+llama-guard3:1b checking every question and answer. Connect Discord is a verified sign-in (zt-discord
+edge function, identify scope, implicit grant; redirect https://zeetchat.vercel.app/discord).
+
 Original plan below.
 
 ## Why

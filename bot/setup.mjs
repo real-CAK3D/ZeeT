@@ -3,6 +3,7 @@
 //   node --env-file=.env setup.mjs
 import { REST, Routes } from 'discord.js'
 import { ROLES, CATEGORIES, RULES, PLATFORMS, PINGS, P } from './layout.mjs'
+const CHAT_EVERYONE = P.VIEW | P.SEND | P.HISTORY | P.REACT | P.EMBED | P.ATTACH | P.EXT_EMOJI
 
 const { DISCORD_TOKEN, GUILD_ID } = process.env
 if (!DISCORD_TOKEN || !GUILD_ID) throw new Error('Set DISCORD_TOKEN and GUILD_ID in .env')
@@ -69,15 +70,18 @@ for (const cat of CATEGORIES) {
     const type = ch.voice ? 2 : 0
     // a channel's own rules replace the category's for the same role; a full list (with
     // @everyone) replaces the category's completely (platform channels)
-    const perms = ch.perms?.some((e) => e.who === 'everyone') ? ow(ch.perms) : ow([...cat.perms, ...(ch.perms || [])])
+    const own = ch.chat ? [...(ch.perms || []), { who: 'everyone', allow: CHAT_EVERYONE }] : ch.perms || []
+    const perms = own.some((e) => e.who === 'everyone') && ch.perms?.some((e) => e.who === 'everyone') ? ow(own) : ow([...cat.perms, ...own])
     const body = { name: ch.name, type, parent_id: c.id, permission_overwrites: perms, ...(ch.topic && !ch.voice ? { topic: ch.topic } : {}) }
-    let x = channels.find((y) => y.type === type && y.name === ch.name)
+    let x = channels.find((y) => y.type === type && (y.name === ch.name || (ch.was && y.name === ch.was)))
     if (!x) { x = await rest.post(Routes.guildChannels(G), { body }); log('made channel', ch.name) }
     else { const { type: _t, ...upd } = body; await rest.patch(Routes.channel(x.id), { body: upd }) }
     chanId[ch.key] = x.id
   }
 }
 channels = await rest.get(Routes.guildChannels(G))
+// keep each category's channels in layout order
+await rest.patch(Routes.guildChannels(G), { body: CATEGORIES.flatMap((cat) => cat.channels.map((ch, i) => ({ id: chanId[ch.key], position: i }))) })
 
 // ---------- server safety settings ----------
 await rest.patch(Routes.guild(G), {
@@ -85,7 +89,7 @@ await rest.patch(Routes.guild(G), {
     verification_level: 2,          // Medium: account older than 5 minutes
     explicit_content_filter: 2,     // scan images from everyone
     default_message_notifications: 1, // only @mentions
-    system_channel_id: chanId.wsg
+    system_channel_id: chanId.welcome // Discord's own "X just pulled up" join messages
   }
 })
 log('safety settings on')
@@ -118,9 +122,11 @@ for (const r of automod) {
 const posted = async (chan, marker) => (await rest.get(Routes.channelMessages(chan), { query: new URLSearchParams({ limit: '50' }) }))
   .some((m) => m.author.id === me.id && (m.content.includes(marker) || m.embeds?.some((e) => e.footer?.text === marker)))
 
-if (!(await posted(chanId.rules, '**ZeeT Chat rules**'))) {
-  await rest.post(Routes.channelMessages(chanId.rules), { body: { content: RULES } })
-  log('posted rules')
+{ // one rules message, kept up to date
+  const msgs = await rest.get(Routes.channelMessages(chanId.rules), { query: new URLSearchParams({ limit: '50' }) })
+  const old = msgs.find((m) => m.author.id === me.id && m.content.startsWith('**ZeeT Chat rules**'))
+  if (old) { if (old.content !== RULES) await rest.patch(Routes.channelMessage(chanId.rules, old.id), { body: { content: RULES } }) }
+  else { await rest.post(Routes.channelMessages(chanId.rules), { body: { content: RULES } }); log('posted rules') }
 }
 
 const opt = (key, label, emoji) => ({ label, value: key, emoji: { name: emoji } })
@@ -132,22 +138,48 @@ const welcome = {
       'The hangout for the **ZeeT** gang.',
       '',
       `**1.** Read <#${chanId.rules}>`,
-      '**2.** Hit **Lock in** to unlock the server',
-      '**3.** Pick what you play on to unlock your squad channel',
-      '**4.** On ZeeT? Put your Discord ID in ZeeT → Settings → Live status. You get the 💜 ZeeT Gang role and your game shows live on your gamer card, even with ZeeT closed.'
+      '**2.** Open **Channels & Roles** (top of the channel list) and pick what you\'re into: 💬 Yapper opens The Hang, 🎮 Gamer opens Game Night',
+      '**3.** Pick what you play on (below) to get your squad channel',
+      '**4.** On ZeeT? Tap **Connect Discord** in ZeeT → Settings → Gamer cards. You get the 💜 ZeeT Gang role and your game shows live on your gamer card, even with ZeeT closed.'
     ].join('\n'),
   }],
   components: [
-    { type: 1, components: [
-      { type: 2, style: 3, custom_id: 'zt:lockin', label: 'Lock in', emoji: { name: '✅' } },
-      { type: 2, style: 5, url: 'https://zeetchat.vercel.app', label: 'Open ZeeT' }
-    ] },
+    { type: 1, components: [{ type: 2, style: 5, url: 'https://zeetchat.vercel.app', label: 'Open ZeeT' }] },
     { type: 1, components: [{ type: 3, custom_id: 'zt:plat', placeholder: 'What do you play on?', min_values: 0, max_values: PLATFORMS.length,
       options: [opt('ps', 'PlayStation', '🟦'), opt('xbox', 'Xbox', '🟩'), opt('pc', 'PC', '🖥️'), opt('switch', 'Switch', '🟥'), opt('mobile', 'Mobile', '📱')] }] },
     { type: 1, components: [{ type: 3, custom_id: 'zt:pings', placeholder: 'Pings (optional)', min_values: 0, max_values: PINGS.length,
       options: [opt('pingdrops', 'ZeeT drops & news', '📢'), opt('pinggame', 'Game night', '🎮')] }] }
   ]
 }
+// About ZeeT (one message, kept up to date)
+{
+  const about = {
+    embeds: [{
+      title: 'What is ZeeT? 💜',
+      color: 0xa970ff,
+      url: 'https://zeetchat.vercel.app',
+      description: [
+        '**ZeeT** is a free hangout app for you and your gang. It works in your browser and installs like an app on your phone.',
+        '',
+        '💬 **Rooms & chats**: voice, video and text with your gang',
+        '🤖 **Your own bot**: a 3D Bot Room you decorate, with pets and a TV',
+        '🎮 **Gamer card**: your level, badges and what you\'re playing live (Connect Discord)',
+        '📈 **Stonks**: a pretend stock market with ZeeTCoin (not real money)',
+        '✨ **Aura, glow ups, side quests and drip** to show off',
+        '',
+        '**Get it:** https://zeetchat.vercel.app',
+        'Then tap **Connect Discord** in Settings → Gamer cards to get the 💜 ZeeT Gang role here.'
+      ].join('\n'),
+      footer: { text: 'ZeeT is made for 13+ on Discord. Be kind.' }
+    }],
+    components: [{ type: 1, components: [{ type: 2, style: 5, url: 'https://zeetchat.vercel.app', label: 'Open ZeeT' }] }]
+  }
+  const msgs = await rest.get(Routes.channelMessages(chanId.about), { query: new URLSearchParams({ limit: '20' }) })
+  const old = msgs.find((m) => m.author.id === me.id && m.embeds?.[0]?.title === about.embeds[0].title)
+  if (old) await rest.patch(Routes.channelMessage(chanId.about, old.id), { body: about })
+  else { await rest.post(Routes.channelMessages(chanId.about), { body: about }); log('posted about') }
+}
+
 // one welcome message, kept up to date (found by its title)
 const old = (await rest.get(Routes.channelMessages(chanId.wsg), { query: new URLSearchParams({ limit: '50' }) }))
   .find((m) => m.author.id === me.id && m.embeds?.[0]?.title === welcome.embeds[0].title)
