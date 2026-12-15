@@ -1,5 +1,6 @@
 // Vibes: status posts with up to 4 photos. Public ones show to everyone on ZeeT (the Feed), Gang ones only to your gang.
 // Heart (or double-tap a photo), reply, report. Tables: zt_vibes, zt_vibe_likes, zt_vibe_replies; zt_flag_vibe / zt_vibe_mod.
+import { LinkText } from './Embed'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Heart, MessageCircle, ImagePlus, Trash2, Send, X, Globe, Users, MoreHorizontal, Flag, Ban, EyeOff, Eye, RefreshCw } from 'lucide-react'
@@ -177,7 +178,7 @@ function VibeCard({ v, i, me, liked, onLike, onGone, onChange }: { v: Vibe; i: n
       </div>
       {v.text && (
         <div className={'vibe-text' + (v.bg && !pics.length ? ' on-bg' : '')} style={v.bg && !pics.length ? { background: bgOf(v.bg) } : undefined}>
-          {v.text}
+          <LinkText text={v.text} />
         </div>
       )}
       {pics.length > 0 && <Photos pics={pics} onDouble={() => onLike('on')} />}

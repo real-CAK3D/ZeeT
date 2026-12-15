@@ -1,10 +1,11 @@
 // Previews for linked socials on a profile card. Nothing loads from YouTube or Twitch until you tap,
 // so just opening a card never tells those sites you looked.
-// Instagram shut down the API that let apps show someone's posts, so it stays a link.
 import { useState } from 'react'
 import { MonitorPlay as Youtube, Tv as Twitch, Play } from 'lucide-react'
 import { sb } from '../lib/supabase'
 import { socialHandle } from '../lib/levels'
+import { parseEmbed } from '../lib/embed'
+import { Embed } from './Embed'
 import { Ico } from './icons'
 
 type Vid = { id: string; title: string; at: string }
@@ -12,11 +13,16 @@ type Vid = { id: string; title: string; at: string }
 export function SocialPreviews({ socials, twitchTag }: { socials: { id: string; handle: string }[]; twitchTag?: string }) {
   const yt = socialHandle(socials.find((x) => x.id === 'youtube')?.handle || '')
   const tw = socialHandle(socials.find((x) => x.id === 'twitch')?.handle || twitchTag || '').toLowerCase()
-  if (!yt && !tw) return null
+  // these let us show a whole profile; the rest (Snapchat, X, Threads...) stay links
+  const more = ([['tiktok', 'https://www.tiktok.com/@'], ['instagram', 'https://www.instagram.com/'], ['soundcloud', 'https://soundcloud.com/']] as const)
+    .map(([id, base]) => { const h = socialHandle(socials.find((x) => x.id === id)?.handle || ''); return h && !/^https?:/.test(h) ? base + h : '' })
+    .filter((u) => u && parseEmbed(u))
+  if (!yt && !tw && !more.length) return null
   return (
     <div className="col" style={{ gap: 8, marginTop: 8 }}>
       {yt && <YouTubeBox handle={yt} />}
       {tw && /^[a-z0-9_]{3,25}$/.test(tw) && <TwitchBox login={tw} />}
+      {more.map((u) => <Embed key={u} url={u} />)}
     </div>
   )
 }

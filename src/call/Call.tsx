@@ -1,3 +1,4 @@
+import { LinkText } from '../ui/Embed'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { hasRelay } from './ice'
 import LatticeLoader from '../fx/bits/LatticeLoader'
@@ -643,7 +644,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
                             {!m.mine && <div className="tiny" style={{ fontWeight: 800, opacity: 0.8 }}>{m.name}</div>}
                             {m.kind === 'image' && m.data?.startsWith('data:image/') && <img src={m.data} alt="" />}
                             {(m.kind === 'sticker' || m.kind === 'gif') && <MediaMsg kind={m.kind} data={m.data} />}
-                            {m.text}
+                            <LinkText text={m.text} />
                           </div>
                         )}
                       </div>

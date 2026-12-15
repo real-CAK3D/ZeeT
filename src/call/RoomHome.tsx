@@ -1,3 +1,4 @@
+import { LinkText } from '../ui/Embed'
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import type { Room } from '../lib/supabase'
@@ -145,7 +146,7 @@ export default function RoomHome({ room: room0, inThisCall, onClose, onVoice, on
                     {!mine && <div className="tiny" style={{ fontWeight: 800, opacity: 0.8 }}>{m.name}</div>}
                     {m.kind === 'image' && m.data?.startsWith('data:image/') && <img src={m.data} alt="" />}
                     {(m.kind === 'sticker' || m.kind === 'gif') && <MediaMsg kind={m.kind} data={m.data} />}
-                    {m.text}
+                    <LinkText text={m.text} />
                     <div className="tiny" style={{ opacity: 0.55, marginTop: 2 }}>{new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
                   </div>
                 )}

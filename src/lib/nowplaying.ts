@@ -192,10 +192,14 @@ export async function checkSteam(id: string): Promise<{ ok: boolean; persona?: s
 export const DISCORD_APP = '1582169819631849506'
 const DISCORD_STATE = 'zeet:discord-state'
 const discordRedirect = () => location.origin + '/discord'
-export function connectDiscord() {
+const DISCORD_LINKS = 'zeet:discord-links'
+/** links: also ask which accounts they've proven on Discord, to verify socials and gamer tags */
+export function connectDiscord(links?: boolean | unknown) {
   const state = b64url(crypto.getRandomValues(new Uint8Array(16)))
   localStorage.setItem(DISCORD_STATE, state)
-  const q = new URLSearchParams({ client_id: DISCORD_APP, response_type: 'token', redirect_uri: discordRedirect(), scope: 'identify role_connections.write', state })
+  if (links === true) localStorage.setItem(DISCORD_LINKS, '1')
+  else localStorage.removeItem(DISCORD_LINKS)
+  const q = new URLSearchParams({ client_id: DISCORD_APP, response_type: 'token', redirect_uri: discordRedirect(), scope: links === true ? 'identify connections' : 'identify role_connections.write', state })
   location.href = 'https://discord.com/oauth2/authorize?' + q
 }
 type DiscordReturn = { token?: string; error?: string }
@@ -223,6 +227,10 @@ export async function finishDiscordLogin(ret: DiscordReturn | null) {
     return toast(msg, '💬')
   }
   await refreshMe()
+  if (localStorage.getItem(DISCORD_LINKS)) {
+    localStorage.removeItem(DISCORD_LINKS)
+    return (await import('../ui/Verify')).offerLinks(ret.token)
+  }
   if (data.roles) toast('Your ZeeT level is on Discord now. Linked roles in ZeeT Chat can see it.', '🔗')
   toast(`Discord connected${data.name ? ' as ' + data.name : ''}. Bet. Join ZeeT Chat so ZeeT Bot can show your games.`, '🎮')
 }

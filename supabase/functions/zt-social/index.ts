@@ -43,6 +43,26 @@ Deno.serve(async (req) => {
   if (!u?.user) return json({ error: 'sign in' }, 401)
 
   const url = new URL(req.url)
+  // short share links (vm.tiktok.com/...): find the real address. Only these sites, and only a few hops.
+  const go = url.searchParams.get('go')
+  if (go) {
+    const OK = /^(vm\.tiktok\.com|vt\.tiktok\.com|www\.tiktok\.com|on\.soundcloud\.com|soundcloud\.com|spotify\.link|spotify\.app\.link|open\.spotify\.com|fb\.watch|www\.facebook\.com|m\.facebook\.com|pin\.it|api\.pinterest\.com|www\.pinterest\.com)$/
+    try {
+      let at = new URL(go)
+      for (let i = 0; i < 6; i++) {
+        if (at.protocol !== 'https:' || !OK.test(at.hostname)) return json({ error: 'not a share link' }, 400)
+        const r = await fetch(at, { redirect: 'manual', headers: UA, signal: AbortSignal.timeout(8000) })
+        await r.body?.cancel()
+        const next = r.headers.get('location')
+        if (!next) break
+        at = new URL(next, at)
+        // a login wall still carries the real page
+        if (/login/.test(at.pathname) && at.searchParams.get('next')) at = new URL(at.searchParams.get('next')!)
+      }
+      if (!OK.test(at.hostname)) return json({ error: 'not a share link' }, 400)
+      return json({ url: at.href })
+    } catch { return json({ error: "Couldn't open that link" }, 400) }
+  }
   const raw = (url.searchParams.get('yt') || '').trim()
   const handle = raw.replace(/^https?:\/\/(www\.)?youtube\.com\//, '').replace(/^@/, '').replace(/^channel\//, '').replace(/[/?#].*$/, '')
   if (!/^[\w.-]{1,100}$/.test(handle)) return json({ error: 'bad handle' }, 400)

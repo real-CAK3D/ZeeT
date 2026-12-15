@@ -28,6 +28,9 @@ import { listDevices, getCam, levelMeter } from '../call/media'
 import { Avatar, COLORS, EMOJIS, QR, Sheet, Toggle, confetti, openProfile, Name, RoleBadges } from '../ui/kit'
 import { NowPlayingEditor, ConnectDiscord } from '../ui/NowPlaying'
 import { BirthdayPick } from '../ui/AgeCheck'
+import { Embed } from '../ui/Embed'
+import { parseEmbed } from '../lib/embed'
+import { VerifyButton, isProven } from '../ui/Verify'
 import { SupportCenter } from '../ui/Support'
 import { IdeasCenter } from '../ui/Ideas'
 import { Ico } from '../ui/icons'
@@ -183,6 +186,7 @@ function ProfileSec() {
       </Row>
       <TagsEditor />
       <SocialsEditor />
+      <PinsEditor />
       <GamerCardEditor />
       <CardEditor />
       <NowPlayingEditor open={np} onClose={() => setNp(false)} />
@@ -302,6 +306,8 @@ function AboutEditor() {
 function TagsEditor() {
   const me = app.use((s) => s.me)!
   const [tags, setTags] = useState<Record<string, string>>(me.gamertags || {})
+  // the server can change these (verified names), so follow it but keep rows still being typed
+  useEffect(() => { setTags((t) => ({ ...Object.fromEntries(Object.entries(t).filter(([, v]) => !v.trim())), ...(me.gamertags || {}) })) }, [JSON.stringify(me.gamertags)])
   const [adding, setAdding] = useState(false)
   const used = TAG_PLATFORMS.filter((p) => p.id in tags)
   const unused = TAG_PLATFORMS.filter((p) => !(p.id in tags))
@@ -317,7 +323,8 @@ function TagsEditor() {
           <span className="tagicon" style={{ background: p.color }}>
             {p.slug ? <img src={iconUrl(p.slug)} alt="" width={16} height={16} /> : <Ico e={p.emoji} />}
           </span>
-          <input className="in grow" placeholder={p.placeholder} value={tags[p.id] || ''} maxLength={40} onChange={(e) => setTags({ ...tags, [p.id]: e.target.value })} onBlur={() => save(tags)} aria-label={p.name} />
+          <input className="in grow" placeholder={p.placeholder} value={tags[p.id] || ''} maxLength={40} readOnly={isProven(me.verified?.[p.id])} onChange={(e) => setTags({ ...tags, [p.id]: e.target.value })} onBlur={() => save(tags)} aria-label={p.name} />
+          <VerifyButton platform={p.id} name={tags[p.id] || ''} />
           <button
             className="iconbtn sm"
             aria-label={'Remove ' + p.name}
@@ -357,9 +364,39 @@ function TagsEditor() {
   )
 }
 
+function PinsEditor() {
+  const me = app.use((s) => s.me)!
+  const pins = me.pins || []
+  const [url, setUrl] = useState('')
+  const add = async () => {
+    const u = url.trim().replace(/^http:/, 'https:')
+    if (!parseEmbed(u)) return toast("Can't preview that one. Paste a link to a video, song or post.", '🔗')
+    if (pins.includes(u)) return toast('Already pinned', '📌')
+    await updateProfile({ pins: [...pins, u] })
+    setUrl('')
+  }
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <h3 style={{ margin: '10px 0 0' }}><Ico e="📌" /> Pinned videos, music & posts</h3>
+      <div className="tiny sub">Up to 4 show on your profile. Works with YouTube, TikTok, Twitch, Spotify, SoundCloud, BandLab, Instagram, Facebook and more. Public posts only.</div>
+      {pins.map((u) => (
+        <div key={u} className="row" style={{ gap: 8 }}>
+          <div className="grow" style={{ minWidth: 0 }}><Embed url={u} /></div>
+          <button className="btn sm ghost" onClick={() => updateProfile({ pins: pins.filter((x) => x !== u) })}>Unpin</button>
+        </div>
+      ))}
+      {pins.length < 4 && <div className="row">
+        <input className="in grow" type="url" inputMode="url" placeholder="Paste a link" aria-label="Link to pin" maxLength={300} value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+        <button className="btn primary" disabled={!url.trim()} onClick={add}>Pin it</button>
+      </div>}
+    </div>
+  )
+}
+
 function SocialsEditor() {
   const me = app.use((s) => s.me)!
   const [list, setList] = useState<{ id: string; handle: string }[]>(me.socials || [])
+  useEffect(() => { setList((l) => [...(me.socials || []), ...l.filter((x) => !x.handle.trim() && !me.socials?.some((y) => y.id === x.id))]) }, [JSON.stringify(me.socials)])
   const save = (l: typeof list) => updateProfile({ socials: l.filter((x) => x.handle.trim()).map((x) => ({ id: x.id, handle: x.handle.trim().slice(0, 120) })).slice(0, 10) })
   return (
     <div className="col" style={{ gap: 8 }}>
@@ -373,11 +410,13 @@ function SocialsEditor() {
               className="in grow"
               placeholder={so.id === 'website' ? 'yoursite.com' : '@handle'}
               value={x.handle}
+              readOnly={isProven(me.verified?.[x.id])}
               maxLength={120}
               aria-label={so.name}
               onChange={(e) => setList(list.map((y, j) => (j === i ? { ...y, handle: e.target.value } : y)))}
               onBlur={() => save(list)}
             />
+            <VerifyButton platform={x.id} name={x.handle} />
             <button
               className="iconbtn sm"
               aria-label={'Remove ' + so.name}

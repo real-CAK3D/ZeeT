@@ -45,6 +45,10 @@ export type Profile = {
   pronouns: string
   gamertags: Record<string, string>
   socials: { id: string; handle: string }[]
+  /** platform -> how it was proven (server-written): discord, login, code, skin, staff or gang */
+  verified?: Record<string, string>
+  /** up to 4 links shown as previews on my profile */
+  pins?: string[] | null
   /** an Exophase gamer card (lib/gamercard.ts): just the card number and username */
   gamercard?: { src: 'exophase'; id: string; user: string } | null
   /** up to 3 Exophase cards, each with a platform label */
@@ -105,7 +109,7 @@ export async function uploadImage(userId: string, kind: 'avatar' | 'header' | 'v
   return sb.storage.from('zeet-media').getPublicUrl(path).data.publicUrl
 }
 export type Listening = { track: string; artist: string; art?: string; url?: string; at: number; source: 'spotify' | 'manual' | 'discord' }
-export type Stream = { title: string; platform: string; url?: string; at: number; source: 'manual' | 'discord' }
+export type Stream = { title: string; platform: string; url?: string; at: number; source: 'manual' | 'discord' | 'auto' }
 /** at = when they started playing; detail = rich presence from Discord ("Competitive · Dust II") */
 export type Game = { title: string; platform: string; at: number; source: 'manual' | 'steam' | 'discord'; detail?: string }
 

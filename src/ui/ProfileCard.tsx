@@ -8,6 +8,8 @@ import { app, toast, copyText, sendToUserLive, refreshMe } from '../lib/app'
 import { levelFor, xpForLevel } from '../lib/theme'
 import { gamerCardImg, gamerCardLink, gamerCards } from '../lib/gamercard'
 import { ZeetCard } from './ZeetCard'
+import { Embed } from './Embed'
+import { Mark, VouchButton, canVouch } from './Verify'
 import { BADGES, GIFTS, SOCIALS, TAG_PLATFORMS, TIER_COLOR, giftEmoji, iconUrl, socialHandle, streakMult, titleFor } from '../lib/levels'
 import { Avatar, Name, Sheet, TitleTag, RoleBadges, confetti } from './kit'
 import { BadgeShelf } from './Badges'
@@ -370,9 +372,10 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                               <div key={id} className="pc-tag" style={{ background: pl.color }}>
                                 {pl.slug ? <img src={iconUrl(pl.slug)} alt="" width={18} height={18} onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} /> : <span style={{ fontSize: 18 }}>{pl.emoji}</span>}
                                 <div className="grow" style={{ minWidth: 0 }}>
-                                  <div className="tiny" style={{ opacity: 0.8 }}>{pl.name}</div>
+                                  <div className="tiny" style={{ opacity: 0.8 }}>{pl.name} <Mark method={p.verified?.[id]} size={13} /></div>
                                   <b className="ellipsis">{v}</b>
                                 </div>
+                                {isFriend && !isMe && !p.verified?.[id] && canVouch(id) && <VouchButton user={p.id} platform={id} />}
                                 <button
                                   className="iconbtn sm"
                                   aria-label={'Copy ' + pl.name}
@@ -398,6 +401,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                   {socials.length > 0 && (
                     <div>
                       <div className="label">Socials</div>
+                      {socials.some((x) => !p.verified?.[x.id]) && <div className="tiny sub" style={{ marginBottom: 6 }}>No check mark = not verified, so it might not be them.</div>}
                       <div className="pc-socials">
                         {socials.map((x, i) => {
                           const so = SOCIALS.find((y) => y.id === x.id)
@@ -413,20 +417,23 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                               target="_blank"
                               rel="noreferrer noopener"
                               className="pc-social"
-                              title={so.name + ': ' + label}
-                              aria-label={`${so.name}: ${label}`}
+                              title={so.name + ': ' + label + (p.verified?.[x.id] ? ' (verified)' : ' (not verified)')}
+                              aria-label={`${so.name}: ${label}, ${p.verified?.[x.id] ? 'verified' : 'not verified'}`}
                               whileTap={{ scale: 0.95 }}
                               // open it ourselves: the card's swipe and tilt handlers must never eat this tap
                               onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.open(url, '_blank', 'noopener,noreferrer') }}
                             >
                               <span className="pc-social-ic" style={{ background: so.color }}>{so.slug ? <img src={iconUrl(so.slug)} alt="" width={16} height={16} /> : <Ico e="🌐" />}</span>
                               <span className="ellipsis">{label}</span>
+                              <Mark method={p.verified?.[x.id]} />
                             </motion.a>
                           )
                         })}
                       </div>
                     </div>
                   )}
+                  {p.show_streaming !== false && p.streaming?.url && Date.now() - p.streaming.at < 6 * 3600e3 && <Embed url={p.streaming.url} label={'LIVE: ' + p.streaming.title} />}
+                  {(p.pins?.length || 0) > 0 && <div><div className="label">Pinned</div>{p.pins!.map((u) => <Embed key={u} url={u} />)}</div>}
                   <SocialPreviews socials={socials} twitchTag={tagsVisible ? (p.gamertags as Record<string, string> | null)?.twitch : undefined} />
                   {p.birthday && <div className="tiny sub"><Ico e="🎂" /> Birthday {new Date(p.birthday + 'T12:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</div>}
                 </div>

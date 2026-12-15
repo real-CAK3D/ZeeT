@@ -16,6 +16,7 @@ import { Background, Splash, Toasts, confetti } from './ui/kit'
 import { ProfileCardHost } from './ui/ProfileCard'
 import { AgeGate } from './ui/AgeCheck'
 import { SearchHost } from './ui/Search'
+import { VerifyHost, takeBnetReturn, finishBnet } from './ui/Verify'
 import UpdateBanner from './ui/UpdateBanner'
 import Progress from './screens/Progress'
 import Shop, { entranceBurst } from './screens/Shop'
@@ -126,6 +127,7 @@ export default function App() {
     armBack()
     // Connect Discord comes back to /discord#access_token=…: take it before anything reads the URL
     const discordBack = takeDiscordReturn()
+    const bnetBack = takeBnetReturn()
     takeRolesAsk()
     const path = location.pathname
     openFromUrl(location.href)
@@ -146,6 +148,7 @@ export default function App() {
       .then(() => {
         if (app.get().me) startNowPlaying()
         if (app.get().me) syncPush()
+        finishBnet(bnetBack)
         finishDiscordLogin(discordBack).catch(() => toast('Discord connect did not finish. Try again from Settings.', '💬'))
       })
       .catch((e) => setErr(e.message || String(e)))
@@ -418,6 +421,7 @@ export default function App() {
       <ProfileCardHost />
       {s.me && accepted && !s.locked && !splash && !inCall && <AgeGate />}
       {s.me && accepted && <SearchHost />}
+      {s.me && accepted && <VerifyHost />}
       {s.me && accepted && !s.locked && !splash && showHelp !== false && <HelpButton inCall={!!inCall} />}
       <HelpBubble />
       {s.me && accepted && !s.locked && !splash && showBug !== false && <BugButton inCall={!!inCall} />}

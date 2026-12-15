@@ -1,3 +1,4 @@
+import { LinkText } from '../ui/Embed'
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { app, sendDM, clearThread, sendToUserLive, toast, copyText, reactTo, votePoll, markRead, sendTyping } from '../lib/app'
@@ -386,7 +387,7 @@ function Thread({ friendId }: { friendId: string }) {
                   />
                 )}
                 {m.kind === 'voice' && safeAudio(m.data) && <audio controls src={m.data} style={{ maxWidth: 220 }} />}
-                {m.kind === 'game' && m.game ? <GameCardView g={m.game} from={m.from} mine={m.mine} /> : typeof m.text === 'string' ? m.text : ''}
+                {m.kind === 'game' && m.game ? <GameCardView g={m.game} from={m.from} mine={m.mine} /> : typeof m.text === 'string' ? (m.kind === 'text' ? <LinkText text={m.text} /> : m.text) : ''}
                 <div className="tiny msg-time" style={{ opacity: 0.65, marginTop: 2 }}>
                   {new Date(m.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   {m.expiresAt && <> · <Ico e="💨" /> {Math.max(0, Math.round((m.expiresAt - Date.now()) / 1000))}s</>}

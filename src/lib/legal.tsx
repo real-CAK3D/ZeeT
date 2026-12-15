@@ -4,10 +4,13 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-15.18'
+export const LEGAL_VERSION = '2026-12-15.19'
 export const LEGAL_UPDATED = 'December 15, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  'Verified accounts: you can prove a social or gamer tag is yours. With Discord, we ask Discord for the accounts linked there and save only the ones you tick (name and account ID), never your sign-in. Other ways: a code you put on your profile, a Minecraft skin, a Battle.net sign-in, or 2 people in your gang confirming you. Staff open your public profile to look for the code. If someone proves a name is theirs, it comes off other profiles.',
+  'Link previews: links in chats, rooms, the Feed and profiles can play inside ZeeT. Nothing loads until you tap Show. When you do, that site (like YouTube, TikTok, Instagram, Facebook or Spotify) sees your IP address and can use its own cookies, under its own privacy policy. You can pin up to 4 links to your profile.',
+  'Live now: if you verified your YouTube, Twitch or TikTok and "show when I\'m streaming" is on, ZeeT Bot checks every few minutes whether you are live and shows it on your card. Turn that switch off, or use ghost mode, to stop it.',
   'Age check: we ask your birthday once. The date is used to work out your age and then thrown away; we keep only an age group (13-17 or 18+) that only you can see. Birthdays on profiles are now month and day only.',
   'Crash reports: when ZeeT breaks, it sends us the error text, where in the code it happened, the screen you were on, the app version and your phone and browser type. Emails, link details and codes are removed first. Staff see the error without your name. Kept 60 days after it last happened.',
   'Connect Discord now also sends Discord your ZeeT username, level, join date and whether you have the Day One badge, so servers can give you roles for them. You can remove it in Discord under Settings > Connections or Authorized Apps. /card posts your gamer card where you run it.',
@@ -222,7 +225,13 @@ export function Privacy() {
           <b>Vibes and the Feed:</b> what you post (text, mood, background, up to 4 photos), who you picked to see it (Everyone on ZeeT, or only your gang), hearts and replies, and reports. A vibe set to Everyone can be seen, hearted and replied to by anyone with a ZeeT account until you delete it. 3 reports hide a vibe until staff check it.
         </li>
         <li>
-          <b>Streaming and live status:</b> if you set one (or Discord shows you streaming), the stream title, platform and link, shown to the gang the same way as what you play or listen to. A live status you add to a vibe is saved with that vibe. Discord apps you hide as "not a game" are saved on your profile.
+          <b>Verified accounts:</b> for each social or gamer tag you verify: its name, the account ID, how it was checked and when. Codes you asked for, and which gang members you confirmed, are saved too. Sign-in tokens from Discord or Battle.net are used once and never saved. Remove one any time with Unlock in Settings.
+        </li>
+        <li>
+          <b>Pinned links:</b> up to 4 links you choose to show on your profile.
+        </li>
+        <li>
+          <b>Streaming and live status:</b> if you set one (or Discord shows you streaming, or ZeeT Bot sees you live on a YouTube, Twitch or TikTok account you verified), the stream title, platform and link, shown to the gang the same way as what you play or listen to. A live status you add to a vibe is saved with that vibe. Discord apps you hide as "not a game" are saved on your profile.
         </li>
         <li>
           <b>Card colors and daily spins:</b> the two colors you pick for your profile card, and how many crystal ball spins you used each day and what you won.
@@ -265,7 +274,7 @@ export function Privacy() {
       <p>Your messages, settings, passcode and app preferences are stored in your browser so the app works fast and offline.</p>
       <H>Who helps run ZeeT</H>
       <p>
-        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Lanyard/Discord</b> and <b>YouTube</b> get the requests needed to show now-playing or videos. If you join our ZeeT Chat Discord server with your Discord ID linked, <b>Discord</b> shares your status with ZeeT Bot, which runs on our own server at <b>Oracle Cloud</b> and only passes that status to ZeeT. In the Bot Room, <b>Open-Meteo</b> gets your rough location if you share it for the weather, and the <b>Internet Archive</b> streams the TV channels to your device (like any website, both see your IP address). In calls and Bot Room voice, <b>Cloudflare</b>'s relay passes the encrypted audio and video along when devices can't connect directly, and sees your IP address while it does.
+        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Lanyard/Discord</b> and <b>YouTube</b> get the requests needed to show now-playing or videos. Link previews load straight from the site the link is for, only after you tap Show. To verify accounts and check who is live, our servers ask <b>Discord</b>, <b>Chess.com</b>, <b>Minecraft</b>, <b>Battle.net</b>, <b>YouTube</b>, <b>TikTok</b> and <b>DecAPI</b> (for Twitch) about the account name you gave. If you join our ZeeT Chat Discord server with your Discord ID linked, <b>Discord</b> shares your status with ZeeT Bot, which runs on our own server at <b>Oracle Cloud</b> and only passes that status to ZeeT. In the Bot Room, <b>Open-Meteo</b> gets your rough location if you share it for the weather, and the <b>Internet Archive</b> streams the TV channels to your device (like any website, both see your IP address). In calls and Bot Room voice, <b>Cloudflare</b>'s relay passes the encrypted audio and video along when devices can't connect directly, and sees your IP address while it does.
       </p>
       <H>Who can see what</H>
       <p>
