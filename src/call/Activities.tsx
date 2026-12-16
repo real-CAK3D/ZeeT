@@ -31,7 +31,7 @@ const cueOnce = (key: string, play: () => void) => {
   play()
 }
 
-export function TimerView({ ses, big }: { ses: RoomSession; big?: boolean }) {
+export function TimerView({ ses, big, mini }: { ses: RoomSession; big?: boolean; mini?: boolean }) {
   const t = ses.shared.use((s) => s.timer)
   const now = useNow(250)
   const last = useRef<string>('')
@@ -52,6 +52,8 @@ export function TimerView({ ses, big }: { ses: RoomSession; big?: boolean }) {
     last.current = key
   }, [st?.round, st?.phaseIdx, st?.done, Math.ceil(st?.left || 0)])
   if (!t || !st) return null
+  // the small one in the call header: just the time, the sounds above still play
+  if (mini) return <><Ico e="⏱️" /> <b style={{ fontVariantNumeric: 'tabular-nums' }}>{st.done ? 'GG!' : fmt(st.left * 1000)}</b></>
   const size = big ? 220 : 110
   const r = size / 2 - 10
   const circ = 2 * Math.PI * r
@@ -372,7 +374,7 @@ export function ytId(input: string) {
   return m?.[1] || null
 }
 export const LOFI = [
-  { name: '📚 Lofi study beats', id: 'jfKfPfyJRdk' },
+  { name: '📚 Lofi study beats', id: 'rFZHOHl-L8A' },
   { name: '🌙 Synthwave radio', id: '4xDzrJKXOOY' }
 ]
 export function WatchTogether({ ses }: { ses: RoomSession }) {
@@ -381,7 +383,10 @@ export function WatchTogether({ ses }: { ses: RoomSession }) {
   const player = useRef<any>(null)
   const [url, setUrl] = useState('')
   const [ready, setReady] = useState(false)
+  // YouTube throws "Invalid video id" on a player with nothing to play, so wait for the first video
+  const has = !!w
   useEffect(() => {
+    if (!has) return
     let p: any
     let gone = false
     loadYT().then(() => {
@@ -398,9 +403,11 @@ export function WatchTogether({ ses }: { ses: RoomSession }) {
     })
     return () => {
       gone = true
+      setReady(false)
+      player.current = null
       p?.destroy?.()
     }
-  }, [])
+  }, [has])
   // follow shared state
   useEffect(() => {
     const p = player.current
@@ -423,7 +430,7 @@ export function WatchTogether({ ses }: { ses: RoomSession }) {
     <div className="col" style={{ gap: 6, height: '100%' }}>
       <div style={{ flex: 1, minHeight: 180, borderRadius: 16, overflow: 'hidden', background: '#000', position: 'relative' }}>
         <div ref={holder} style={{ width: '100%', height: '100%' }} />
-        {!w && <div className="empty" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>Paste a YouTube link to watch together <Ico e="🍿" /></div>}
+        {!w && <div className="empty" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', alignContent: 'center', gap: 8 }}>Paste a YouTube link to watch together <Ico e="🍿" /></div>}
       </div>
       <div className="row wrap" style={{ gap: 6 }}>
         <input className="in grow" style={{ minWidth: 160 }} placeholder="YouTube link" value={url} onChange={(e) => setUrl(e.target.value)} />

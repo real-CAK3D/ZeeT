@@ -72,7 +72,7 @@ export function CommandsAdmin() {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Waiting for approval ({pending.length})</h3>
           {pending.map((c) => (
-            <div key={c.id} className="cmd-switch">
+            <div key={c.id} className="cmd-switch cmd-wait">
               <div className="grow" style={{ minWidth: 0 }}>
                 <b>/{c.name}</b> <span className="sub small">{c.about} · by {c.by || 'someone'}</span>
                 <div className="small">{c.template}</div>

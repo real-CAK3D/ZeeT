@@ -546,7 +546,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
           <div
             className="tiles"
             style={{
-              gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))`,
+              gridTemplateColumns: featured || activity ? 'none' : `repeat(${Math.max(1, cols)}, minmax(0, 1fr))`,
               flex: featured || activity ? '0 0 auto' : 1,
               maxHeight: featured || activity ? 150 : undefined,
               overflowX: featured || activity ? 'auto' : undefined,
@@ -700,7 +700,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
       {/* reaction picker */}
       <AnimatePresence>
         {reactOpen && (
-          <motion.div className="card row wrap" style={{ position: 'absolute', bottom: 96, left: '50%', translate: '-50% 0', zIndex: 6, justifyContent: 'center', maxWidth: 360 }} initial={{ y: 20, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }}>
+          <motion.div className="card row wrap call-pop" style={{ left: '50%', translate: '-50% 0', justifyContent: 'center', width: 'max-content', maxWidth: 'min(360px, calc(100vw - 24px))' }} initial={{ y: 20, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }}>
             {QUICK.map((e) => (
               <motion.button key={e} whileTap={{ scale: 1.6 }} whileHover={{ scale: 1.25 }} style={{ fontSize: 28, padding: 4 }} onClick={() => ses.react(e)}>
                 {e}
@@ -709,7 +709,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
           </motion.div>
         )}
         {moreOpen && (
-          <motion.div className="card col" style={{ position: 'absolute', bottom: 96, right: 12, zIndex: 6, width: 270, gap: 4 }} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}>
+          <motion.div className="card col call-pop" style={{ right: 12, width: 270, gap: 4 }} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}>
             <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={() => ses.flipCamera()}><Ico e="🔄" /> Flip camera</button>
             <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={pip}><Ico e="🪟" /> Pop out video</button>
             <button className="btn ghost" style={{ justifyContent: 'flex-start' }} onClick={() => ses.shareScreen(!st.localScreen, true)}><Ico e="🎮" /> Share game (60fps)</button>
@@ -782,9 +782,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
 
 function MiniTimer({ ses }: { ses: RoomSession }) {
   return (
-    <span style={{ display: 'inline-block', transform: 'scale(.5)', margin: '-30px -28px' }}>
-      <TimerView ses={ses} />
-    </span>
+    <TimerView ses={ses} mini />
   )
 }
 

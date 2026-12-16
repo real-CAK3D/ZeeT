@@ -5,6 +5,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import { passAge, passSignup } from './signup.mjs'
+import { scanLayout } from './layout-scan.mjs'
 const OUT = 'G:/MyPetID-work/zeet-layout'; fs.mkdirSync(OUT, { recursive: true })
 const PORT = 5254, W = +(process.env.W || 384)
 const server = await createServer({ root: 'G:/ZeeT', server: { port: PORT, strictPort: true, host: 'localhost' }, logLevel: 'error' })
@@ -19,28 +20,7 @@ P.on('pageerror', (e) => errs.push(e.message))
 P.on('dialog', (d) => d.dismiss())
 const scan = async (name) => {
   await P.waitForTimeout(900)
-  const r = await P.evaluate((W) => {
-    const out = [], vis = (e) => { const b = e.getBoundingClientRect(), c = getComputedStyle(e); return b.width > 1 && b.height > 1 && c.visibility !== 'hidden' && +c.opacity > 0.1 }
-    const label = (e) => (e.innerText || e.placeholder || e.className || '').toString().trim().replace(/\s+/g, ' ').slice(0, 70)
-    const root = document.querySelector('.sheet') || document.querySelector('main.main') || document.body
-    for (const e of root.querySelectorAll('*')) {
-      if (!vis(e) || e.closest('svg, canvas, iframe, .human')) continue
-      const own = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim())
-      if (own.length) {
-        const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect()
-        const lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.4
-        const lines = b.height / lh, n = e.innerText?.trim().length || 0
-        if (n > 14 && lines > 3.5 && n / lines < 13) out.push(`SQUASHED (${Math.round(b.width)}px, ${Math.round(lines)} lines) ${label(e)}`)
-        const c = getComputedStyle(e)
-        let sc = e.parentElement, scroll = false; while (sc && sc !== root) { if (/auto|scroll|hidden/.test(getComputedStyle(sc).overflowX)) scroll = true; sc = sc.parentElement }
-        if (!scroll && c.overflowX === 'visible' && b.right > W + 2 && b.left < W) out.push(`OFF SCREEN ${label(e)}`)
-        // a field sitting on top of this text
-        for (const f of e.closest('.setrow, .row')?.querySelectorAll('input.in, select.in') || []) { const q = f.getBoundingClientRect(); if (!e.contains(f) && Math.min(q.right, b.right) - Math.max(q.left, b.left) > 4 && Math.min(q.bottom, b.bottom) - Math.max(q.top, b.top) > 4) out.push(`FIELD OVER TEXT ${label(e)}`) }
-      }
-      if (e.matches('input.in, select.in, textarea.in')) { const b = e.getBoundingClientRect(); if (b.width < 44) out.push(`TINY FIELD ${Math.round(b.width)}px ${label(e)}`); if (b.right > W + 2) out.push(`FIELD OFF SCREEN ${label(e)}`) }
-    }
-    return [...new Set(out)]
-  }, W)
+  const r = await P.evaluate(scanLayout, W)
   if (r.length) { bad += r.length; console.log('## ' + name); r.slice(0, 12).forEach((x) => console.log('   ' + x)) }
   await P.screenshot({ path: `${OUT}/${name.replace(/\W+/g, '_')}.png`, fullPage: true }).catch(() => {})
 }

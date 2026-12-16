@@ -210,7 +210,7 @@ export function Exchange() {
       <section className="col" style={{ gap: 8 }}>
         <div className="row between wrap" style={{ gap: 8 }}>
           <h3 className="zsx-h"><Ico i={ChartLine} /> The board</h3>
-          <div className="seg small">
+          <div className="seg small seg-wrap">
             {([['top', 'Biggest'], ['up', 'Gainers'], ['down', 'Losers'], ['yield', 'Dividends'], ['new', 'Newest'], ['watch', 'Watching']] as const).map(([k, l]) => <button key={k} className={sort === k ? 'on' : ''} onClick={() => setSort(k)}>{l}</button>)}
           </div>
         </div>
@@ -399,7 +399,7 @@ function StockSheet({ c, held, mine, watching, onWatch, onClose, changed }: { c:
         )}
         {held && <AutoSell c={c} held={held} />}
         <div className="zsx-trade card">
-          <div className="row between">
+          <div className="row between wrap">
             <span className="small sub">Shares</span>
             <div className="row" style={{ gap: 6 }}>
               <button className="btn small" aria-label="Fewer shares" onClick={() => setN(Math.max(1, n - 1))}><Ico i={Minus} /></button>

@@ -138,7 +138,7 @@ function Overview() {
         <div className="bars">
           {s.daily.map((d) => (
             <div key={d.day} title={`${d.day}: ${d.minutes} min, ${d.callers} people, ${d.signups} new`}>
-              {d.minutes > 0 && <span>{d.minutes}</span>}
+              {d.minutes > 0 && <span>{d.minutes >= 1000 ? Math.round(d.minutes / 1000) + 'K' : d.minutes}</span>}
               <i style={{ height: (d.minutes / maxMin) * 80 + '%' }} />
               <span>{new Date(d.day + 'T12:00').getDate()}</span>
             </div>
@@ -303,7 +303,7 @@ function Users() {
         const editable = manage && (p.id === me.id || topPosition(p.roles) < mine)
         return (
           <div key={p.id} className="col" style={{ gap: 6, borderBottom: '1px solid var(--soft)', paddingBottom: 8 }}>
-            <div className="row">
+            <div className="row userrow">
               <button className="row grow" style={{ textAlign: 'left', gap: 10 }} onClick={() => openProfile(p.id)}>
                 <Avatar emoji={p.avatar} color={p.color} url={p.avatar_url} size={38} />
                 <div>
@@ -317,7 +317,7 @@ function Users() {
                   </div>
                 </div>
               </button>
-              <RoleBadges p={{ roles: p.roles }} size={30} />
+              <span className="userrow-badges"><RoleBadges p={{ roles: p.roles }} size={30} /></span>
               {moderate && p.id !== me.id && (allp || topPosition(p.roles) < mine) && (
                 <button className="btn sm ghost" onClick={() => setModOpen(modOpen === p.id ? null : p.id)} aria-label="Moderate">
                   <Ico e="🛡" />

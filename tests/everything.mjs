@@ -7,10 +7,12 @@
 import { chromium, devices } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync, existsSync, rmSync, writeFileSync } from 'node:fs'
-import { passSignup } from './signup.mjs'
+import { passAge, passSignup } from './signup.mjs'
+import { scanLayout } from './layout-scan.mjs'
+import { fakeStaff } from './fake-staff.mjs'
 
-const PORT = 5202
-const OUT = 'G:/ZeeT-work/everything'
+const PORT = +(process.env.PORT || 5202)
+const OUT = process.env.OUT || 'G:/ZeeT-work/everything'
 const GO = 'G:/ZeeT-work/go-all.txt'
 if (existsSync(GO)) rmSync(GO)
 mkdirSync(OUT, { recursive: true })
@@ -33,10 +35,13 @@ const note = (what) => { const k = where.split(' > ')[0] + '|' + what; if (seen.
 async function user(name, opts) {
   const ctx = await browser.newContext(opts)
   await ctx.addInitScript(() => { localStorage.setItem('zeet:tour-done', '1') })
+  // ideas and tickets get copied to the real Discord: the tests must never send one
+  await ctx.route(/rpc\/zt_(idea_submit|open_ticket|ocmd_propose)/, (r) => (r.request().method() === 'OPTIONS' ? r.continue() : r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: 'null' })))
   const page = await ctx.newPage()
   ctx.on('page', (p) => { if (p !== page) p.close().catch(() => {}) }) // window.open → close it
   await page.goto(BASE)
   await page.getByRole('button', { name: "Let's go" }).click({ timeout: 20000 })
+  await passAge(page)
   await page.locator('.legalbox').evaluate((el) => (el.scrollTop = el.scrollHeight))
   await page.locator('.legalcheck [role=checkbox]').check()
   await page.getByRole('button', { name: 'I agree' }).click()
@@ -52,7 +57,7 @@ async function user(name, opts) {
 }
 const rpc = (p, fn, args) => p.evaluate(async ([f, a]) => { const { sb } = await import('/src/lib/supabase.ts'); const r = await sb.rpc(f, a); return { data: r.data, error: r.error?.message || null } }, [fn, args])
 
-const A = await user('Alpha All', PHONE ? { ...devices['Pixel 7'] } : { viewport: { width: 1280, height: 860 } })
+const A = await user('Alpha All', PHONE ? { ...devices['Pixel 7'], viewport: { width: 384, height: 830 } } : { viewport: { width: 1280, height: 860 } })
 const B = await user('Bravo All', { viewport: { width: 900, height: 800 } })
 console.log('USERS=' + A.id + ',' + B.id)
 
@@ -64,7 +69,6 @@ const roomId = room.data?.id
 if (room.data?.code) await rpc(B.page, 'zt_join_room', { p_code: room.data.code })
 await rpc(A.page, 'zt_create_room', { p_name: 'Second Room', p_emoji: '🎮', p_mode: 'gaming', p_dropin: true })
 await B.page.evaluate((aid) => import('/src/lib/app.ts').then((m) => m.sendDM(aid, { text: 'yo whats good' })), A.id)
-await B.page.evaluate(async () => { const { sb } = await import('/src/lib/supabase.ts'); await sb.rpc('zt_idea_submit', { p_title: 'More stickers please', p_body: 'A bigger sticker pack' }) })
 console.log('GRANT=' + A.id)
 for (let i = 0; i < (process.env.NOGRANT ? 0 : 300) && !existsSync(GO); i++) await A.page.waitForTimeout(1000)
 console.log(existsSync(GO) ? 'granted' : 'no grant, going on without aura')
@@ -92,6 +96,7 @@ const closeAll = async () => {
     await page.locator('.ringer button[aria-label="Hang up"], .ringer button:has-text("Close")').first().click({ timeout: 2000 }).catch(() => {})
     await page.waitForTimeout(600)
   }
+  await page.evaluate(() => document.fullscreenElement && document.exitFullscreen()).catch(() => {})
   // leave a call first, by its Leave button (Esc Esc in a call is the panic key, so never Escape there)
   for (let i = 0; i < 3 && (await page.locator('.call').count()); i++) {
     const leave = page.locator('.call button').filter({ hasText: /^Leave$/ }).or(page.locator('.call button[aria-label="Leave"]'))
@@ -170,12 +175,14 @@ async function settle(label) {
   for (const t of toasts) if (BAD_TOAST.test(t)) errsSince.push('toast: ' + t.replace(/\s+/g, ' ').slice(0, 120))
   const errText = await page.locator('.err:visible, .error:visible, .small.bad:visible, [role=alert]:visible').allInnerTexts().catch(() => [])
   for (const t of errText) if (t.trim()) errsSince.push('on screen: ' + t.replace(/\s+/g, ' ').slice(0, 120))
+  for (const x of PHONE ? await page.evaluate(scanLayout, 384).catch(() => []) : []) if (!layoutSeen.has(x)) { layoutSeen.add(x); console.log(`LAYOUT ${where}: ${x}`); page.screenshot({ path: `${OUT}/LAYOUT-${layoutSeen.size}.png` }).catch(() => {}) }
   for (const e of errsSince) note(e)
   errsSince = []
   if (/[A-Za-z]/.test(label)) await page.screenshot({ path: `${OUT}/${label.replace(/[^\w-]+/g, '_').slice(0, 90)}.png` }).catch(() => {})
 }
 
 let presses = 0
+const layoutSeen = new Set()
 const onceDone = new Set()
 async function walk(name, open, path = [], depth = 0) {
   const reach = async () => {
@@ -229,22 +236,44 @@ const PLACES = [
   ['inbox', async () => { await tab('home')(); await page.locator('.inbox-bell').first().click() }],
   ...['profile', 'account', 'look', 'av', 'access', 'alerts', 'privacy', 'data', 'keys', 'news', 'ideas', 'support', 'about', 'zts'].map((s) => ['settings-' + s, settingsSec(s)])
 ]
+// STAFF=1: the staff screens, faked in this browser only (the server refuses everything, the layouts still draw)
+if (process.env.STAFF) {
+  PLACES.length = 0
+  await fakeStaff(page, await page.evaluate(async () => (await import('/src/lib/app.ts')).app.get().me))
+  const SECS = { People: ['Users', 'Verify', 'Roles', 'Tickets'], 'Stats & records': ['Stats', 'Crashes', 'Transcripts', 'Audit log'], Economy: ['Swag shop items', 'Scratch & Lotto', 'Badges'], App: ['App settings', 'Bot commands', 'Private beta', 'Services & keys'] }
+  for (const [g, subs] of Object.entries(SECS)) for (const sub of subs) PLACES.push(['staff-' + sub, async () => {
+    await page.evaluate(async () => { const { app } = await import('/src/lib/app.ts'); const keep = () => { const me = app.get().me; if (me && !me.roles?.includes('creator')) app.set({ me: { ...me, roles: ['creator'] } }) }; keep(); window.__k ??= setInterval(keep, 100) })
+    await tab('home')(); await tab('admin')()
+    await page.locator('.sectabs-top button', { hasText: g }).last().click({ timeout: 4000 }); await page.waitForTimeout(250)
+    await page.locator('.sectabs-sub button', { hasText: sub }).last().click({ timeout: 4000 }); await page.waitForTimeout(500)
+  }])
+}
 for (const [name, open] of PLACES) {
   if (ONLY.length && !ONLY.some((o) => name.startsWith(o))) continue
   console.log('--- ' + name)
-  try { await walk(name, open) } catch (e) { where = name; note('walker crashed: ' + e.message.split('\n')[0].slice(0, 140)) }
+  try { where = name; await closeAll(); await open(); await settle(name); await walk(name, open) } catch (e) { where = name; note('walker crashed: ' + e.message.split('\n')[0].slice(0, 140)) }
 }
-// a real call: join the room and press the call buttons
+// a real call with both people in it: every panel, every tab in "Do stuff", the menus, and the buttons inside each
 if (!ONLY.length || ONLY.includes('call')) {
-  console.log('--- call')
-  const intoCall = async () => {
-    await tab('rooms')()
-    await page.evaluate(async (id) => { const { sb } = await import('/src/lib/supabase.ts'); const { data } = await sb.from('zt_rooms').select('*').eq('id', id).single(); window.dispatchEvent(new CustomEvent('zeet:open-room', { detail: data })) }, roomId)
-    await page.getByRole('button', { name: /Start the hangout|Pull up to the hangout/ }).click({ timeout: 8000 })
-    await page.locator('.call').waitFor({ timeout: 15000 })
-    await page.waitForTimeout(1500)
+  const join = async (p) => {
+    await p.evaluate(async (id) => { const { app } = await import('/src/lib/app.ts'); app.set({ tab: 'rooms', openDM: null }); const { sb } = await import('/src/lib/supabase.ts'); const { data } = await sb.from('zt_rooms').select('*').eq('id', id).single(); window.dispatchEvent(new CustomEvent('zeet:open-room', { detail: data })) }, roomId)
+    await p.locator('button[aria-label="Join video"]').first().click({ timeout: 8000 })
+    await p.getByRole('button', { name: /Start the hangout|Pull up to the hangout/ }).click({ timeout: 8000 })
+    await p.locator('.call').waitFor({ timeout: 15000 })
+    await p.waitForTimeout(1500)
   }
-  try { await walk('call', intoCall) } catch (e) { where = 'call'; note('walker crashed: ' + e.message.split('\n')[0].slice(0, 140)) }
+  await join(B.page).catch((e) => console.log('B could not join: ' + e.message.split('\n')[0]))
+  const into = (...taps) => async () => { await join(page); for (const t of taps) { await page.locator(t).first().click({ timeout: 5000 }); await page.waitForTimeout(600) } }
+  const tabBtn = (t) => `.panel .tabs button:has-text("${t}")`
+  const CALLS = [['call', into()], ['call-react', into('[aria-label="React"]')], ['call-more', into('.call .cbtn[aria-label="More"]')], ...['Chat', 'People', 'Polls', 'Doors', 'Invite'].map((t) => ['call-' + t, into('.call .cbtn[aria-label="Chat"]', tabBtn(t))]), ...['Timer', 'Goals', 'Watch', 'Draw', 'Polls', 'Breakouts', 'Games', 'Sounds'].map((t) => ['call-do-' + t, into('.call .cbtn[aria-label="Chat"]', tabBtn('Do stuff'), tabBtn(t) + ' >> nth=-1')]),
+    ['call-look-timer', into('.call .cbtn[aria-label="Chat"]', tabBtn('Do stuff'), tabBtn('Timer'), '.panel button:has-text("Start countdown")', '[aria-label="Close panel"]')],
+    ['call-look-empty', into('.call .cbtn[aria-label="Chat"]', tabBtn('Do stuff'), tabBtn('Watch'), '[aria-label="Close panel"]')],
+    ['call-look-video', into('.call .cbtn[aria-label="Chat"]', tabBtn('Do stuff'), tabBtn('Watch'), '[aria-label="Close panel"]', '.stage .chip:has-text("Lofi")')]]
+  for (const [name, open] of CALLS) {
+    if (process.env.CALLS && !process.env.CALLS.split(',').includes(name)) continue
+    console.log('--- ' + name)
+    try { where = name; await closeAll(); await open(); await settle(name); if (name.startsWith('call-look')) { await page.waitForTimeout(6000); await settle(name); console.log('player: ' + (await page.locator('.stage iframe').count())); continue } await walk(name, open, [], 1) } catch (e) { where = name; note('walker crashed: ' + e.message.split('\n')[0].slice(0, 140)) }
+  }
 }
 await closeAll()
 

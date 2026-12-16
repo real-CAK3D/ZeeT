@@ -417,11 +417,11 @@ export function Transcripts() {
         <input className="in" placeholder="Words in the message" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} />
         <input className="in" placeholder="Person (name or @username, sender or receiver)" value={user} onChange={(e) => setUser(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} />
         <div className="row wrap">
-          <label className="col grow tiny sub" style={{ gap: 4 }}>
+          <label className="col grow tiny sub" style={{ gap: 4, flexBasis: 150 }}>
             From
             <input className="in" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
           </label>
-          <label className="col grow tiny sub" style={{ gap: 4 }}>
+          <label className="col grow tiny sub" style={{ gap: 4, flexBasis: 150 }}>
             To
             <input className="in" type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
           </label>
