@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { sb, type Profile } from '../lib/supabase'
 import { app, updateProfile, toast } from '../lib/app'
-import { GAMES, PLATFORMS, PLATFORM_ICON, STREAM_PLATFORMS, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, checkSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, connectDiscord, disconnectDiscord, type LanyardCheck } from '../lib/nowplaying'
+import { GAMES, PLATFORMS, PLATFORM_ICON, STREAM_PLATFORMS, connectSpotify, disconnectSpotify, spotifyAvailable, spotifyLinked, resolveSteam, checkSteam, myKeys, saveMyKeys, sharedSpotify, checkDiscord, connectDiscord, disconnectDiscord, type DiscordCheck } from '../lib/nowplaying'
 import { Sheet, Toggle } from './kit'
 import { Ico } from './icons'
 import { Check, Radio } from 'lucide-react'
@@ -124,17 +124,12 @@ function DiscordGuide({ music }: { music?: boolean }) {
   const me = app.use((s) => s.me)!
   const linked = !!me.discord_id && me.discord_verified !== false
   const [busy, setBusy] = useState(false)
-  const [seen, setSeen] = useState<LanyardCheck | null>(null)
-  /** ZeeT Bot saw this account online in the last few minutes? (it only sees ZeeT Chat members) */
-  async function botSees() {
-    const { data } = await sb.from('zt_profiles').select('presence_at').eq('id', me.id).maybeSingle()
-    return !!data?.presence_at && Date.now() - Date.parse(data.presence_at) < 3 * 60e3
-  }
+  const [seen, setSeen] = useState<DiscordCheck | null>(null)
   async function test() {
     if (!me.discord_id) return
     setBusy(true)
-    const [lan, bot] = await Promise.all([checkDiscord(me.discord_id), botSees()])
-    setSeen(lan.ok ? lan : bot ? { ok: true } : { ok: false, why: "ZeeT Bot can't see you yet. Join ZeeT Chat on Discord, make sure your status isn't Invisible, then give it 2 minutes." })
+    const got = await checkDiscord()
+    setSeen(got.ok ? got : { ok: false, why: "ZeeT Bot can't see you yet. Join ZeeT Chat on Discord, make sure your status isn't Invisible, then give it 2 minutes." })
     setBusy(false)
   }
   return (

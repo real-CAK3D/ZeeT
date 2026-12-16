@@ -8,9 +8,9 @@ import { config } from '../lib/roles'
 
 type Status = { on: boolean; count: number; claimed: number[]; discord: number }
 export const PROMO_TIERS = [
-  { n: 3, name: 'Hype Starter', aura: 1500, art: '/badges/c/hype.svg' },
-  { n: 10, name: 'Promoter', aura: 5000, art: '/badges/c/promoter.svg' },
-  { n: 25, name: 'ZeeT Ambassador', aura: 12000, art: '/badges/c/ambassador.svg' }
+  { n: 3, name: 'Hype Squad', aura: 1500, art: '/badges/c/hype.png' },
+  { n: 10, name: 'Promoter', aura: 5000, art: '/badges/c/promoter.png' },
+  { n: 25, name: 'ZeeT Ambassador', aura: 12000, art: '/badges/c/ambassador.png' }
 ]
 
 export function PromoTiers() {

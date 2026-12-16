@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-15.19'
-export const LEGAL_UPDATED = 'December 15, 2026'
+export const LEGAL_VERSION = '2026-12-16.20'
+export const LEGAL_UPDATED = 'December 16, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  "Discord status: ZeeT Bot in our ZeeT Chat server is now the main way ZeeT sees what you are playing. Lanyard, an outside service, is only asked when you connected Discord and ZeeT Bot can't see you.",
   'Verified accounts: you can prove a social or gamer tag is yours. With Discord, we ask Discord for the accounts linked there and save only the ones you tick (name and account ID), never your sign-in. Other ways: a code you put on your profile, a Minecraft skin, a Battle.net sign-in, or 2 people in your gang confirming you. Staff open your public profile to look for the code. If someone proves a name is theirs, it comes off other profiles.',
   'Link previews: links in chats, rooms, the Feed and profiles can play inside ZeeT. Nothing loads until you tap Show. When you do, that site (like YouTube, TikTok, Instagram, Facebook or Spotify) sees your IP address and can use its own cookies, under its own privacy policy. You can pin up to 4 links to your profile.',
   'Live now: if you verified your YouTube, Twitch or TikTok and "show when I\'m streaming" is on, ZeeT Bot checks every few minutes whether you are live and shows it on your card. Turn that switch off, or use ghost mode, to stop it.',
@@ -274,7 +275,7 @@ export function Privacy() {
       <p>Your messages, settings, passcode and app preferences are stored in your browser so the app works fast and offline.</p>
       <H>Who helps run ZeeT</H>
       <p>
-        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Lanyard/Discord</b> and <b>YouTube</b> get the requests needed to show now-playing or videos. Link previews load straight from the site the link is for, only after you tap Show. To verify accounts and check who is live, our servers ask <b>Discord</b>, <b>Chess.com</b>, <b>Minecraft</b>, <b>Battle.net</b>, <b>YouTube</b>, <b>TikTok</b> and <b>DecAPI</b> (for Twitch) about the account name you gave. If you join our ZeeT Chat Discord server with your Discord ID linked, <b>Discord</b> shares your status with ZeeT Bot, which runs on our own server at <b>Oracle Cloud</b> and only passes that status to ZeeT. In the Bot Room, <b>Open-Meteo</b> gets your rough location if you share it for the weather, and the <b>Internet Archive</b> streams the TV channels to your device (like any website, both see your IP address). In calls and Bot Room voice, <b>Cloudflare</b>'s relay passes the encrypted audio and video along when devices can't connect directly, and sees your IP address while it does.
+        <b>Supabase</b> (database and sign-in) and <b>Vercel</b> (website hosting) process data for us so the app can run. Vercel and Supabase keep short technical logs such as IP addresses. When you choose to use them, <b>Spotify</b>, <b>Steam</b>, <b>Discord</b> (through ZeeT Bot, or Lanyard if ZeeT Bot can't see you) and <b>YouTube</b> get the requests needed to show now-playing or videos. Link previews load straight from the site the link is for, only after you tap Show. To verify accounts and check who is live, our servers ask <b>Discord</b>, <b>Chess.com</b>, <b>Minecraft</b>, <b>Battle.net</b>, <b>YouTube</b>, <b>TikTok</b> and <b>DecAPI</b> (for Twitch) about the account name you gave. If you join our ZeeT Chat Discord server with your Discord ID linked, <b>Discord</b> shares your status with ZeeT Bot, which runs on our own server at <b>Oracle Cloud</b> and only passes that status to ZeeT. In the Bot Room, <b>Open-Meteo</b> gets your rough location if you share it for the weather, and the <b>Internet Archive</b> streams the TV channels to your device (like any website, both see your IP address). In calls and Bot Room voice, <b>Cloudflare</b>'s relay passes the encrypted audio and video along when devices can't connect directly, and sees your IP address while it does.
       </p>
       <H>Who can see what</H>
       <p>

@@ -99,6 +99,15 @@ select.in option { background: var(--bg2); }
 .toggle.on::after { transform: translateX(20px); }
 .setrow { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .setrow:last-child { border-bottom: 0; }
+/* a field beside a label takes the room it needs, never the label's (it used to squash the text to one word a line) */
+.setrow > input.in:not(.grow), .setrow > select.in:not(.grow), .row > .grow ~ input.in:not(.grow), .row > .grow ~ select.in:not(.grow) { width: auto; max-width: 47%; min-width: 0; flex: 0 1 auto; }
+/* a row of color dots goes under its label, not beside it */
+.setrow:has(.swatch) { flex-wrap: wrap; }
+.setrow:has(.swatch) > .grow { flex-basis: 100%; }
+.setrow:has(.swatch) > .row { justify-content: flex-start !important; }
+label.btn { white-space: normal; text-align: center; }
+@media (max-width: 480px) { .seg[data-help='shop-mode'] { display: grid; grid-template-columns: 1fr 1fr; } }
+:root[data-light='0'] input, :root[data-light='0'] select { color-scheme: dark; }
 .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .empty { text-align: center; padding: 40px 10px; color: var(--sub); }

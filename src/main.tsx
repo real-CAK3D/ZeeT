@@ -29,4 +29,6 @@ const doc = ({ '/terms': 'terms', '/privacy': 'privacy', '/conduct': 'conduct' }
 const landing = location.pathname.replace(/\/$/, '') === '/home'
 // ZeeT is a video app: keep the phone screen on while it's open (not on the info pages)
 if (!doc && !landing) { startWakeLock(); installTapSounds() }
+// badge pictures used to be kept for 30 days under one name, so fixed art never showed up
+if ('caches' in window) caches.delete('zeet-badges').catch(() => {})
 createRoot(document.getElementById('root')!).render(doc ? <LegalPage id={doc} /> : landing ? <Landing /> : <CrashScreen><App /></CrashScreen>)

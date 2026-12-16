@@ -319,7 +319,7 @@ export function setupFun({ client, getGuild, rpc, chan, role, log, askAI, GUILD_
       await rpc('zt_bot_invite_code', { p_owner: me.id, p_code: inv.code })
       p = { ...p, code: inv.code }
     }
-    const tiers = [[3, '📣 Hype Starter'], [10, '🚀 Promoter + role'], [25, '👑 Ambassador']]
+    const tiers = [[3, '📣 Hype Squad'], [10, '🚀 Promoter + role'], [25, '👑 Ambassador']]
     return eph(`**Your ZeeT Chat invite:** https://discord.gg/${p.code}\n` +
       (p.on
         ? `${p.joined} joined with it. **${p.count}** real ${p.count === 1 ? 'person' : 'people'} so far (your ZeeT friend link counts too).\n` +

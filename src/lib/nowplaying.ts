@@ -253,16 +253,29 @@ export async function disconnectDiscord() {
   toast('Discord disconnected', '💬')
 }
 
-// ================= Discord (via Lanyard): Xbox, PlayStation, PC games, Spotify =================
-// Works for anyone in the Lanyard Discord server (discord.gg/lanyard) with their
+// ================= Discord: Xbox, PlayStation, PC games, Spotify =================
+// ZeeT Bot (in the ZeeT Chat server) is the main way: it writes these straight to the card, app open or not.
+// Lanyard is only a quiet backup for someone ZeeT Bot can't see who happens to be in Lanyard's server, with their
 // Xbox / PlayStation accounts connected in Discord and "Display on profile" on.
 const DISCORD_PLATFORM: Record<string, string> = { xbox: 'Xbox', ps4: 'PlayStation', ps5: 'PlayStation', desktop: 'PC', samsung: 'Mobile', ios: 'Mobile', android: 'Mobile', embedded: 'PC' }
-export type LanyardCheck = { ok: boolean; why?: string; game?: string; platform?: string; song?: string }
-export async function checkDiscord(id: string): Promise<LanyardCheck> {
+export type DiscordCheck = { ok: boolean; why?: string; game?: string; platform?: string; song?: string }
+/** ZeeT Bot saw this account online in the last few minutes? (it only sees ZeeT Chat members) */
+const seenLately = (at?: string | null) => !!at && Date.now() - Date.parse(at) < 3 * 60e3
+export async function checkDiscord(): Promise<DiscordCheck> {
+  const me = app.get().me
+  if (!me?.discord_id) return { ok: false }
+  const { data } = await sb.from('zt_profiles').select('presence_at, game, listening').eq('id', me.id).maybeSingle()
+  if (seenLately(data?.presence_at)) {
+    const g = data!.game as any, l = data!.listening as any
+    return { ok: true, game: g?.title, platform: g?.platform, song: l?.track ? `${l.track} · ${l.artist}` : undefined }
+  }
+  return checkLanyard(me.discord_id)
+}
+async function checkLanyard(id: string): Promise<DiscordCheck> {
   const r = await fetch('https://api.lanyard.rest/v1/users/' + id).catch(() => null)
-  if (!r) return { ok: false, why: "Couldn't reach Lanyard" }
+  if (!r) return { ok: false, why: 'offline' }
   const j = await r.json().catch(() => null)
-  if (!j?.success) return { ok: false, why: j?.error?.message || 'Not monitored yet: join discord.gg/lanyard with this Discord account first' }
+  if (!j?.success) return { ok: false, why: 'not seen' }
   const d = j.data
   const act = (d.activities || []).find((a: any) => a.type === 0)
   return {
@@ -276,6 +289,9 @@ let discordIdle = 0
 async function pollDiscord() {
   const me = app.get().me
   if (!me?.discord_id || (!me.show_game && !me.show_listening && me.show_streaming === false)) return
+  // ZeeT Bot has them: it already keeps the card live, so nobody else gets asked
+  const { data: seen } = await sb.from('zt_profiles').select('presence_at').eq('id', me.id).maybeSingle()
+  if (seenLately(seen?.presence_at)) return
   const r = await fetch('https://api.lanyard.rest/v1/users/' + me.discord_id).catch(() => null)
   const j = r?.ok ? await r.json().catch(() => null) : null
   if (!j?.success) return

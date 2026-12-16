@@ -92,7 +92,7 @@ export default defineConfig({
           })
         ],
         runtimeCaching: [
-          { urlPattern: /\/badges\/.*\.png$/, handler: 'CacheFirst', options: { cacheName: 'zeet-badges', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 } } },
+          { urlPattern: /\/badges\/.*\.png$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'zeet-badges-2', expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 30 } } },
           // file names change with their contents, so a cached copy never goes stale
           { urlPattern: /\/assets\/.+\.(js|css|woff2)$/, handler: 'CacheFirst', options: { cacheName: 'zeet-parts', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 } } }
         ],

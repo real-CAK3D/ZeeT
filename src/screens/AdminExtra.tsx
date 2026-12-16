@@ -72,7 +72,7 @@ const ART = [
   'certified-rizzler', 'no-cap', 'social-butterfly', 'legend', 'founder', 'og', 'gamer', 'community-hero', 'chill-mode', 'chill-zzz', 'afk-legend', 'fomo',
   'mvp', 'royalty', 'elite', 'menace', 'tryhard', 'gym-rat', 'study-mode', 'binge-watcher', 'grind-mode', 'touch-grass', 'retro-gamer', 'vr-explorer',
   'explorer', 'achievement-hunter', 'launch-crew', 'season-one', 'founding-crew', 'beta-pioneer', 'early-access', 'night-mode', 'event-exclusive',
-  'holiday-special', 'halloween-run', 'winter-edition', 'summer-vibes', 'anniversary', 'giveaway-winner', 'collector', 'mythic',
+  'holiday-special', 'halloween-run', 'winter-edition', 'summer-vibes', 'anniversary', 'giveaway-winner', 'collector', 'mythic', 'booster', 'hype', 'promoter', 'ambassador', 'butterfly',
   'admin-alt', 'moderator-alt', 'developer-alt', 'support-alt', 'vip-alt', 'beta-tester-alt', 'verified-alt', 'streamer-alt'
 ].map((k) => `/badges/c/${k}.png`)
 export const ROLE_ART_EXTRA = ART.filter((a) => a.endsWith('-alt.png'))
