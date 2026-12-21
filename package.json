@@ -43,5 +43,9 @@
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0"
   },
-  "author": "ZayneCreations"
+  "author": "ZayneCreations",
+  "overrides": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "glob": "^14.0.9"
+  }
 }
