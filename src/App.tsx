@@ -93,7 +93,22 @@ function openFromUrl(href: string) {
   }
   const botroom = u.searchParams.get('botroom')
   if (botroom) setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { visit: botroom } })), app.get().userId ? 0 : 3000)
-  if ((dm || join || ticket || call || botroom || gang || zsx) && location.search) history.replaceState(null, '', '/')
+  const coach = u.searchParams.get('coach')
+  if (coach) setTimeout(() => window.dispatchEvent(new Event('zeet:coach')), app.get().userId ? 0 : 3000)
+  if ((dm || join || ticket || call || botroom || gang || zsx || coach) && location.search) history.replaceState(null, '', '/')
+}
+
+/** the Form coach on its own (from a ?coach=1 link), outside a workout room */
+const PoseCoachLazy = lazy(() => import('./call/PoseCoach').then((m) => ({ default: m.PoseCoach })))
+function CoachHost() {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const f = () => setOpen(true)
+    window.addEventListener('zeet:coach', f)
+    return () => window.removeEventListener('zeet:coach', f)
+  }, [])
+  if (!open) return null
+  return <Suspense fallback={null}><PoseCoachLazy open onClose={() => setOpen(false)} /></Suspense>
 }
 
 export default function App() {
@@ -406,6 +421,7 @@ export default function App() {
       {s.me && <Ringer />}
       {s.me && <BotSheet />}
       {s.me && <BotRoomHost />}
+      {s.me && <CoachHost />}
       {s.me && <CmdBoardHost />}
       {s.me && <BrainSheet />}
       {s.me && <ZtsStudio />}

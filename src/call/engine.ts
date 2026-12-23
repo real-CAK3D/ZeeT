@@ -18,7 +18,7 @@ export interface CallEngine {
   setVoiceOnly(me: boolean, peers?: Set<string>): void
   videoAllowed(peerId: string): boolean
   peers(): string[]
-  stats(): Promise<Record<string, { rtt?: number; kbpsIn?: number; state: string }>>
+  stats(): Promise<Record<string, { rtt?: number; kbpsIn?: number; kbpsOut?: number; state: string; route?: 'direct' | 'relay'; net?: string; loss?: number; jitter?: number; res?: string; fps?: number }>>
   /** technical note about one link (route types and states, no addresses) */
   report(peerId: string): Promise<{ conn: string; inV: number; [k: string]: unknown } | null>
   close(): void
@@ -64,6 +64,9 @@ class Peer {
   videoSender: RTCRtpSender | null = null
   screenSenders: RTCRtpSender[] = []
   lastBytes = 0
+  lastSent = 0
+  lastLost = 0
+  lastGot = 0
   lastTs = 0
   /** this link goes through the relay (TURN) right now */
   relayed = false
@@ -395,20 +398,38 @@ export class P2PEngine implements CallEngine {
     return [...this.map.keys()]
   }
   async stats() {
-    const out: Record<string, { rtt?: number; kbpsIn?: number; state: string }> = {}
+    const out: Record<string, { rtt?: number; kbpsIn?: number; kbpsOut?: number; state: string; route?: 'direct' | 'relay'; net?: string; loss?: number; jitter?: number; res?: string; fps?: number }> = {}
     for (const [id, p] of this.map) {
       const r = await p.pc.getStats()
-      let rtt: number | undefined
-      let bytes = 0
+      const by = new Map<string, any>()
+      r.forEach((s: any) => by.set(s.id, s))
+      let rtt: number | undefined, pair: any = null
+      let bytes = 0, sent = 0, lost = 0, got = 0, jit: number | undefined, res: string | undefined, fps: number | undefined
       r.forEach((s: any) => {
-        if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.currentRoundTripTime != null) rtt = s.currentRoundTripTime * 1000
-        if (s.type === 'inbound-rtp') bytes += s.bytesReceived || 0
+        if (s.type === 'transport' && s.selectedCandidatePairId) pair = by.get(s.selectedCandidatePairId)
+        if (s.type === 'inbound-rtp') {
+          bytes += s.bytesReceived || 0
+          lost += s.packetsLost || 0
+          got += s.packetsReceived || 0
+          if (s.kind === 'audio' && s.jitter != null) jit = s.jitter * 1000
+          if (s.kind === 'video' && s.frameWidth) { res = `${s.frameWidth}x${s.frameHeight}`; fps = s.framesPerSecond }
+        }
+        if (s.type === 'outbound-rtp') sent += s.bytesSent || 0
       })
+      if (!pair) r.forEach((s: any) => { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s })
+      if (pair?.currentRoundTripTime != null) rtt = pair.currentRoundTripTime * 1000
+      const lc = pair && by.get(pair.localCandidateId), rc = pair && by.get(pair.remoteCandidateId)
+      const route: 'direct' | 'relay' | undefined = pair ? (lc?.candidateType === 'relay' || rc?.candidateType === 'relay' ? 'relay' : 'direct') : undefined
+      const net = lc?.networkType && lc.networkType !== 'unknown' ? lc.networkType : undefined
       const now = performance.now()
-      const kbpsIn = p.lastTs ? ((bytes - p.lastBytes) * 8) / (now - p.lastTs) : undefined
-      p.lastBytes = bytes
+      const dt = p.lastTs ? now - p.lastTs : 0
+      const kbpsIn = dt ? ((bytes - p.lastBytes) * 8) / dt : undefined
+      const kbpsOut = dt ? ((sent - p.lastSent) * 8) / dt : undefined
+      const dLost = lost - p.lastLost, dGot = got - p.lastGot
+      const loss = dt && dLost + dGot > 0 ? Math.max(0, (dLost / (dLost + dGot)) * 100) : undefined
+      p.lastBytes = bytes; p.lastSent = sent; p.lastLost = lost; p.lastGot = got
       p.lastTs = now
-      out[id] = { rtt, kbpsIn, state: p.pc.connectionState }
+      out[id] = { rtt, kbpsIn, kbpsOut, state: p.pc.connectionState, route, net, loss, jitter: jit, res, fps }
     }
     return out
   }

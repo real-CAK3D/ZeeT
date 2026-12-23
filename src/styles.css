@@ -2180,3 +2180,11 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .pose-hud b { font-size: 34px; line-height: 1; }
 .pose-tip { position: absolute; left: 16px; right: 16px; bottom: 86px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 80%, #000); text-align: center; font-weight: 700; }
 .pose-ctrls { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 16px); justify-content: center; flex-wrap: wrap; padding: 0 12px; }
+
+/* connection check */
+.netline { display: flex; align-items: center; gap: 10px; }
+.netline .right { text-align: right; }
+.netpill { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; }
+.netpill.good { background: #22c55e33; color: #4ade80; }
+.netpill.ok { background: #eab30833; color: #facc15; }
+.netpill.bad { background: #ef444433; color: #f87171; }

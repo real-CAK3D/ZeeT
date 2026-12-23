@@ -1,4 +1,5 @@
 import { LinkText } from '../ui/Embed'
+import { pingWord } from '../lib/ping'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { hasRelay } from './ice'
 import LatticeLoader from '../fx/bits/LatticeLoader'
@@ -787,7 +788,7 @@ function MiniTimer({ ses }: { ses: RoomSession }) {
 }
 
 function Stats({ ses }: { ses: RoomSession }) {
-  const [s, setS] = useState<Record<string, { rtt?: number; kbpsIn?: number; state: string }>>({})
+  const [s, setS] = useState<Record<string, Awaited<ReturnType<RoomSession['engine']['stats']>>[string]>>({})
   useEffect(() => {
     const t = setInterval(() => ses.engine.stats().then(setS), 2000)
     return () => clearInterval(t)
@@ -799,7 +800,11 @@ function Stats({ ses }: { ses: RoomSession }) {
     <div className="tiny sub" style={{ marginTop: 4 }}>
       {vals.map(([id, v]) => (
         <div key={id}>
-          <Ico e="📶" /> {peers[id]?.name || '…'}: {v.state} {v.rtt != null && `· ${Math.round(v.rtt)}ms`} {v.kbpsIn != null && `· ${Math.round(v.kbpsIn)}kbps`}
+          <Ico e="📶" /> <b>{peers[id]?.name || '…'}</b>: {v.state === 'connected' ? (v.rtt != null ? `${Math.round(v.rtt)} ms ping (${pingWord(v.rtt).word})` : 'connected') : v.state}
+          {v.route && ` · ${v.route === 'direct' ? 'direct' : 'through relay'}`}{v.net && ` · ${v.net === 'cellular' ? 'cell' : v.net}`}
+          {v.loss != null && ` · ${v.loss < 0.5 ? 'no' : v.loss.toFixed(1) + '%'} loss`}{v.jitter != null && ` · ±${Math.round(v.jitter)} ms`}
+          {v.res && ` · ${v.res}${v.fps ? ` ${Math.round(v.fps)}fps` : ''}`}
+          {v.kbpsIn != null && ` · ↓${Math.round(v.kbpsIn)} ↑${Math.round(v.kbpsOut || 0)} kbps`}
         </div>
       ))}
     </div>

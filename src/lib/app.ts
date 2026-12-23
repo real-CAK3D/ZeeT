@@ -8,6 +8,7 @@ import { db, saveMsg, addMsg, uid, purgeExpired, type LocalMsg } from './db'
 import { sfx, vibrate } from './sounds'
 import { settings } from './settings'
 import { checkAlerts } from './alerts'
+import { gotPing, gotPong } from './ping'
 
 export type Tab = 'home' | 'feed' | 'rooms' | 'chats' | 'board' | 'friends' | 'settings' | 'progress' | 'shop' | 'admin'
 export type FriendRow = { profile: Profile; status: 'pending' | 'accepted'; incoming: boolean }
@@ -368,6 +369,8 @@ async function joinUserChannel() {
   myChan = await privateChannel('zt-user-' + app.get().userId)
   myChan
     .on('broadcast', { event: 'mail' }, () => pullMail())
+    .on('broadcast', { event: 'ping' }, ({ payload }) => gotPing(payload))
+    .on('broadcast', { event: 'pong' }, ({ payload }) => gotPong(payload))
     .on('broadcast', { event: 'typing' }, ({ payload }) => {
       if (app.get().blocked.includes(payload.from)) return
       app.set((s) => ({ typing: { ...s.typing, [payload.from]: Date.now() + 4000 } }))

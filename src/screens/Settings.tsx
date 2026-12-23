@@ -40,6 +40,7 @@ const ImageCropper = lazy(() => import('../ui/ImageCropper').then((m) => ({ defa
 import { StatusEditor, StatusLine } from '../ui/StatusEditor'
 import { activeStatus } from '../lib/presence'
 import { SectionTabs, type TabGroup } from '../ui/SectionTabs'
+import { NetCheck } from '../ui/NetCheck'
 
 type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'ideas' | 'news' | 'zts' | 'danger'
 const SECS: [Sec, string][] = [
@@ -778,6 +779,7 @@ function AVSec() {
       ) : (
         <button className="btn primary" onClick={() => setTesting(true)}><Ico e="🎥" /> Test camera & mic</button>
       )}
+      <NetCheck />
       {pick(devs.cams, s.camId, 'camId', 'Camera')}
       {pick(devs.mics, s.micId, 'micId', 'Microphone')}
       {devs.speakers.length > 0 && pick(devs.speakers, s.speakerId, 'speakerId', 'Speaker')}

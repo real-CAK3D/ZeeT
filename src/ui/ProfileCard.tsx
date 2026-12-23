@@ -24,6 +24,7 @@ import { HeaderFx } from '../fx/HeaderFx'
 import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
 import { holoTune } from '../lib/holo'
 import { StatusLine } from './StatusEditor'
+import { pingUser, pingWord } from '../lib/ping'
 
 type Extra = { friends: number; mutual: number; rooms_shared: number; is_friend: boolean }
 type GiftRow = { id: number; from_id: string; gift: string; note: string; created_at: string }
@@ -87,6 +88,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
   const [extra, setExtra] = useState<Extra | null>(null)
   const [gifts, setGifts] = useState<GiftRow[]>([])
   const [giftOpen, setGiftOpen] = useState(false)
+  const [pinging, setPinging] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [tab, setTab] = useState<'about' | 'badges' | 'gifts'>('about')
   const [flipped, setFlipped] = useState(false)
@@ -294,6 +296,19 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                   }}
                 >
                   <Ico e="👉" /> Nudge
+                </button>
+              )}
+              {isFriend && (
+                <button
+                  className="btn sm"
+                  disabled={pinging}
+                  onClick={async () => {
+                    setPinging(true)
+                    const r = await pingUser(uid).finally(() => setPinging(false))
+                    toast(r ? `Ping: ${r.median} ms (${pingWord(r.median).word})${r.jitter ? `, jumps ±${r.jitter}` : ''}` : "No answer. They're offline, ghost, or ZeeT is closed", '📶')
+                  }}
+                >
+                  <Ico e="📶" /> {pinging ? 'Pinging…' : 'Ping'}
                 </button>
               )}
               {!friendRow && (
