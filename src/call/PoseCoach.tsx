@@ -475,9 +475,10 @@ function draw(g: CanvasRenderingContext2D, f: Frame, w: number, h: number, bad: 
     const fs = Math.max(18, w / 26)
     g.font = `800 ${fs}px system-ui, sans-serif`
     const t = `${Math.round(val)}°`
-    const tx = p.x * w + r * 2, ty = p.y * h - r * 2
+    const tw = g.measureText(t).width
+    const tx = Math.min(w - tw - 10, Math.max(10, p.x * w + r * 2)), ty = Math.min(h - 10, Math.max(fs + 6, p.y * h - r * 2))
     g.fillStyle = 'rgba(0,0,0,.6)'
-    g.fillRect(tx - 6, ty - fs, g.measureText(t).width + 12, fs * 1.3)
+    g.fillRect(tx - 6, ty - fs, tw + 12, fs * 1.3)
     g.fillStyle = '#fff'
     g.fillText(t, tx, ty)
   }
