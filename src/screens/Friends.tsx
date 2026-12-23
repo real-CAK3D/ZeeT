@@ -12,6 +12,7 @@ import { Ico } from '../ui/icons'
 import { handleScan } from './Rooms'
 import { openGangMap } from '../lib/gangmap'
 import { ZeetNetCard } from '../ui/ZeetNet'
+import { DropsCard } from '../ui/Drops'
 
 export default function Friends() {
   const s = app.use()
@@ -90,6 +91,7 @@ export default function Friends() {
       )}
 
       {view === 'gang' && <>
+      <DropsCard />
       <ZeetNetCard />
       {incoming.length > 0 && (
         <section>

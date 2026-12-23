@@ -6,3 +6,7 @@ dev-dist
 *.log
 
 *.tsbuildinfo
+
+# Firebase config and keys stay out of the public repo
+google-services.json
+*firebase-adminsdk*.json

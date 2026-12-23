@@ -25,6 +25,8 @@ import HoloFlip, { type HoloPreset } from '../fx/HoloFlip'
 import { holoTune } from '../lib/holo'
 import { StatusLine } from './StatusEditor'
 import { pingUser, pingWord } from '../lib/ping'
+import { openDrop } from './Drops'
+import { Brush } from 'lucide-react'
 
 type Extra = { friends: number; mutual: number; rooms_shared: number; is_friend: boolean }
 type GiftRow = { id: number; from_id: string; gift: string; note: string; created_at: string }
@@ -309,6 +311,11 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                   }}
                 >
                   <Ico e="📶" /> {pinging ? 'Pinging…' : 'Ping'}
+                </button>
+              )}
+              {isFriend && (
+                <button className="btn sm" onClick={() => { onClose(); openDrop(uid) }}>
+                  <Ico i={Brush} /> Drop
                 </button>
               )}
               {!friendRow && (

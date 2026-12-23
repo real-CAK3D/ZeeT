@@ -13,6 +13,7 @@ import { finishSpotifyLogin, startNowPlaying, takeDiscordReturn, finishDiscordLo
 import { settings } from './lib/settings'
 import { levelFor } from './lib/theme'
 import { Background, Splash, Toasts, confetti } from './ui/kit'
+import { DropsHost, openDrops } from './ui/Drops'
 import { ProfileCardHost } from './ui/ProfileCard'
 import { AgeGate } from './ui/AgeCheck'
 import { SearchHost } from './ui/Search'
@@ -94,8 +95,10 @@ function openFromUrl(href: string) {
   const botroom = u.searchParams.get('botroom')
   if (botroom) setTimeout(() => window.dispatchEvent(new CustomEvent('zeet:bot-room', { detail: { visit: botroom } })), app.get().userId ? 0 : 3000)
   const coach = u.searchParams.get('coach')
+  const drops = u.searchParams.get('drops')
+  if (drops) setTimeout(openDrops, app.get().userId ? 300 : 3000)
   if (coach) setTimeout(() => window.dispatchEvent(new Event('zeet:coach')), app.get().userId ? 0 : 3000)
-  if ((dm || join || ticket || call || botroom || gang || zsx || coach) && location.search) history.replaceState(null, '', '/')
+  if ((dm || join || ticket || call || botroom || gang || zsx || coach || drops) && location.search) history.replaceState(null, '', '/')
 }
 
 /** the Form coach on its own (from a ?coach=1 link), outside a workout room */
@@ -422,6 +425,7 @@ export default function App() {
       {s.me && <BotSheet />}
       {s.me && <BotRoomHost />}
       {s.me && <CoachHost />}
+      {s.me && <DropsHost />}
       {s.me && <CmdBoardHost />}
       {s.me && <BrainSheet />}
       {s.me && <ZtsStudio />}

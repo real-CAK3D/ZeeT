@@ -10,6 +10,7 @@ import { Landing } from './ui/Landing'
 import { startCrashReports } from './lib/crash'
 import { CrashScreen } from './ui/CrashScreen'
 import type { DocId } from './lib/legal'
+import './ui/Drops' // remembers if the Android app has the home screen widget (?drop=1)
 import './ui/ZeetNet' // remembers if this is the Android app (?net=1) before the address is tidied
 
 applyTheme()

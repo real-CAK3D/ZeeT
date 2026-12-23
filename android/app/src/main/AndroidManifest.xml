@@ -27,7 +27,7 @@
         android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
         android:exported="true"
         android:label="@string/app_name">
-      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://zeetchat.vercel.app/?source=android&amp;net=1&amp;bg=1" />
+      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://zeetchat.vercel.app/?source=android&amp;net=1&amp;bg=1&amp;drop=1" />
       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/bg" />
       <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/bg" />
       <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
@@ -77,6 +77,27 @@
       </intent-filter>
     </activity>
     <service android:name="com.cak3d.zeet.loc.LocService" android:exported="false" android:foregroundServiceType="location" />
+    <!-- Drops: the home screen widget, linked from ZeeT (zeetdrop://open?c=one-time-code) -->
+    <activity
+        android:name="com.cak3d.zeet.drop.DropActivity"
+        android:exported="true"
+        android:label="ZeeT Drops"
+        android:launchMode="singleTask"
+        android:theme="@style/Theme.ZeeT">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="zeetdrop" android:host="open" />
+      </intent-filter>
+    </activity>
+    <receiver android:name="com.cak3d.zeet.drop.DropWidget" android:exported="false" android:label="ZeeT Drops">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/drop_widget_info" />
+    </receiver>
+    <service android:name="com.cak3d.zeet.drop.DropPush" android:exported="false">
+      <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+    </service>
     <!-- notifications from the site show as ZeeT's own -->
     <service
         android:name="com.google.androidbrowserhelper.trusted.DelegationService"
