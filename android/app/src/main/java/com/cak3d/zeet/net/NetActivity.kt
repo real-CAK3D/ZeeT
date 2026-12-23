@@ -50,7 +50,7 @@ class NetActivity : Activity() {
 
   override fun onResume() {
     super.onResume()
-    if (Build.VERSION.SDK_INT >= 33) NetService.onChange = { if (draftField?.hasFocus() != true) render() }
+    if (Build.VERSION.SDK_INT >= 33) NetService.onChange = { if (draftField?.hasFocus() != true && state() != shown) render() }
     render()
   }
 
@@ -121,7 +121,18 @@ class NetActivity : Activity() {
     setPadding(dp(18), dp(10), dp(18), dp(10)); setOnClickListener { onClick() }
   }
 
+  /** what the screen shows right now: redraw only when this changes, so a tap never lands on a view that just got replaced */
+  private var shown = ""
+  private fun state(): String {
+    if (Build.VERSION.SDK_INT < 33) return "old"
+    val gang = NetStore.gang(this)
+    return listOf(chatWith, setupMsg, NetStore.meId(this), NetService.running, NetService.links.size,
+      gang.joinToString { "${it.id}:${NetService.isNear(it.id)}:${NetService.near[it.id]?.second}:${NetStore.unread(this, it.id)}" },
+      chatWith?.let { NetStore.chat(this, it).size }).joinToString("|")
+  }
+
   private fun render() {
+    shown = state()
     root.removeAllViews()
     if (Build.VERSION.SDK_INT < 33) {
       root.addView(text("ZeeT Net", 28f, bold = true))
