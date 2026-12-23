@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-16.20'
-export const LEGAL_UPDATED = 'December 16, 2026'
+export const LEGAL_VERSION = '2026-12-22.21'
+export const LEGAL_UPDATED = 'December 22, 2026'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  "ZeeT Net (Android app only): if you turn it on, your phone links up over Bluetooth and Wi-Fi Direct with ZeeT phones nearby. Only your gang can tell it's you or read your messages; to everyone else it's locked, random-looking data, and their phones may pass it along. Messages stay on the phones and never go to our servers. We store one public key per phone so your gang's phones can lock messages for you. It never uses your location.",
   "Discord status: ZeeT Bot in our ZeeT Chat server is now the main way ZeeT sees what you are playing. Lanyard, an outside service, is only asked when you connected Discord and ZeeT Bot can't see you.",
   'Verified accounts: you can prove a social or gamer tag is yours. With Discord, we ask Discord for the accounts linked there and save only the ones you tick (name and account ID), never your sign-in. Other ways: a code you put on your profile, a Minecraft skin, a Battle.net sign-in, or 2 people in your gang confirming you. Staff open your public profile to look for the code. If someone proves a name is theirs, it comes off other profiles.',
   'Link previews: links in chats, rooms, the Feed and profiles can play inside ZeeT. Nothing loads until you tap Show. When you do, that site (like YouTube, TikTok, Instagram, Facebook or Spotify) sees your IP address and can use its own cookies, under its own privacy policy. You can pin up to 4 links to your profile.',
@@ -266,6 +267,9 @@ export function Privacy() {
         </li>
         <li>
           <b>Your Spotify login.</b> It stays on your device.
+        </li>
+        <li>
+          <b>ZeeT Net (Android app only).</b> If you turn it on, your phone links up over Bluetooth and Wi-Fi Direct with ZeeT phones nearby. Only your gang can tell it's you or read your messages; to everyone else it's locked, random-looking data, and their phones may pass it along. Messages stay on the phones and never go to our servers. We store one public key per phone so your gang's phones can lock messages for you. It never uses your location.
         </li>
         <li>
           <b>Your location.</b> Bot Room weather only uses it if you tap "Use my location". It's rounded to about 1 km, kept on your device, and sent straight from your device to Open-Meteo to get the forecast. Tap "Forget it" on the TV remote to remove it.

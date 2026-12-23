@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="zeetnet" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/net_short" android:shortcutLongLabel="@string/net_long">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.cak3d.zeet" android:targetClass="com.cak3d.zeet.net.NetActivity" />
+  </shortcut>
+</shortcuts>

@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- ZeeT Net (Android 13+): find nearby ZeeT phones over Bluetooth / Wi-Fi Direct. Never used for location. -->
+  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+  <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+  <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+  <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+  <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
   <application
       android:label="@string/app_name"
       android:icon="@mipmap/ic_launcher"
@@ -11,7 +23,7 @@
         android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
         android:exported="true"
         android:label="@string/app_name">
-      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://zeetchat.vercel.app/?source=android" />
+      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://zeetchat.vercel.app/?source=android&amp;net=1" />
       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/bg" />
       <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/bg" />
       <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
@@ -29,7 +41,24 @@
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="https" android:host="zeetchat.vercel.app" />
       </intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
     </activity>
+    <!-- ZeeT Net: opened from the Gang tab (zeetnet://open?c=one-time-code) or by long-pressing the ZeeT icon -->
+    <activity
+        android:name="com.cak3d.zeet.net.NetActivity"
+        android:exported="true"
+        android:label="ZeeT Net"
+        android:launchMode="singleTask"
+        android:windowSoftInputMode="adjustResize"
+        android:theme="@style/Theme.ZeeT">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="zeetnet" android:host="open" />
+      </intent-filter>
+    </activity>
+    <service android:name="com.cak3d.zeet.net.NetService" android:exported="false" android:foregroundServiceType="connectedDevice" />
     <!-- notifications from the site show as ZeeT's own -->
     <service
         android:name="com.google.androidbrowserhelper.trusted.DelegationService"

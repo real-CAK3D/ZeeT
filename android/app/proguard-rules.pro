@@ -1,0 +1,1 @@
+-keep class com.cak3d.zeet.net.** { *; }

@@ -1,6 +1,8 @@
 <resources>
   <string name="app_name">ZeeT</string>
   <string name="asset_statements">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://zeetchat.vercel.app\" } }]</string>
+  <string name="net_short">ZeeT Net</string>
+  <string name="net_long">ZeeT Net (Bluetooth)</string>
   <color name="bg">#000000</color>
   <style name="Theme.ZeeT" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/bg</item></style>
 </resources>
