@@ -9,6 +9,9 @@ import { Ico } from './icons'
 // the Android app (v1.1.0+) opens ZeeT with ?net=1; remember it, so ZeeT Net shows up on this phone
 if (new URLSearchParams(location.search).get('net') === '1') localStorage.setItem('zeet:net-app', '1')
 export const hasNetApp = () => localStorage.getItem('zeet:net-app') === '1'
+// the Android app (v1.2.0+) adds ?bg=1: it can keep the Gang map fresh while ZeeT is closed
+if (new URLSearchParams(location.search).get('bg') === '1') localStorage.setItem('zeet:bg-app', '1')
+export const hasBgApp = () => localStorage.getItem('zeet:bg-app') === '1'
 const isAndroid = /Android/i.test(navigator.userAgent)
 
 export function ZeetNetCard() {

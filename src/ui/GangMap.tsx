@@ -14,6 +14,7 @@ import { sb, type Profile } from '../lib/supabase'
 import { gangMap } from '../lib/gangmap'
 import { avatarUri, defaultAvatar, partsFor, fuzz, BGS, STYLE_LABEL, type MapAvatar, type StyleId } from '../lib/mapavatar'
 import { Sheet } from './kit'
+import { hasBgApp } from './ZeetNet'
 
 type Spot = { user_id: string; lat: number; lng: number; precise: boolean; updated_at: string }
 const CONSENT = 'zeet:map-consent'
@@ -133,6 +134,7 @@ function MapScreen() {
               </button>
               <button className="btn" onClick={ghost}><Ghost size={16} /> Ghost mode</button>
             </div>
+            <BgShare />
           </>
         ) : sharing === false ? (
           <>
@@ -318,5 +320,26 @@ export function AvatarMaker({ open, onClose }: { open: boolean; onClose: () => v
         <div className="tiny sub" style={{ textAlign: 'center' }}>Art by DiceBear (public domain styles)</div>
       </div>
     </Sheet>
+  )
+}
+
+/** Android app only: keep my spot fresh while ZeeT is closed or the phone is locked (a native service does it) */
+function BgShare() {
+  const [last, setLast] = useState<string | null | undefined>(undefined)
+  useEffect(() => { sb.rpc('zt_loc_bg').then(({ data }) => setLast((data as string | null) ?? null)) }, [])
+  const isAndroid = /Android/i.test(navigator.userAgent)
+  if (!isAndroid) return <div className="tiny sub">Your spot updates while ZeeT is open. On the Android app it can also stay fresh when ZeeT is closed.</div>
+  if (!hasBgApp()) return <div className="tiny sub">Update the ZeeT Android app to 1.2 to keep your spot fresh even when ZeeT is closed.</div>
+  const on = !!last && Date.now() - new Date(last).getTime() < 30 * 60000
+  const open = async () => {
+    const { data, error } = await sb.rpc('zt_loc_handoff')
+    if (error || !data) return toast("Couldn't turn it on, try again", '⚠️')
+    location.href = `intent://open?c=${data}#Intent;scheme=zeetlocation;package=com.cak3d.zeet;end`
+  }
+  return (
+    <div className="row between wrap" style={{ gap: 6 }}>
+      <div className="tiny sub grow">{on ? 'Stays fresh even when ZeeT is closed or your screen is locked.' : 'Only updates while ZeeT is open.'}</div>
+      <button className={'btn sm' + (on ? '' : ' primary')} onClick={open}>{on ? 'Background settings' : 'Keep it fresh when closed'}</button>
+    </div>
   )
 }

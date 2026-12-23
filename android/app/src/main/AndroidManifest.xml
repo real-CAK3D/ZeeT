@@ -13,6 +13,10 @@
   <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+  <!-- Gang map: keeps the spot you already share fresh while ZeeT is closed (a visible notification shows while it runs) -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
   <application
       android:label="@string/app_name"
       android:icon="@mipmap/ic_launcher"
@@ -23,7 +27,7 @@
         android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
         android:exported="true"
         android:label="@string/app_name">
-      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://zeetchat.vercel.app/?source=android&amp;net=1" />
+      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://zeetchat.vercel.app/?source=android&amp;net=1&amp;bg=1" />
       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/bg" />
       <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/bg" />
       <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
@@ -59,6 +63,20 @@
       </intent-filter>
     </activity>
     <service android:name="com.cak3d.zeet.net.NetService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+    <activity
+        android:name="com.cak3d.zeet.loc.LocActivity"
+        android:exported="true"
+        android:label="Gang map"
+        android:launchMode="singleTask"
+        android:theme="@style/Theme.ZeeT">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="zeetlocation" android:host="open" />
+      </intent-filter>
+    </activity>
+    <service android:name="com.cak3d.zeet.loc.LocService" android:exported="false" android:foregroundServiceType="location" />
     <!-- notifications from the site show as ZeeT's own -->
     <service
         android:name="com.google.androidbrowserhelper.trusted.DelegationService"

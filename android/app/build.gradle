@@ -14,8 +14,8 @@ android {
     applicationId 'com.cak3d.zeet'
     minSdk 24
     targetSdk 36
-    versionCode 3
-    versionName '1.1.1'
+    versionCode 4
+    versionName '1.2.0'
   }
   signingConfigs {
     release {
@@ -35,5 +35,7 @@ dependencies {
   implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
   // ZeeT Net: Bluetooth / Wi-Fi Direct links between nearby phones
   implementation 'com.google.android.gms:play-services-nearby:19.3.0'
+  // Gang map in the background
+  implementation 'com.google.android.gms:play-services-location:21.3.0'
   implementation 'androidx.annotation:annotation:1.9.1'
 }
