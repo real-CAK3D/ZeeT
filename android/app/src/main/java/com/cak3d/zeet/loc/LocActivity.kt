@@ -74,6 +74,13 @@ class LocActivity : Activity() {
     layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(14) }
   }
 
+
+  /** back to the ZeeT app itself (opens it if ZeeT Net was started on its own, e.g. from the icon shortcut) */
+  private fun backToZeet() {
+    packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+    finish()
+  }
+
   private fun render() {
     root.removeAllViews()
     val on = LocService.running || LocService.prefs(this).getBoolean("on", false)
@@ -83,6 +90,6 @@ class LocActivity : Activity() {
     root.addView(t("Only your gang sees it. Go ghost on the Gang map, or tap Stop in the notification, and it stops right away.", 13f, SUB))
     if (on) root.addView(btn("Stop sharing in the background", false) { startService(Intent(this, LocService::class.java).setAction(LocService.STOP)); LocService.prefs(this).edit().putBoolean("on", false).apply(); render() })
     else if (LocService.prefs(this).getString("key", null) != null) root.addView(btn("Turn it back on", true) { start() })
-    root.addView(btn("Back to ZeeT", false) { finish() })
+    root.addView(btn("Back to ZeeT", false) { backToZeet() })
   }
 }

@@ -31,7 +31,7 @@ export function ZeetNetCard() {
         <span className="gang-opt-ico"><Ico i={BluetoothSearching} size={24} /></span>
         <div className="grow">
           <b>ZeeT Net</b> <span className="chip tiny zeetnet-tag">Android only</span>
-          <div className="sub small">Text your gang over Bluetooth when they're close, no signal needed. Messages hop phone to phone through other ZeeT users to reach further.</div>
+          <div className="sub small">Text your gang over Bluetooth when they're close. No cell data or Wi-Fi needed. Out of range? Your message hops phone to phone through other ZeeT users to reach them, locked the whole way so nobody else can read it.</div>
         </div>
       </div>
       {isAndroid && hasNetApp() ? (

@@ -1,3 +1,4 @@
+import { PoseCoach } from './PoseCoach'
 import { useEffect, useRef, useState } from 'react'
 import SpringCheck from '../fx/bits/SpringCheck'
 import { motion, AnimatePresence } from 'motion/react'
@@ -162,6 +163,8 @@ function WorkoutPanel({ ses }: { ses: RoomSession }) {
       ) : (
         <button className="btn" onClick={() => ses.dispatch({ t: 'ready/start', ready: { id: uid(), by: me.id, yes: [me.id], at: Date.now() } })}>Start a vibe check ("everyone ready?")</button>
       )}
+      <h3><Ico e="🧍" /> Form coach</h3>
+      <FormCoachButton ses={ses} mine={mine} />
       <h3><Ico e="🔢" /> Rep counter</h3>
       <RepCounter ses={ses} mine={mine} />
       <AnimatePresence>
@@ -177,6 +180,27 @@ function WorkoutPanel({ ses }: { ses: RoomSession }) {
       </AnimatePresence>
       {board.length > 0 && <button className="btn sm" onClick={() => Object.keys(reps).forEach((u) => ses.dispatch({ t: 'reps/set', uid: u, count: 0 }))}>Reset everyone</button>}
     </div>
+  )
+}
+
+/** pose tracking with dots on your joints; its reps count on the room's board too */
+function FormCoachButton({ ses, mine }: { ses: RoomSession; mine: number }) {
+  const [open, setOpen] = useState(false)
+  const cam = ses.store.use((s) => s.localCam)
+  const count = useRef(mine)
+  count.current = mine
+  return (
+    <>
+      <button className="card row gang-opt" onClick={() => setOpen(true)}>
+        <span className="gang-opt-ico"><Ico e="🧍" /></span>
+        <span className="grow"><b>Track my form</b><span className="sub small"> Dots on your joints, rep counts and posture tips. Live or from a video.</span></span>
+      </button>
+      <PoseCoach open={open} onClose={() => setOpen(false)} stream={cam} onRep={() => {
+        const n = count.current + 1
+        count.current = n
+        ses.dispatch({ t: 'reps/set', uid: ses.meProfile.id, count: n, by: 'cam' })
+      }} />
+    </>
   )
 }
 

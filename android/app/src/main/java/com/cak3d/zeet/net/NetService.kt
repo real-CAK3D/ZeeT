@@ -45,8 +45,12 @@ class NetService : Service() {
     const val RELOAD = "com.cak3d.zeet.net.RELOAD"
     const val T_HELLO: Byte = 1
     const val T_MSG: Byte = 2
+    /** 'from' for packets that came down the internet bridge */
+    const val NET = "net"
     @Volatile var running = false
     @Volatile var instance: NetService? = null
+    /** last time this phone passed messages through the internet bridge (0 = never / no internet) */
+    @Volatile var lastBridge = 0L
     /** phones linked right now */
     val links = ConcurrentHashMap<String, String>()
     /** gang member id -> (last seen ms, hops away) */
@@ -66,6 +70,37 @@ class NetService : Service() {
   private val carry = ArrayDeque<Pair<Long, ByteArray>>()
   private val loop = Handler(Looper.getMainLooper())
   private var lastLink = 0L
+  /** locked message packets waiting to go up through the internet bridge */
+  private val upQueue = ArrayDeque<Pair<String, ByteArray>>()
+  private var ticks = 0
+  private fun enqueueUp(id: ByteArray, b: ByteArray) = synchronized(upQueue) { upQueue.addLast(NetCrypto.b64(id) to b); while (upQueue.size > 500) upQueue.removeFirst() }
+
+  /** the internet bridge: send up what we carry, bring down what others carried, and pass it on over Bluetooth */
+  private fun bridge() {
+    val key = NetStore.relayKey(this) ?: return
+    if (!NetStore.bridge(this)) return
+    Thread {
+      try {
+        val batch = synchronized(upQueue) { (0 until minOf(100, upQueue.size)).map { upQueue.removeFirst() } }
+        if (batch.isNotEmpty()) try {
+          com.cak3d.zeet.Api.rpc("zt_net_up", JSONObject().put("p_key", key)
+            .put("p_ids", org.json.JSONArray(batch.map { it.first })).put("p_pkts", org.json.JSONArray(batch.map { NetCrypto.b64(it.second) })))
+        } catch (e: Exception) { synchronized(upQueue) { batch.reversed().forEach { upQueue.addFirst(it) } }; throw e }
+        val down = org.json.JSONArray(com.cak3d.zeet.Api.rpc("zt_net_down", JSONObject().put("p_key", key).put("p_after", NetStore.lastDown(this) ?: JSONObject.NULL)))
+        var last: String? = null
+        for (i in 0 until down.length()) {
+          val o = down.getJSONObject(i)
+          last = o.getString("at")
+          val b = try { NetCrypto.unb64(o.getString("pkt")) } catch (_: Exception) { continue }
+          if (b.size > 4 && b[3] < 3) b[3] = 3 // fresh hops so it can spread over Bluetooth here
+          loop.post { handle(b, NET) }
+        }
+        last?.let { NetStore.setLastDown(this, it) }
+        lastBridge = System.currentTimeMillis()
+        changed()
+      } catch (_: Exception) { /* no internet right now: try again next time */ }
+    }.start()
+  }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -122,6 +157,7 @@ class NetService : Service() {
   private val tick = object : Runnable {
     override fun run() {
       hello()
+      if (ticks++ % 4 == 0) bridge() // about once a minute
       val now = System.currentTimeMillis()
       synchronized(carry) { while (carry.isNotEmpty() && now - carry.first().first > 6 * 3600_000) carry.removeFirst() }
       if (links.isEmpty() && now - lastLink > 90_000) { // nobody for a while: start looking again from scratch
@@ -206,7 +242,7 @@ class NetService : Service() {
         if (j.optString("f") != f.id) continue
         mine = true
         NetStore.add(this, f.id, Msg(NetCrypto.b64(id), false, j.optString("t").take(2000), j.optLong("a", System.currentTimeMillis())))
-        near[f.id] = System.currentTimeMillis() to hops + 1
+        if (from != NET) near[f.id] = System.currentTimeMillis() to hops + 1 // over the internet isn't 'nearby'
         notifyMsg(f, j.optString("t"))
         changed()
       }
@@ -216,6 +252,7 @@ class NetService : Service() {
       val next = b.copyOf().also { it[3] = (ttl - 1).toByte(); it[4] = (hops + 1).toByte() }
       spread(next, from)
       if (type == T_MSG) synchronized(carry) { carry.addLast(System.currentTimeMillis() to next); while (carry.size > 300) carry.removeFirst() }
+      if (type == T_MSG && from != NET) enqueueUp(id, next)
     }
   }
 
@@ -229,6 +266,8 @@ class NetService : Service() {
     val b = packet(T_MSG, 6, id, NetCrypto.tag(f.tagKey, T_MSG, id) + sealed)
     synchronized(carry) { carry.addLast(now to b) }
     spread(b)
+    enqueueUp(id, b)
+    bridge() // try the internet right away too
     NetStore.add(this, f.id, Msg(NetCrypto.b64(id), true, text, now))
     changed()
     return true

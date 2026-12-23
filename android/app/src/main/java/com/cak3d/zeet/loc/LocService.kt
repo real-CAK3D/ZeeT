@@ -21,8 +21,6 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.math.roundToLong
 
 /** Gang map in the background: while you share your spot, this keeps it fresh even when ZeeT is closed or the
@@ -32,20 +30,8 @@ class LocService : Service() {
   companion object {
     const val STOP = "com.cak3d.zeet.loc.STOP"
     @Volatile var running = false
-    const val SB = "https://rmshsswlodfvdffnlqdy.supabase.co/rest/v1/rpc/"
-    const val ANON = "sb_publishable__aWybeZVozOcTHsjHq9jGg_HrQXqSpU" // publishable key, same one the website uses
-
     fun prefs(ctx: Context) = ctx.getSharedPreferences("zeetloc", 0)
-
-    /** call a database function as the anonymous app (the phone's own key proves who it is) */
-    fun rpc(fn: String, body: JSONObject): String {
-      val c = URL(SB + fn).openConnection() as HttpURLConnection
-      c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 15000
-      c.setRequestProperty("apikey", ANON); c.setRequestProperty("Authorization", "Bearer $ANON"); c.setRequestProperty("Content-Type", "application/json")
-      c.outputStream.use { it.write(body.toString().toByteArray()) }
-      if (c.responseCode !in 200..299) throw Exception((c.errorStream?.bufferedReader()?.readText() ?: "").let { Regex("\"message\":\"([^\"]+)").find(it)?.groupValues?.get(1) ?: "Couldn't reach ZeeT" })
-      return c.inputStream.bufferedReader().readText()
-    }
+    fun rpc(fn: String, body: JSONObject) = com.cak3d.zeet.Api.rpc(fn, body)
   }
 
   private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }

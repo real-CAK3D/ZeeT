@@ -1,6 +1,23 @@
 // Turns a link into something we can play or show inside ZeeT. Nothing loads until you tap it
 // (ui/Embed.tsx), so just seeing a message never tells TikTok, Meta or anyone else you looked.
-export type Embed = { id: string; name: string; what: string; color: string; slug: string; src: string; url: string; ratio?: string; height?: number; resolve?: boolean }
+export type Embed = { id: string; name: string; what: string; color: string; slug: string; src: string; url: string; ratio?: string; height?: number; resolve?: boolean; card?: boolean }
+
+// On Android, open social links in that app (right on the profile or post) instead of the website.
+// If the app isn't installed, the phone falls back to the normal link.
+const APPS: [RegExp, string][] = [
+  [/(^|\.)tiktok\.com$/, 'com.zhiliaoapp.musically'], [/(^|\.)instagram\.com$/, 'com.instagram.android'], [/(^|\.)(youtube\.com|youtu\.be)$/, 'com.google.android.youtube'],
+  [/(^|\.)(x|twitter)\.com$/, 'com.twitter.android'], [/(^|\.)twitch\.tv$/, 'tv.twitch.android.app'], [/^open\.spotify\.com$/, 'com.spotify.music'],
+  [/(^|\.)snapchat\.com$/, 'com.snapchat.android'], [/(^|\.)facebook\.com$/, 'com.facebook.katana'], [/(^|\.)threads\.(net|com)$/, 'com.instagram.barcelona']
+]
+export function appLink(url: string) {
+  if (!/Android/i.test(navigator.userAgent)) return url
+  try {
+    const u = new URL(url)
+    const pkg = APPS.find(([r]) => r.test(u.hostname.toLowerCase()))?.[1]
+    if (!pkg || u.protocol !== 'https:') return url
+    return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(url)};end`
+  } catch { return url }
+}
 
 const P: Record<string, [name: string, color: string, slug: string]> = {
   youtube: ['YouTube', '#ff0000', 'youtube'], twitch: ['Twitch', '#9146ff', 'twitch'], tiktok: ['TikTok', '#111', 'tiktok'], spotify: ['Spotify', '#1db954', 'spotify'],
@@ -45,7 +62,7 @@ export function parseEmbed(raw: string): Embed | null {
   if (is('tiktok.com')) {
     const i = s.findIndex((x) => x === 'video' || x === 'photo')
     if (i > 0 && /^\d{8,25}$/.test(s[i + 1] || '')) return mk('tiktok', 'video', url, `https://www.tiktok.com/player/v1/${s[i + 1]}?autoplay=1&rel=0`, TALL)
-    if (s.length === 1 && /^@[\w.]{2,24}$/.test(s[0])) return mk('tiktok', 'profile', url, `https://www.tiktok.com/embed/${s[0]}`, { height: 480 })
+    if (s.length === 1 && /^@[\w.]{2,24}$/.test(s[0])) return mk('tiktok', 'profile', url, '', { card: true }) // TikTok blocks profile previews inside other apps ("ratelimit"), so just open it
     return null
   }
   if (h === 'open.spotify.com') {

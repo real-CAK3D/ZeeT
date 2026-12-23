@@ -173,6 +173,7 @@ export default function Home() {
           </div>
         </div>
         <button className="herostatus" onClick={() => setSt(true)} aria-label="Set your status">
+          <span className="hero-lbl">Status</span>
           {activeStatus(me.presence) ? <StatusLine p={me} /> : <span><Ico e="💬" /> Set a status</span>}
         </button>
         <StatusEditor open={st} onClose={() => setSt(false)} />
@@ -184,6 +185,7 @@ export default function Home() {
         </Sheet>
         {npOn && (
           <button className="btn sm" style={{ marginTop: 12, marginRight: 8, background: '#fff2', color: 'white', position: 'relative', zIndex: 1 }} onClick={() => setNp(true)} data-help="np">
+            <span className="hero-lbl">Activity</span>
             {me.game ? <><Ico e="🎮" /> {me.game.title}</> : me.listening ? <><Ico e="🎵" /> {me.listening.track}</> : <><Ico e="🎧" /> Set what you’re playing</>}
           </button>
         )}

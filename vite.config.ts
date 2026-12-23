@@ -83,7 +83,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/version\.json/, /^\/activity/, /^\/\.well-known/],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // role badge art is big; fetch it when first shown, then keep it
-        globIgnores: ['badges/**', 'activity/**', '**/roboto-flex-*'],
+        globIgnores: ['badges/**', 'activity/**', 'pose/**', '**/roboto-flex-*'],
         // keep only what the app needs to start; the rest is cached the first time it's opened (below)
         manifestTransforms: [
           async (entries) => ({
@@ -92,6 +92,8 @@ export default defineConfig({
           })
         ],
         runtimeCaching: [
+          // Form coach model (~20 MB): only downloaded the first time someone opens it, then kept
+          { urlPattern: /\/pose\/.+\.(js|wasm|task)$/, handler: 'CacheFirst', options: { cacheName: 'zeet-pose-1', expiration: { maxEntries: 6, maxAgeSeconds: 60 * 60 * 24 * 90 } } },
           { urlPattern: /\/badges\/.*\.png$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'zeet-badges-2', expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 30 } } },
           // file names change with their contents, so a cached copy never goes stale
           { urlPattern: /\/assets\/.+\.(js|css|woff2)$/, handler: 'CacheFirst', options: { cacheName: 'zeet-parts', expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 } } }

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { ExternalLink, Play, X } from 'lucide-react'
 import { sb } from '../lib/supabase'
 import { iconUrl } from '../lib/levels'
-import { parseEmbed, splitLinks, type Embed as E } from '../lib/embed'
+import { appLink, parseEmbed, splitLinks, type Embed as E } from '../lib/embed'
 
 async function resolve(m: E): Promise<E | null> {
   const b = /bsky\.app\/profile\/([^/]+)/.exec(m.url)
@@ -33,10 +33,11 @@ export function Embed({ url, label }: { url: string; label?: string }) {
       <div className="embed-bar">
         <span className="tagicon" style={{ background: m.color }}><img src={iconUrl(m.slug)} alt="" width={16} height={16} onError={(e) => (e.currentTarget.style.display = 'none')} /></span>
         <span className="grow ellipsis"><b>{label || `${m.name} ${m.what}`}</b></span>
-        {on ? <button className="iconbtn sm" onClick={() => setOn(null)} aria-label="Close preview"><X size={15} /></button>
+        {m.card ? <a className="btn sm primary" href={appLink(m.url)} target="_blank" rel="noreferrer noopener"><ExternalLink size={13} /> Open {m.what}</a>
+          : on ? <button className="iconbtn sm" onClick={() => setOn(null)} aria-label="Close preview"><X size={15} /></button>
           : state === 'no' ? <span className="tiny">Open it instead</span>
           : <button className="btn sm" onClick={load} disabled={state === 'busy'} title={`Loads from ${m.name}`} aria-label={`Show this ${m.name} ${m.what}`}><Play size={13} /> {state === 'busy' ? 'Loading…' : 'Show'}</button>}
-        <a className="iconbtn sm" href={m.url} target="_blank" rel="noreferrer noopener" aria-label={`Open on ${m.name}`}><ExternalLink size={15} /></a>
+        {!m.card && <a className="iconbtn sm" href={appLink(m.url)} target="_blank" rel="noreferrer noopener" aria-label={`Open on ${m.name}`}><ExternalLink size={15} /></a>}
       </div>
       {on && (
         <div className={'embed-frame' + (on.ratio === '9 / 16' ? ' tall' : '')} style={on.height ? { height: on.height } : { aspectRatio: on.ratio }}>
@@ -53,7 +54,7 @@ export function LinkText({ text }: { text: string }) {
   const parts = splitLinks(text)
   const embeds = [...new Set(parts.filter((p) => p.url && parseEmbed(p.url)).map((p) => p.url!))].slice(0, 2)
   return <>
-    {parts.map((p, i) => p.url ? <a key={i} className="msg-link" href={p.url} target="_blank" rel="noreferrer noopener nofollow" onClick={(e) => e.stopPropagation()}>{p.t}</a> : <span key={i}>{p.t}</span>)}
+    {parts.map((p, i) => p.url ? <a key={i} className="msg-link" href={appLink(p.url)} target="_blank" rel="noreferrer noopener nofollow" onClick={(e) => e.stopPropagation()}>{p.t}</a> : <span key={i}>{p.t}</span>)}
     {embeds.map((u) => <Embed key={u} url={u} />)}
   </>
 }

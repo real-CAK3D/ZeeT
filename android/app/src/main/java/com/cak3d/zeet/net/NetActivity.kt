@@ -20,8 +20,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.DateFormat
 import java.util.Date
 
@@ -57,7 +55,7 @@ class NetActivity : Activity() {
   override fun onPause() { if (Build.VERSION.SDK_INT >= 33) NetService.onChange = null; super.onPause() }
 
   @Deprecated("Deprecated in Java")
-  override fun onBackPressed() { if (chatWith != null) { chatWith = null; render() } else super.onBackPressed() }
+  override fun onBackPressed() { if (chatWith != null) { chatWith = null; render() } else backToZeet() }
 
   private fun handle(i: Intent?) {
     i?.getStringExtra("friend")?.let { chatWith = it }
@@ -74,13 +72,7 @@ class NetActivity : Activity() {
     if (Build.VERSION.SDK_INT < 33) return
     val msg = try {
       val me = NetCrypto.identity(this)
-      val c = URL("https://rmshsswlodfvdffnlqdy.supabase.co/rest/v1/rpc/zt_net_redeem").openConnection() as HttpURLConnection
-      val key = "sb_publishable__aWybeZVozOcTHsjHq9jGg_HrQXqSpU" // publishable key, same one the website uses
-      c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 15000
-      c.setRequestProperty("apikey", key); c.setRequestProperty("Authorization", "Bearer $key"); c.setRequestProperty("Content-Type", "application/json")
-      c.outputStream.use { it.write(JSONObject().put("p_code", code).put("p_pub", me.pub).toString().toByteArray()) }
-      if (c.responseCode !in 200..299) throw Exception((c.errorStream?.bufferedReader()?.readText() ?: "").let { Regex("\"message\":\"([^\"]+)").find(it)?.groupValues?.get(1) ?: "Couldn't set up ZeeT Net" })
-      NetStore.saveSetup(this, JSONObject(c.inputStream.bufferedReader().readText()))
+      NetStore.saveSetup(this, JSONObject(com.cak3d.zeet.Api.rpc("zt_net_redeem", JSONObject().put("p_code", code).put("p_pub", me.pub))))
       if (NetService.running) startService(Intent(this, NetService::class.java).setAction(NetService.RELOAD))
       null
     } catch (e: Exception) { e.message ?: "No internet. Try again when you're online." }
@@ -126,9 +118,16 @@ class NetActivity : Activity() {
   private fun state(): String {
     if (Build.VERSION.SDK_INT < 33) return "old"
     val gang = NetStore.gang(this)
-    return listOf(chatWith, setupMsg, NetStore.meId(this), NetService.running, NetService.links.size,
+    return listOf(chatWith, setupMsg, NetStore.meId(this), NetService.running, NetService.links.size, NetStore.bridge(this), NetService.lastBridge > 0 && System.currentTimeMillis() - NetService.lastBridge < 180_000,
       gang.joinToString { "${it.id}:${NetService.isNear(it.id)}:${NetService.near[it.id]?.second}:${NetStore.unread(this, it.id)}" },
       chatWith?.let { NetStore.chat(this, it).size }).joinToString("|")
+  }
+
+
+  /** back to the ZeeT app itself (opens it if ZeeT Net was started on its own, e.g. from the icon shortcut) */
+  private fun backToZeet() {
+    packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+    finish()
   }
 
   private fun render() {
@@ -144,6 +143,7 @@ class NetActivity : Activity() {
     chatWith = null
 
     val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    head.addView(button("‹  Back to ZeeT", false) { backToZeet() }.apply { textSize = 13f; setPadding(dp(14), dp(6), dp(14), dp(6)); layoutParams = LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(8) } })
     head.addView(text("ZeeT Net", 28f, bold = true))
     head.addView(text("Android only · Bluetooth · works with no internet", 13f, SUB))
     root.addView(head)
@@ -169,6 +169,17 @@ class NetActivity : Activity() {
     }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) } })
     col.addView(status)
 
+    val br = NetStore.bridge(this)
+    val bridgeOk = NetService.lastBridge > 0 && System.currentTimeMillis() - NetService.lastBridge < 180_000
+    val bridgeCard = card(
+      text("Reach further over the internet", 16f, bold = true),
+      text(if (!br) "Off. Messages only travel phone to phone over Bluetooth."
+        else if (on && bridgeOk) "On, and this phone is online: your locked messages can also reach your gang far away, and it helps carry other people's."
+        else "On. Whenever this phone has internet (cell data, home or public Wi-Fi), locked messages also travel through ZeeT so they reach your gang far away. Nobody, not even ZeeT, can read them.", 13f, if (br && on && bridgeOk) GOOD else SUB)
+    )
+    bridgeCard.addView(button(if (br) "Turn off" else "Turn on", !br) { NetStore.setBridge(this, !br); render() }.apply { textSize = 13f; layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) } })
+    col.addView(bridgeCard)
+
     val gang = NetStore.gang(this)
     col.addView(text("Your gang", 13f, SUB, true).apply { setPadding(dp(4), dp(18), 0, 0) })
     if (gang.isEmpty()) col.addView(card(text("Nobody in your gang has set up ZeeT Net yet. When they do, open ZeeT Net from the Gang tab again to add them.", 14f, SUB)))
@@ -190,7 +201,7 @@ class NetActivity : Activity() {
       if (unread > 0) row.addView(text(" $unread ", 13f, Color.WHITE, true).apply { background = round(ACCENT, 999); setPadding(dp(8), dp(2), dp(8), dp(2)) })
       col.addView(row)
     }
-    col.addView(text("Only your gang can see you're here or read your messages. Other ZeeT phones in between only pass messages along, locked, so they can reach people further away. Messages stay on your phone and never go to a server.", 12f, SUB).apply { setPadding(dp(4), dp(18), dp(4), dp(8)) })
+    col.addView(text("Only your gang can see you're here or read your messages. Other ZeeT phones in between only pass messages along, locked, so they can reach people further away. Your chats are saved only on your phone. If Reach further is on, locked copies can pass through ZeeT for up to a day, and ZeeT can't read them.", 12f, SUB).apply { setPadding(dp(4), dp(18), dp(4), dp(8)) })
   }
 
   private fun renderChat(f: Friend) {

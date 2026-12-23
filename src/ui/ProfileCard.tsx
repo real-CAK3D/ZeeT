@@ -1,3 +1,4 @@
+import { appLink } from '../lib/embed'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BigName, BIG_NAME_FX } from './BigName'
 import { useBack } from '../lib/back'
@@ -408,7 +409,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
                           if (!so) return null
                           const h = socialHandle(x.handle)
                           if (!h) return null
-                          const url = so.url(h)
+                          const url = appLink(so.url(h))
                           const label = so.id === 'website' ? h.replace(/^https?:\/\//, '').replace(/\/$/, '') : '@' + h
                           return (
                             <motion.a

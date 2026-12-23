@@ -19,10 +19,16 @@ object NetStore {
   fun meName(ctx: Context): String = p(ctx).getString("me_name", "") ?: ""
   fun isOn(ctx: Context) = p(ctx).getBoolean("on", false)
   fun setOn(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("on", on).apply()
+  fun relayKey(ctx: Context): String? = p(ctx).getString("relay", null)
+  /** pass locked messages through ZeeT's server when this phone has internet (on unless turned off) */
+  fun bridge(ctx: Context) = p(ctx).getBoolean("bridge", true)
+  fun setBridge(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("bridge", on).apply()
+  fun lastDown(ctx: Context): String? = p(ctx).getString("down_at", null)
+  fun setLastDown(ctx: Context, at: String) = p(ctx).edit().putString("down_at", at).apply()
 
   fun saveSetup(ctx: Context, res: JSONObject) {
     val me = res.getJSONObject("me")
-    p(ctx).edit().putString("me_id", me.getString("id")).putString("me_name", me.optString("name"))
+    p(ctx).edit().putString("relay", res.optString("relay").ifBlank { null }).putString("me_id", me.getString("id")).putString("me_name", me.optString("name"))
       .putString("gang", res.optJSONArray("gang")?.toString() ?: "[]").putLong("synced", System.currentTimeMillis()).apply()
   }
 
