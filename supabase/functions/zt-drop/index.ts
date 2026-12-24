@@ -74,7 +74,11 @@ async function tidy() {
   // a picture sent to several people has one row each, all the same age, so they go together
   for (let i = 0; i < imgs.length; i += 100) await sb.storage.from('zt-drops').remove(imgs.slice(i, i + 100))
   if (old?.length) await sb.from('zt_drops').delete().in('id', old.map((d) => d.id))
-  return old?.length ?? 0
+  // pictures nobody has a drop for anymore (deleted from inboxes, removed accounts)
+  const { data: orphans } = await sb.rpc('zt_drop_orphans')
+  const gone = (orphans || []) as string[]
+  for (let i = 0; i < gone.length; i += 100) await sb.storage.from('zt-drops').remove(gone.slice(i, i + 100))
+  return (old?.length ?? 0) + gone.length
 }
 
 async function sha256(s: string) {

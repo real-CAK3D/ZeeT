@@ -143,3 +143,13 @@ select cron.schedule('zt-drop-tidy', '41 4 * * *', $$select net.http_post(
 
 -- people turn drops on/off themselves (profile columns are granted one by one)
 grant update (drops_off) on public.zt_profiles to authenticated;
+
+-- pictures nobody has a drop for anymore (deleted from inboxes, removed accounts): the nightly tidy removes them
+create or replace function public.zt_drop_orphans() returns setof text
+language sql stable security definer set search_path = public, storage as $$
+  select o.name from storage.objects o
+  where o.bucket_id = 'zt-drops' and o.created_at < now() - interval '1 hour'
+    and not exists (select 1 from public.zt_drops d where d.img = o.name)
+  limit 1000 $$;
+revoke all on function public.zt_drop_orphans() from public, anon, authenticated;
+grant execute on function public.zt_drop_orphans() to service_role;
