@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/drop_widget_bg" android:padding="12dp">
+  <LinearLayout android:id="@+id/st_box" android:layout_width="match_parent" android:layout_height="match_parent"
+      android:orientation="vertical" android:gravity="center_vertical">
+    <TextView android:id="@+id/st_head" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#d8c8f5" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/st_aura" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#f0abfc" android:textSize="26sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Aura"
+        android:textColor="#a78bca" android:textSize="11sp" />
+    <ProgressBar android:id="@+id/st_bar" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="6dp"
+        android:max="100" android:progressTint="#d946ef" android:progressBackgroundTint="#3b2a5a" />
+    <TextView android:id="@+id/st_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+        android:textColor="#d8c8f5" android:textSize="11sp" android:maxLines="2" android:ellipsize="end" />
+    <TextView android:id="@+id/st_daily" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+        android:background="@drawable/w_chip" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="3dp" android:paddingBottom="3dp"
+        android:text="Daily W is ready" android:textColor="#ffffff" android:textSize="11sp" android:textStyle="bold" android:visibility="gone" />
+  </LinearLayout>
+  <TextView android:id="@+id/w_empty" style="@style/WidgetEmpty" />
+</FrameLayout>

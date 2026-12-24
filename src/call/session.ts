@@ -8,7 +8,7 @@ import { P2PEngine, type CallEngine, type Signal } from './engine'
 import { loadIce, loadRelayDay, relayOverNow } from './ice'
 import { getMic, getCam, voiceFx, backgroundFx, levelMeter, type VoicePipe, type VideoPipe } from './media'
 import { reduce, emptyShared, type Action, type Shared } from './shared'
-import { app, chatXp, refreshMe, cleanCard } from '../lib/app'
+import { app, canSend, chatXp, refreshMe, cleanCard } from '../lib/app'
 import { loadRoomChat, watchRoomChat, sayRoom } from '../lib/roomchat'
 import type { GameCard } from '../lib/commands'
 import { restrictionOf } from '../ui/Moderation'
@@ -811,6 +811,7 @@ export class RoomSession {
       toastEv("You can't send messages right now", '🔇')
       return
     }
+    if (!canSend()) return
     const m: LocalMsg = { id: uid(), thread: 'room:' + this.room.id, from: this.meProfile.id, name: this.meProfile.display_name, avatar: this.meProfile.avatar, bubble: this.meProfile.flair?.bubble, text, kind, data, ts: Date.now(), mine: true }
     await saveMsg(m)
     this.store.set((s) => ({ chat: [...s.chat, m].slice(-300) }))

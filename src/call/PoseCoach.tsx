@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { X, Camera, Film, Circle, Square, Download, RotateCcw, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import type { PoseLandmarker as PL, NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { useBack } from '../lib/back'
+import { say, loadVoiceMode, saveVoiceMode, praise, coachTip, slowTip, type VoiceMode } from './poseVoice'
 import { LIB, PLANS, CATS, byId, at, type Cat, type Def, type Frame, type Step } from './poseLib'
 
 // joints that get joined with lines (MediaPipe's 33-point body)
@@ -32,14 +33,7 @@ function getModel() {
   return loader
 }
 
-const voiceKey = 'zeet:coach-voice'
-function speak(t: string, on: boolean) {
-  if (!on || typeof speechSynthesis === 'undefined') return
-  const u = new SpeechSynthesisUtterance(t)
-  u.rate = 1.1
-  speechSynthesis.cancel()
-  speechSynthesis.speak(u)
-}
+function speak(t: string, mode: VoiceMode, kind: 'count' | 'tip' | 'info' = 'info') { say(t, mode, kind) }
 
 type Result = { ex: string; done: number; clean: number; target?: number; secs?: number; goal?: number }
 
@@ -64,7 +58,7 @@ function Coach({ onClose, stream, onRep }: { onClose: () => void; stream?: Media
   const [stepI, setStepI] = useState(0)
   const [results, setResults] = useState<Result[]>([])
   const [restLeft, setRestLeft] = useState(REST)
-  const [voice, setVoice] = useState(() => localStorage.getItem(voiceKey) !== '0')
+  const [voice, setVoice] = useState<VoiceMode>(loadVoiceMode)
   const [rec, setRec] = useState(false)
   const [clip, setClip] = useState<{ url: string; ext: string } | null>(null)
   const video = useRef<HTMLVideoElement>(null)
@@ -178,11 +172,11 @@ function Coach({ onClose, stream, onRep }: { onClose: () => void; stream?: Media
       frame()
     })()
 
-    const say = (t: string, now: number, isBad: boolean) => {
-      if (now - lastTip < 2500) return
+    /** a form tip on screen, spoken softly now and then (never a nonstop nag) */
+    const tipOut = (t: string, now: number, bad: boolean, speakIt: boolean) => {
+      setTip({ t, bad })
       lastTip = now
-      setTip({ t, bad: isBad })
-      speak(t, live.current.voice)
+      if (speakIt) speak(t, live.current.voice, 'tip')
     }
 
     function calibrate(f: Frame | null, now: number) {
@@ -220,53 +214,110 @@ function Coach({ onClose, stream, onRep }: { onClose: () => void; stream?: Media
       }
     }
 
-    /** count and coach one frame; returns true if the form is off right now */
+    /** count and coach one frame; returns true if the form is off right now.
+     *  Rules that keep it honest: the joints the move needs must be clearly seen, you must be in the move's position
+     *  (push-ups: flat with hands down), each phase must show for a few frames in a row, a form problem must last
+     *  half a second before it counts (a baggy shirt flickering doesn't), and super-fast reps get "slow down". */
     function coach(f: Frame, now: number) {
-      const d = live.current.def, st = live.current.step, c = counter.current
+      const d = live.current.def, st = live.current.step, c = counter.current, mode = live.current.voice
       if (d.kind === 'free') return false
-      const fault = d.faults?.find((x) => x.when(f, c.working))
-      if (fault) { if (c.working) c.faulted = true; say(fault.tip, now, true) }
-      const rep = (clean: boolean, note?: string) => {
+      const need = FIT[d.fit]
+      const seen = need.filter((i) => (f.lm[i]?.visibility ?? 0) > 0.55).length
+      if (seen < need.length - 1) {
+        c.working = false; c.goN = c.backN = 0; c.faultTip = ''
+        if (now - c.lostAt > 8000) { c.lostAt = now; tipOut("I can't see all of you, stay in the picture", now, false, false) }
+        return false
+      }
+      const inPos = !d.pos || d.pos(f)
+      // a form problem only counts once it has lasted a moment (and only while you're mid-rep, except holds)
+      const fault = (c.working || d.kind === 'hold') && inPos ? d.faults?.find((x) => x.when(f, c.working)) : undefined
+      if (fault) { if (c.faultTip !== fault.tip) { c.faultTip = fault.tip; c.faultSince = now } }
+      else c.faultTip = ''
+      const faultNow = !!fault && now - c.faultSince > (d.kind === 'hold' ? 900 : 500)
+      if (faultNow && c.working) c.faulted = fault!.tip
+
+      const rep = (clean: boolean, note?: string, speakNote = true) => {
         c.n++
-        if (clean) c.clean++
+        if (clean) { c.clean++; c.run++ } else c.run = 0
         onRep?.()
         navigator.vibrate?.(20)
-        speak(note && !clean ? `${c.n}. ${note}` : String(c.n), live.current.voice)
-        if (note) { setTip({ t: note, bad: !clean }); lastTip = now }
+        let line = note
+        if (!line && clean && mode === 'coach') {
+          if (st.reps && st.reps >= 6 && c.n === st.reps - 3) line = '3 more'
+          else if (st.reps && st.reps >= 10 && c.n === Math.floor(st.reps / 2)) line = 'Halfway there'
+          else if (c.run > 0 && c.run % 4 === 0) line = c.run === 4 && d.cue ? d.cue : praise()
+        }
+        speak(line && speakNote && mode === 'coach' ? `${c.n}. ${line}` : String(c.n), mode, 'count')
+        if (line) { setTip({ t: line, bad: !clean }); lastTip = now }
         if (st.reps && c.n >= st.reps && !c.doneHold) { c.doneHold = true; setTimeout(() => finishRef.current(), 700) }
       }
+      /** a tip after a rep: said the first time, then only every few reps if it keeps happening */
+      const repTip = (tip: string) => {
+        const times = (c.tips[tip] = (c.tips[tip] || 0) + 1)
+        const speakIt = times === 1 || c.n - (c.tipRep[tip] ?? -9) >= 3
+        if (speakIt) c.tipRep[tip] = c.n + 1
+        return { text: coachTip(tip, times), speakIt }
+      }
+
       if (d.kind === 'reps' && d.go && d.back) {
         const m = d.measure?.(f)
         measureNow.current = m ?? null
-        if (!c.working && d.go(f)) { c.working = true; c.best = m ?? null; c.faulted = false }
-        if (c.working && m != null && c.best != null) c.best = d.depth?.best === 'max' ? Math.max(c.best, m) : Math.min(c.best, m)
-        if (c.working && d.back(f) && now - c.last > 350) {
-          c.working = false
-          c.last = now
-          const deep = !d.depth || c.best == null || d.depth.ok(c.best)
-          rep(deep && !c.faulted, !deep ? d.depth!.tip : c.faulted ? undefined : d.cue)
+        if (!inPos) { c.working = false; c.goN = c.backN = 0; return false }
+        if (!c.working) {
+          c.goN = d.go(f) ? c.goN + 1 : 0
+          if (c.goN >= 3) { c.working = true; c.goAt = now; c.best = m ?? null; c.faulted = ''; c.goN = 0 }
+        } else {
+          if (m != null && c.best != null) c.best = d.depth?.best === 'max' ? Math.max(c.best, m) : Math.min(c.best, m)
+          c.backN = d.back(f) ? c.backN + 1 : 0
+          if (c.backN >= 3) {
+            c.working = false; c.backN = 0
+            const tempo = c.lastRep ? now - c.lastRep : (now - c.goAt) * 2
+            if (now - c.goAt < 200) return false // a flicker, not a rep
+            c.lastRep = now
+            const deep = !d.depth || c.best == null || d.depth.ok(c.best)
+            if (!deep) { const t = repTip(d.depth!.tip); rep(false, t.text, t.speakIt) }
+            else if (c.faulted) { const t = repTip(c.faulted); rep(false, t.text, t.speakIt) }
+            else if (tempo < (d.minRepMs ?? 1100)) {
+              const speakIt = c.n - c.slowRep >= 3
+              if (speakIt) c.slowRep = c.n + 1
+              rep(false, slowTip(), speakIt)
+            } else rep(true)
+          }
         }
       } else if (d.kind === 'alt' && d.sideUp && d.sideDown) {
+        if (!inPos) return false
         for (const s of [0, 1] as const) {
-          if (c.alt[s] === 'down' && d.sideUp(f, s) && now - c.last > 180) { c.alt[s] = 'up'; c.last = now; rep(!fault) }
-          else if (c.alt[s] === 'up' && d.sideDown(f, s)) c.alt[s] = 'down'
+          if (c.alt[s] === 'down') {
+            c.altN[s] = d.sideUp(f, s) ? c.altN[s] + 1 : 0
+            if (c.altN[s] >= 2 && now - c.altAt[s] > 250) { c.alt[s] = 'up'; c.altN[s] = 0; c.altAt[s] = now; rep(!faultNow) }
+          } else if (d.sideDown(f, s)) c.alt[s] = 'down'
         }
       } else if (d.kind === 'seq' && d.steps) {
-        if (d.steps[c.seq]?.(f)) {
+        c.goN = d.steps[c.seq]?.(f) ? c.goN + 1 : 0
+        if (c.goN >= 3) {
+          c.goN = 0
           c.seq++
-          if (c.seq >= d.steps.length) { c.seq = 1; rep(true, d.cue) }
+          if (c.seq >= d.steps.length) { c.seq = 1; rep(true) }
         }
       } else if (d.kind === 'hold' && d.good) {
+        if (faultNow && now - lastTip > 7000) {
+          const times = (c.tips[fault!.tip] = (c.tips[fault!.tip] || 0) + 1)
+          tipOut(coachTip(fault!.tip, times), now, true, true)
+        }
         if (d.good(f)) {
           if (!c.holdFrom) c.holdFrom = now
           const ms = c.holdAcc + now - c.holdFrom
           const s = Math.floor(ms / 1000)
-          if (s !== Math.floor(c.holdMs / 1000) && s > 0 && s % 10 === 0) speak(`${s} seconds`, live.current.voice)
+          if (s !== Math.floor(c.holdMs / 1000) && s > 0) {
+            const left = st.secs ? st.secs - s : 0
+            if (st.secs && left > 0 && left <= 3) speak(String(left), mode, 'count')
+            else if (s % 10 === 0) speak(mode === 'coach' && s >= 20 ? `${s} seconds, ${praise().toLowerCase()}` : `${s} seconds`, mode, 'count')
+          }
           c.holdMs = ms
           if (st.secs && ms >= st.secs * 1000 && !c.doneHold) { c.doneHold = true; navigator.vibrate?.([40, 40, 40]); setTimeout(() => finishRef.current(), 300) }
         } else if (c.holdFrom) { c.holdAcc = c.holdMs; c.holdFrom = 0 }
       }
-      return !!fault
+      return faultNow
     }
     return () => {
       stop = true
@@ -288,11 +339,13 @@ function Coach({ onClose, stream, onRep }: { onClose: () => void; stream?: Media
     recorder.current = r
     setRec(true)
   }
+  // voice: full coach → counts only → off
   const toggleVoice = () => {
-    const v = !voice
+    const v: VoiceMode = voice === 'coach' ? 'count' : voice === 'count' ? 'off' : 'coach'
     setVoice(v)
-    localStorage.setItem(voiceKey, v ? '1' : '0')
-    if (!v && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
+    saveVoiceMode(v)
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
+    if (v !== 'off') say(v === 'coach' ? 'Coach voice on' : 'Counting only', v)
   }
 
   const def = byId(plan.steps[stepI]?.ex || 'free')
@@ -307,7 +360,7 @@ function Coach({ onClose, stream, onRep }: { onClose: () => void; stream?: Media
     <div className="pose">
       <div className="pose-top">
         <b className="grow">Form coach{stage !== 'pick' ? ` · ${plan.name}` : ''}</b>
-        {stage !== 'pick' && <button className="iconbtn" aria-label={voice ? 'Turn voice off' : 'Turn voice on'} onClick={toggleVoice}>{voice ? <Volume2 size={20} /> : <VolumeX size={20} />}</button>}
+        {stage !== 'pick' && <button className="chip pose-voice" aria-label={'Voice: ' + (voice === 'coach' ? 'coach' : voice === 'count' ? 'counts only' : 'off')} onClick={toggleVoice}>{voice === 'off' ? <VolumeX size={16} /> : <Volume2 size={16} />} {voice === 'coach' ? 'Coach' : voice === 'count' ? 'Counts' : 'Muted'}</button>}
         <button className="iconbtn" aria-label="Close form coach" onClick={close}><X size={20} /></button>
       </div>
 
@@ -436,7 +489,13 @@ function Coach({ onClose, stream, onRep }: { onClose: () => void; stream?: Media
 }
 
 function newCounter() {
-  return { n: 0, clean: 0, working: false, faulted: false, best: null as number | null, last: 0, alt: ['down', 'down'] as ('up' | 'down')[], seq: 0, holdMs: 0, holdAcc: 0, holdFrom: 0, doneHold: false }
+  return {
+    n: 0, clean: 0, run: 0, working: false, faulted: '', best: null as number | null,
+    goN: 0, backN: 0, goAt: 0, lastRep: 0, slowRep: -9, lostAt: 0,
+    faultTip: '', faultSince: 0, tips: {} as Record<string, number>, tipRep: {} as Record<string, number>,
+    alt: ['down', 'down'] as ('up' | 'down')[], altN: [0, 0], altAt: [0, 0], seq: 0,
+    holdMs: 0, holdAcc: 0, holdFrom: 0, doneHold: false
+  }
 }
 
 function ema(prev: NormalizedLandmark[] | null, next: NormalizedLandmark[], a: number): NormalizedLandmark[] {

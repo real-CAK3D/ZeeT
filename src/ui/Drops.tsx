@@ -7,6 +7,7 @@ import { sb } from '../lib/supabase'
 import { app, toast } from '../lib/app'
 import { Avatar, Sheet, Toggle } from './kit'
 import { Ico } from './icons'
+import { GetAndroidApp, hasWidgetApp } from './GetApp'
 
 // the Android app (v1.3.0+) opens ZeeT with ?drop=1: it has the home screen widget
 if (new URLSearchParams(location.search).get('drop') === '1') localStorage.setItem('zeet:drop-app', '1')
@@ -234,11 +235,17 @@ export async function setupWidget() {
 }
 
 export function WidgetHelp() {
-  if (isAndroid && hasDropApp()) return <button className="btn" onClick={setupWidget}><Ico i={Smartphone} /> Set up my home screen widget</button>
+  if (isAndroid && hasDropApp()) return (
+    <div className="col" style={{ gap: 6 }}>
+      <button className="btn" onClick={setupWidget}><Ico i={Smartphone} /> Set up my home screen widgets</button>
+      <div className="tiny sub">One tap links all of them: Drops, Chats, My stats, Who's on and Shortcuts. Long-press your home screen → Widgets → ZeeT to add more.</div>
+      {!hasWidgetApp() && <GetAndroidApp why="Update the app to get the Chats, My stats, Who's on and Shortcuts widgets." update />}
+    </div>
+  )
+  if (isAndroid) return <GetAndroidApp why="Home screen widgets come with the ZeeT Android app (1.4 or newer)." />
   return (
     <div className="zeetnet-note small">
-      <b>The widget is Android only.</b>{' '}
-      {isAndroid ? <>Update the ZeeT Android app to 1.3 or newer to put drops on your home screen.</> : <>On iPhone and in a browser your drops land here in ZeeT instead.</>}
+      <b>The widgets are Android only.</b> On iPhone and in a browser your drops land here in ZeeT instead.
     </div>
   )
 }
@@ -322,8 +329,11 @@ export function DropsHost() {
   const [compose, setCompose] = useState<{ to?: string } | null>(null)
   const [inbox, setInbox] = useState(false)
   useEffect(() => {
-    const a = (e: Event) => setCompose({ to: (e as CustomEvent).detail?.to })
-    const b = () => setInbox(true)
+    const a = (e: Event) => { sessionStorage.removeItem('zeet:open'); setCompose({ to: (e as CustomEvent).detail?.to }) }
+    const b = () => { sessionStorage.removeItem('zeet:open'); setInbox(true) }
+    // opened from a home screen widget (?drops=1 / ?draw=1) before this was on screen
+    if (sessionStorage.getItem('zeet:open') === 'drops') b()
+    else if (sessionStorage.getItem('zeet:open') === 'draw') a(new CustomEvent('zeet:drop'))
     window.addEventListener('zeet:drop', a)
     window.addEventListener('zeet:drops', b)
     return () => { window.removeEventListener('zeet:drop', a); window.removeEventListener('zeet:drops', b) }

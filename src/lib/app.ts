@@ -136,6 +136,26 @@ async function dailyCheckin() {
   }
 }
 
+/** slow mode: 5 messages in 8 seconds is fine; more than that and you wait a few seconds (the server also refuses 10 in 10s).
+ *  Returns true when the message can go; otherwise shows how long to wait. */
+const sentAt: number[] = []
+let coolUntil = 0
+export function canSend() {
+  const now = Date.now()
+  if (now < coolUntil) {
+    toast(`Slow down, you can send again in ${Math.ceil((coolUntil - now) / 1000)}s`, '🧊')
+    return false
+  }
+  while (sentAt.length && now - sentAt[0] > 8000) sentAt.shift()
+  if (sentAt.length >= 5) {
+    coolUntil = now + 5000
+    toast('Slow down, you can send again in 5s', '🧊')
+    return false
+  }
+  sentAt.push(now)
+  return true
+}
+
 /** 1 XP per message (server caps it at 30/day) */
 let chatXpT = 0
 export function chatXp() {
@@ -468,6 +488,7 @@ export async function sendToUserLive(userId: string, event: string, payload: Rec
 
 // ---------- DMs (device-stored, relayed through zt_mailbox) ----------
 export async function sendDM(to: string, m: Pick<LocalMsg, 'text' | 'kind' | 'data' | 'poll' | 'game'> & { ttl?: number }) {
+  if (!canSend()) return
   const me = app.get()
   const msg: LocalMsg = { id: uid(), thread: 'dm:' + to, from: me.userId, text: m.text, kind: m.kind, data: m.data, poll: m.poll, game: m.game, ts: Date.now(), ttl: m.ttl, mine: true }
   if (m.ttl) msg.expiresAt = Date.now() + m.ttl * 1000

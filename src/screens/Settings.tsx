@@ -41,6 +41,7 @@ import { StatusEditor, StatusLine } from '../ui/StatusEditor'
 import { activeStatus } from '../lib/presence'
 import { SectionTabs, type TabGroup } from '../ui/SectionTabs'
 import { NetCheck } from '../ui/NetCheck'
+import { GetAndroidApp, hasWidgetApp, inAndroidApp, isAndroid } from '../ui/GetApp'
 
 type Sec = 'profile' | 'account' | 'look' | 'av' | 'alerts' | 'privacy' | 'data' | 'access' | 'keys' | 'about' | 'support' | 'ideas' | 'news' | 'zts' | 'danger'
 const SECS: [Sec, string][] = [
@@ -1320,6 +1321,12 @@ function AboutSec() {
         <div className="card small">On iPhone/iPad: tap <b>Share</b> <span className="kbd"><Ico e="⬆" /></span> in Safari, then <b>Add to Home Screen</b>.</div>
       ) : (
         <div className="card small">Use your browser menu → <b>Install app</b> or <b>Add to Home screen</b>. On Mac Safari: File → Add to Dock.</div>
+      )}
+      {isAndroid && !hasWidgetApp() && (
+        <div className="card col" style={{ gap: 6 }}>
+          <b>ZeeT Android app</b>
+          <GetAndroidApp why="Adds home screen widgets, ZeeT Net and the Gang map while ZeeT is closed. Same account, same everything." update={inAndroidApp()} />
+        </div>
       )}
       <button className="btn" onClick={() => setQr(true)}><Ico e="🔳" /> QR to get the app on another device</button>
       <Sheet open={qr} onClose={() => setQr(false)} title="Get ZeeT">

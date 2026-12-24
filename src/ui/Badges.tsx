@@ -234,7 +234,7 @@ export function BadgeMarket() {
       <div className="card small">
         <Ico e="🏪" /> Limited badges are numbered (#1, #2…) and only a few exist, so they're worth a lot. Buy and sell them for aura. Each badge has a market value (the average of its last 10 sales), and listings have to sit between half and double it. The Drip market keeps {fee}% of each sale to keep aura from piling up.
       </div>
-      <div className="seg">
+      <div className="seg seg-grid">
         {(
           [
             ['sale', 'For sale'],

@@ -45,6 +45,10 @@ export type Def = {
   good?: (f: Frame) => boolean
   faults?: Fault[]
   cue?: string
+  /** reps only count while this is true (push-ups: body flat, hands down), so standing around never counts */
+  pos?: (f: Frame) => boolean
+  /** a rep faster than this (ms, down and up) gets a "slow down" (default 1100) */
+  minRepMs?: number
 }
 
 const IDX = { S: [11, 12], E: [13, 14], W: [15, 16], H: [23, 24], K: [25, 26], A: [27, 28], Hl: [29, 30], T: [31, 32] } as const
@@ -73,6 +77,10 @@ const upright = (f: Frame) => lean(f) < 30
 const line = (f: Frame) => A(f, 'S', 'H', 'A') // 180 = shoulder, hip and ankle in a straight line
 const sagging = (f: Frame) => { const s = P(f, 'S'), h = P(f, 'H'), a = P(f, 'A'); return h.y > (s.y + a.y) / 2 }
 const nose = (f: Frame) => f.lm[0]
+/** hands on the floor: both wrists lower than the shoulders */
+const handsDown = (f: Frame) => P(f, 'W', 0).y > P(f, 'S', 0).y && P(f, 'W', 1).y > P(f, 'S', 1).y
+/** standing: ankles well below the hips */
+const standing = (f: Frame) => below(f, P(f, 'A'), P(f, 'H')) > 0.45
 
 export const LIB: Def[] = [
   // ---------- calisthenics ----------
@@ -82,7 +90,8 @@ export const LIB: Def[] = [
     measure: (f) => A(f, 'S', 'E', 'W'), at: 'E',
     go: (f) => A(f, 'S', 'E', 'W') < 105, back: (f) => A(f, 'S', 'E', 'W') > 150,
     depth: { best: 'min', ok: (v) => v < 95, tip: 'Go lower, chest toward the floor' },
-    faults: [{ when: (f) => line(f) < 155, tip: 'Keep your body in one straight line' }],
+    faults: [{ when: (f) => line(f) < 145, tip: 'Keep your body in one straight line' }],
+    pos: (f) => lean(f) > 50 && handsDown(f),
     cue: 'Clean rep'
   },
   {
@@ -91,7 +100,8 @@ export const LIB: Def[] = [
     measure: (f) => A(f, 'S', 'E', 'W'), at: 'E',
     go: (f) => A(f, 'S', 'E', 'W') < 105, back: (f) => A(f, 'S', 'E', 'W') > 150,
     depth: { best: 'min', ok: (v) => v < 95, tip: 'Go lower, chest toward the floor' },
-    faults: [{ when: (f) => A(f, 'S', 'H', 'K') < 150, tip: 'Hips in line with your shoulders and knees' }]
+    faults: [{ when: (f) => A(f, 'S', 'H', 'K') < 140, tip: 'Hips in line with your shoulders and knees' }],
+    pos: (f) => lean(f) > 45 && handsDown(f)
   },
   {
     id: 'pike', name: 'Pike push-ups', cat: 'calisthenics', view: 'side', fit: 'floor', kind: 'reps',
@@ -99,7 +109,8 @@ export const LIB: Def[] = [
     measure: (f) => A(f, 'S', 'E', 'W'), at: 'E',
     go: (f) => A(f, 'S', 'E', 'W') < 110, back: (f) => A(f, 'S', 'E', 'W') > 150,
     depth: { best: 'min', ok: (v) => v < 100, tip: 'Lower your head closer to the floor' },
-    faults: [{ when: (f) => A(f, 'S', 'H', 'A') > 125, tip: 'Hips higher, make a V shape' }]
+    faults: [{ when: (f) => A(f, 'S', 'H', 'A') > 125, tip: 'Hips higher, make a V shape' }],
+    pos: (f) => lean(f) > 30 && handsDown(f)
   },
   {
     id: 'dip', name: 'Dips', cat: 'calisthenics', view: 'side', fit: 'upper', kind: 'reps',
@@ -116,7 +127,8 @@ export const LIB: Def[] = [
     back: (f) => avg(both(f, 'S', 'E', 'W')) > 150,
     measure: (f) => avg(both(f, 'S', 'E', 'W')), at: 'E',
     faults: [{ when: (f, w) => w && Math.abs(P(f, 'W', 0).y - P(f, 'W', 1).y) > 0.12, tip: 'Pull with both arms evenly' }],
-    cue: 'Chin over the bar, nice'
+    cue: 'Chin over the bar, nice',
+    minRepMs: 1400
   },
   {
     id: 'burpee', name: 'Burpees', cat: 'calisthenics', view: 'side', fit: 'full', kind: 'seq',
@@ -144,7 +156,8 @@ export const LIB: Def[] = [
     measure: (f) => A(f, 'H', 'K', 'A'), at: 'K',
     go: (f) => A(f, 'H', 'K', 'A') < 120, back: (f) => A(f, 'H', 'K', 'A') > 160,
     depth: { best: 'min', ok: (v) => v < 100, tip: 'Go a bit lower, thighs to parallel' },
-    faults: [{ when: (f, w) => w && lean(f) > 50, tip: 'Chest up, keep your back straighter' }],
+    faults: [{ when: (f, w) => w && lean(f) > 55, tip: 'Chest up, keep your back straighter' }],
+    pos: standing,
     cue: 'Nice depth'
   },
   {

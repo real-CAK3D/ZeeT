@@ -2,7 +2,7 @@ import { LinkText } from '../ui/Embed'
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import type { Room } from '../lib/supabase'
-import { app, chatXp, toast } from '../lib/app'
+import { app, canSend, chatXp, toast } from '../lib/app'
 import { settings } from '../lib/settings'
 import { MODE_THEMES } from '../lib/theme'
 import { bubbleBg } from '../lib/shop'
@@ -62,6 +62,7 @@ export default function RoomHome({ room: room0, inThisCall, onClose, onVoice, on
   async function send(kind: LocalMsg['kind'], body: string, data?: string) {
     if (!me) return
     if (restrictionOf(me)) return toast("You can't send messages right now", '🔇')
+    if (!canSend()) return
     const m: LocalMsg = { id: uid(), thread, from: me.id, name: me.display_name, avatar: me.avatar, bubble: me.flair?.bubble, text: body, kind, data, ts: Date.now(), mine: true }
     await saveMsg(m)
     void refresh()

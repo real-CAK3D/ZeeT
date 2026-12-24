@@ -86,6 +86,6 @@ export function watchRoomChat(roomId: string, onMsg: (m: LocalMsg) => void) {
 export async function sayRoom(roomId: string, m: Pick<LocalMsg, 'id' | 'kind' | 'text' | 'data' | 'game'>): Promise<string | null> {
   if (!SERVER_KINDS.includes(m.kind)) return null
   const { data, error } = await sb.rpc('zt_room_say', { p_room: roomId, p_client: m.id, p_kind: m.kind, p_text: m.text || '', p_data: m.data ?? null, p_game: m.kind === 'game' ? m.game ?? null : null })
-  if (error) return 'Could not send. Check your connection'
+  if (error) return /too fast/.test(error.message) ? "Slow down, you're sending too fast" : 'Could not send. Check your connection'
   return data?.ok ? null : data?.reason || 'Could not send'
 }

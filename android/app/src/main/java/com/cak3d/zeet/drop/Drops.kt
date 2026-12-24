@@ -34,17 +34,23 @@ object Drops {
 
   /** ask for the newest drop, download its picture if it's new, then redraw every widget. Runs off the main thread. */
   fun refresh(c: Context) {
-    val key = prefs(c).getString("key", null) ?: return render(c)
+    val key = prefs(c).getString("key", null) ?: return Widgets.renderAll(c)
     try {
       val con = URL(FN).openConnection() as HttpURLConnection
       con.requestMethod = "POST"; con.doOutput = true; con.connectTimeout = 15000; con.readTimeout = 20000
       con.setRequestProperty("Content-Type", "application/json")
-      con.outputStream.use { it.write(JSONObject().put("key", key).toString().toByteArray()) }
-      if (con.responseCode == 401) { prefs(c).edit().remove("key").remove("id").apply(); pic(c).delete(); return render(c) }
-      if (con.responseCode !in 200..299) return render(c)
+      val body = JSONObject().put("key", key).put("w", org.json.JSONArray(Widgets.placed(c)))
+        .put("today", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()))
+      con.outputStream.use { it.write(body.toString().toByteArray()) }
+      if (con.responseCode == 401) { prefs(c).edit().clear().apply(); pic(c).delete(); return Widgets.renderAll(c) }
+      if (con.responseCode !in 200..299) return Widgets.renderAll(c)
       val j = JSONObject(con.inputStream.bufferedReader().readText())
+      // Chats / My stats / Who's on: kept as JSON for their widgets
+      val e = prefs(c).edit()
+      for (k in listOf("chat", "stats", "gang")) if (j.has(k)) e.putString("w_$k", j.get(k).toString())
+      e.apply()
       val d = j.optJSONObject("drop")
-      if (d == null) { prefs(c).edit().remove("id").apply(); pic(c).delete(); return render(c) }
+      if (d == null) { prefs(c).edit().remove("id").apply(); pic(c).delete(); return Widgets.renderAll(c) }
       val id = d.getString("id")
       if (id != prefs(c).getString("id", null) || !pic(c).exists()) {
         val img = URL(d.getString("img")).openConnection() as HttpURLConnection
@@ -55,7 +61,7 @@ object Drops {
       }
       prefs(c).edit().putString("id", id).putString("from", d.optString("from", "Someone")).putString("at", d.optString("at")).apply()
     } catch (_: Exception) { /* offline: keep showing the last one */ }
-    render(c)
+    Widgets.renderAll(c)
   }
 
   private fun bitmap(c: Context): Bitmap? {
@@ -104,8 +110,7 @@ object Drops {
 class DropWidget : AppWidgetProvider() {
   override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
     Drops.render(c)
-    val p = goAsync()
-    Thread { try { Drops.refresh(c) } finally { p.finish() } }.start()
+    Widgets.refreshAsync(c, goAsync())
   }
 }
 

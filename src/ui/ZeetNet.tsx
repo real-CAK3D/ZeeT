@@ -5,6 +5,7 @@ import { BluetoothSearching } from 'lucide-react'
 import { sb } from '../lib/supabase'
 import { toast } from '../lib/app'
 import { Ico } from './icons'
+import { GetAndroidApp, inAndroidApp } from './GetApp'
 
 // the Android app (v1.1.0+) opens ZeeT with ?net=1; remember it, so ZeeT Net shows up on this phone
 if (new URLSearchParams(location.search).get('net') === '1') localStorage.setItem('zeet:net-app', '1')
@@ -39,12 +40,11 @@ export function ZeetNetCard() {
           <button className="btn primary" disabled={busy} onClick={open}><Ico i={BluetoothSearching} /> {busy ? 'Opening…' : 'Open ZeeT Net'}</button>
           {n !== null && <div className="tiny sub">{n === 0 ? 'Nobody in your gang has ZeeT Net yet. Put them on.' : `${n} of your gang ${n === 1 ? 'has' : 'have'} ZeeT Net set up.`} Only your gang can see you're near or read your messages.</div>}
         </>
+      ) : isAndroid ? (
+        <GetAndroidApp why="ZeeT Net needs the ZeeT Android app. ZeeT in Chrome or added to your home screen can't use Bluetooth." update={inAndroidApp()} />
       ) : (
         <div className="zeetnet-note small">
-          <b>Only for Android users.</b>{' '}
-          {isAndroid
-            ? <>ZeeT Net works in the ZeeT Android app, version 1.1 or newer. Update the app, then open ZeeT Net from here.</>
-            : <>It needs the ZeeT Android app, so it doesn't work on iPhone or in a browser. You can still chat with Android friends the normal way.</>}
+          <b>Only for Android users.</b> It needs the ZeeT Android app, so it doesn't work on iPhone or in a browser. You can still chat with Android friends the normal way.
         </div>
       )}
     </div>

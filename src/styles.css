@@ -2231,3 +2231,14 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .updcard-t { font-size: 1.35em; }
 .updcard-go { width: 100%; padding: 15px; font-size: 1.1em; margin-top: 6px; }
 .updcard-later { background: none; border: 0; color: inherit; opacity: .7; padding: 8px 16px; font-weight: 600; cursor: pointer; }
+
+/* v0.60: get the Android app */
+.getapp { display: flex; flex-direction: column; gap: 8px; }
+.getapp-btn { justify-content: center; flex-wrap: wrap; text-decoration: none; }
+.getapp-btn .tiny { opacity: .75; }
+.getapp-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+/* tab rows never run off a phone screen: 4-tab rows become 2x2 on narrow phones, any other row scrolls */
+.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+.seg.seg-grid { display: grid; grid-template-columns: repeat(4, auto); }
+@media (max-width: 440px) { .seg.seg-grid { grid-template-columns: 1fr 1fr; border-radius: 20px; } .seg.seg-grid button { text-align: center; } }

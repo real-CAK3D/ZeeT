@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'motion/react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { X, MapPin, Ghost, LocateFixed, Shuffle, Palette, ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react'
+import { GetAndroidApp, inAndroidApp } from './GetApp'
 import { PlansSheet, loadPlans, type Plan, type Draft } from './GangPlans'
 import { app, toast, updateProfile } from '../lib/app'
 import { sb, type Profile } from '../lib/supabase'
@@ -329,7 +330,7 @@ function BgShare() {
   useEffect(() => { sb.rpc('zt_loc_bg').then(({ data }) => setLast((data as string | null) ?? null)) }, [])
   const isAndroid = /Android/i.test(navigator.userAgent)
   if (!isAndroid) return <div className="tiny sub">Your spot updates while ZeeT is open. On the Android app it can also stay fresh when ZeeT is closed.</div>
-  if (!hasBgApp()) return <div className="tiny sub">Update the ZeeT Android app to 1.2 to keep your spot fresh even when ZeeT is closed.</div>
+  if (!hasBgApp()) return <GetAndroidApp why="Get the ZeeT Android app to keep your spot fresh even when ZeeT is closed." update={inAndroidApp()} />
   const on = !!last && Date.now() - new Date(last).getTime() < 30 * 60000
   const open = async () => {
     const { data, error } = await sb.rpc('zt_loc_handoff')

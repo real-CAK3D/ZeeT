@@ -1,7 +1,9 @@
 // zt-drop: Drops on home screen widgets (Android app).
 //  - pg_net (x-hook-secret) {wake: uid}: Firebase push to each of that person's linked phones, so their widget refreshes now
 //  - pg_net (x-hook-secret) {tidy: true}: deletes drops (and their pictures) older than 7 days
+//  - pg_net (x-hook-secret) {wake_chat: [uid]}: push to phones that show the Chats widget (a new room message)
 //  - a phone's widget {key}: the newest drop for that phone's owner, with a short-lived link to the picture
+//  - Android 1.4+ {key, w: ['drop','chat','stats','gang','quick'], today}: also Chats, My stats and Who's on
 // The Firebase service account lives in zt_fcm_cfg (service role only); it never leaves this function.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -45,8 +47,11 @@ async function fcmToken(): Promise<string> {
   return tok.v
 }
 
-async function wake(uid: string) {
-  const { data: devs } = await sb.from('zt_drop_devices').select('key_hash, fcm').eq('user_id', uid).not('fcm', 'is', null)
+async function wake(uid: string | string[], kind = 'drop') {
+  let q = sb.from('zt_drop_devices').select('key_hash, fcm').not('fcm', 'is', null)
+  q = Array.isArray(uid) ? q.in('user_id', uid.slice(0, 500)) : q.eq('user_id', uid)
+  if (kind === 'chat') q = q.contains('widgets', ['chat'])
+  const { data: devs } = await q
   if (!devs?.length) return 0
   const t = await fcmToken()
   let sent = 0
@@ -54,7 +59,7 @@ async function wake(uid: string) {
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa!.project_id}/messages:send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: { token: d.fcm, data: { t: 'drop' }, android: { priority: 'HIGH', ttl: '86400s', collapse_key: 'drop' } } })
+      body: JSON.stringify({ message: { token: d.fcm, data: { t: kind }, android: { priority: kind === 'drop' ? 'HIGH' : 'NORMAL', ttl: kind === 'drop' ? '86400s' : '600s', collapse_key: kind } } })
     })
     if (r.ok) sent++
     else {
@@ -86,17 +91,27 @@ async function sha256(s: string) {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-async function latest(key: string) {
-  const { data: dev } = await sb.from('zt_drop_devices').update({ last_at: new Date().toISOString() }).eq('key_hash', await sha256(key)).select('user_id').maybeSingle()
+const KINDS = ['drop', 'chat', 'stats', 'gang', 'quick']
+async function latest(key: string, w?: unknown, today?: unknown) {
+  const kinds = Array.isArray(w) ? [...new Set(w.filter((k) => KINDS.includes(k as string)))] as string[] : null
+  const up: Record<string, unknown> = { last_at: new Date().toISOString() }
+  if (kinds) up.widgets = kinds
+  const { data: dev } = await sb.from('zt_drop_devices').update(up).eq('key_hash', await sha256(key)).select('user_id').maybeSingle()
   if (!dev) return json({ error: 'unlinked' }, 401)
+  let extra: Record<string, unknown> = {}
+  if (kinds && kinds.some((k) => k !== 'drop' && k !== 'quick')) {
+    const day = typeof today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : new Date().toISOString().slice(0, 10)
+    const { data } = await sb.rpc('zt_widget_data', { p_uid: dev.user_id, p_today: day })
+    extra = (data as Record<string, unknown>) || {}
+  }
   const { data: rows } = await sb.from('zt_drops').select('id, from_id, kind, img, caption, created_at').eq('to_id', dev.user_id).order('created_at', { ascending: false }).limit(1)
   const d = rows?.[0]
-  if (!d) return json({ drop: null })
+  if (!d) return json({ drop: null, ...extra })
   const [{ data: p }, { data: url }] = await Promise.all([
     sb.from('zt_profiles').select('display_name').eq('id', d.from_id).maybeSingle(),
     sb.storage.from('zt-drops').createSignedUrl(d.img, 600)
   ])
-  return json({ drop: { id: d.id, from: p?.display_name || 'Someone', kind: d.kind, caption: d.caption, at: d.created_at, img: url?.signedUrl } })
+  return json({ drop: { id: d.id, from: p?.display_name || 'Someone', kind: d.kind, caption: d.caption, at: d.created_at, img: url?.signedUrl }, ...extra })
 }
 
 Deno.serve(async (req) => {
@@ -109,9 +124,10 @@ Deno.serve(async (req) => {
       if (!cfg || hook !== cfg.hook_secret) return json({ error: 'unauthorized' }, 401)
       if (body.wake) return json({ ok: true, sent: await wake(String(body.wake)) })
       if (body.tidy) return json({ ok: true, removed: await tidy() })
+      if (Array.isArray(body.wake_chat)) return json({ ok: true, sent: await wake(body.wake_chat.map(String), 'chat') })
       return json({ ok: true })
     }
-    if (typeof body.key === 'string' && body.key.length === 64) return await latest(body.key)
+    if (typeof body.key === 'string' && body.key.length === 64) return await latest(body.key, body.w, body.today)
     return json({ error: 'bad request' }, 400)
   } catch (e) {
     console.error('zt-drop', String((e as Error).message).slice(0, 300))

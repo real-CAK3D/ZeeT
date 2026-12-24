@@ -27,7 +27,7 @@
         android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
         android:exported="true"
         android:label="@string/app_name">
-      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://zeetchat.vercel.app/?source=android&amp;net=1&amp;bg=1&amp;drop=1" />
+      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://zeetchat.vercel.app/?source=android&amp;net=1&amp;bg=1&amp;drop=1&amp;w=2" />
       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/bg" />
       <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/bg" />
       <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
@@ -94,6 +94,22 @@
     <receiver android:name="com.cak3d.zeet.drop.DropWidget" android:exported="false" android:label="ZeeT Drops">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/drop_widget_info" />
+    </receiver>
+    <receiver android:name="com.cak3d.zeet.drop.ChatWidget" android:exported="false" android:label="ZeeT Chats">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/chat_widget_info" />
+    </receiver>
+    <receiver android:name="com.cak3d.zeet.drop.StatsWidget" android:exported="false" android:label="ZeeT My stats">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/stats_widget_info" />
+    </receiver>
+    <receiver android:name="com.cak3d.zeet.drop.GangWidget" android:exported="false" android:label="ZeeT Who's on">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/gang_widget_info" />
+    </receiver>
+    <receiver android:name="com.cak3d.zeet.drop.QuickWidget" android:exported="false" android:label="ZeeT Shortcuts">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_widget_info" />
     </receiver>
     <service android:name="com.cak3d.zeet.drop.DropPush" android:exported="false">
       <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>

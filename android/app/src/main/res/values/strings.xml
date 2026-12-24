@@ -3,6 +3,10 @@
   <string name="asset_statements">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://zeetchat.vercel.app\" } }]</string>
   <string name="net_short">ZeeT Net</string>
   <string name="net_long">ZeeT Net (Bluetooth)</string>
+  <string name="chat_widget_desc">The newest messages from your rooms. Tap one to jump in</string>
+  <string name="stats_widget_desc">Your level, Aura, streak and coins</string>
+  <string name="gang_widget_desc">Who in your gang is on right now</string>
+  <string name="quick_widget_desc">One tap to draw a drop, open your drops, chats or gang</string>
   <string name="drop_widget_desc">Drawings, notes and photos from your gang, right on your home screen</string>
   <color name="bg">#000000</color>
   <style name="Theme.ZeeT" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/bg</item></style>

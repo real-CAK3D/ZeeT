@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:background="@drawable/drop_widget_bg" android:padding="6dp" android:gravity="center">
+  <LinearLayout android:id="@+id/q_draw" style="@style/WidgetBtn"><ImageView style="@style/WidgetBtnIcon" android:src="@drawable/ic_w_brush" /><TextView style="@style/WidgetBtnText" android:text="Draw" /></LinearLayout>
+  <LinearLayout android:id="@+id/q_drops" style="@style/WidgetBtn"><ImageView style="@style/WidgetBtnIcon" android:src="@drawable/ic_w_inbox" /><TextView style="@style/WidgetBtnText" android:text="Drops" /></LinearLayout>
+  <LinearLayout android:id="@+id/q_chat" style="@style/WidgetBtn"><ImageView style="@style/WidgetBtnIcon" android:src="@drawable/ic_w_chat" /><TextView style="@style/WidgetBtnText" android:text="Chats" /></LinearLayout>
+  <LinearLayout android:id="@+id/q_gang" style="@style/WidgetBtn"><ImageView style="@style/WidgetBtnIcon" android:src="@drawable/ic_w_users" /><TextView style="@style/WidgetBtnText" android:text="Gang" /></LinearLayout>
+</LinearLayout>
