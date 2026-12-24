@@ -1,6 +1,6 @@
 // "My bot runs my rooms" switch, the bot game builder, and the creator review queue (inside the bot sheet).
 import { useEffect, useState } from 'react'
-import { Brain, Shuffle, Split, Dices, Trash2, Check, X, Plus, BadgeCheck, type LucideIcon } from 'lucide-react'
+import { Brain, Shuffle, Split, Dices, Trash2, Check, X, Plus, BadgeCheck, Circle, type LucideIcon } from 'lucide-react'
 import { app, toast } from '../lib/app'
 import { sb } from '../lib/supabase'
 import { busyClick } from './kit'
@@ -30,6 +30,7 @@ function fromData(g: BotGame): Row[] {
 }
 const STATUS: Record<BotGame['status'], string> = { pending: 'Waiting for a creator', approved: 'Approved', rejected: 'Needs changes' }
 
+type Step = { k: string; label: string; done: boolean; have: number | null; need: number | null }
 type VQ = { owner_id: string; name: string; face: string; vibe: string; xp: number; owner_name: string; owner_handle: string; games: number; cmds: string[] }
 
 export function BotGames({ inRooms, onRooms, bot, onBot }: { inRooms: boolean; onRooms: (on: boolean) => Promise<void> | void; bot: Bot | null; onBot: (b: Bot) => void }) {
@@ -43,11 +44,13 @@ export function BotGames({ inRooms, onRooms, bot, onBot }: { inRooms: boolean; o
   const [about, setAbout] = useState('')
   const [kind, setKind] = useState<Kind>('quiz')
   const [rows, setRows] = useState<Row[]>(blank())
+  const [steps, setSteps] = useState<Step[]>([])
 
   const load = async () => {
     if (!me) return
     const { data } = await sb.from('zt_bot_games').select('*').eq('owner_id', me.id).order('created_at', { ascending: false })
     setGames((data as BotGame[]) || [])
+    sb.rpc('zt_bot_verify_steps').then(({ data: st }) => setSteps(Array.isArray(st) ? (st as Step[]) : []))
     if (creator) {
       const r = await sb.from('zt_bot_games').select('*, zt_profiles!zt_bot_games_owner_id_fkey(display_name, handle)').eq('status', 'pending').order('created_at')
       if (r.error) toast('Could not load games to review: ' + r.error.message, '⚠️')
@@ -83,13 +86,28 @@ export function BotGames({ inRooms, onRooms, bot, onBot }: { inRooms: boolean; o
                 : 'A creator checks your bot. Verified bots can join other people\'s rooms (with the owner\'s OK). Renaming it takes the check away.'}
           </div>
         </span>
+      </div>
+      {(vs === 'none' || vs === 'declined') && steps.length > 0 && (
+        <div className="bot-steps card">
+          <div className="row between"><b className="small">Before you ask</b><span className="tiny sub">{steps.filter((x) => x.done).length} of {steps.length} done</span></div>
+          <div className="bot-steps-bar"><span style={{ width: `${(steps.filter((x) => x.done).length / steps.length) * 100}%` }} /></div>
+          {steps.map((x) => (
+            <div key={x.k} className={'bot-step' + (x.done ? ' done' : '')}>
+              {x.done ? <Check size={16} className="ico-good" /> : <Circle size={16} />}
+              <span className="grow">{x.label}</span>
+              {x.need != null && !x.done && <span className="tiny sub">{x.have}/{x.need}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
         {(vs === 'none' || vs === 'declined') && (
-          <button className="btn sm primary" onClick={busyClick(async () => {
+          <button className="btn sm primary" disabled={steps.length > 0 && steps.some((x) => !x.done)} onClick={busyClick(async () => {
             const { data, error } = await sb.rpc('zt_bot_verify_ask')
             if (error) return toast(error.message, '⚠️')
             onBot(data as Bot)
             toast('Sent to the creators', '✨')
-          })}>Ask</button>
+          })}>{steps.some((x) => !x.done) ? 'Finish the steps to ask' : 'Ask a creator'}</button>
         )}
       </div>
 

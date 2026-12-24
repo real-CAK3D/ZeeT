@@ -310,8 +310,8 @@ export function SupportCenter() {
   }
   return (
     <div className="col">
-      <div className="card col">
-        <button className="btn" onClick={openBugReport}><Ico e="🐞" /> Report a bug (attaches the version and screen)</button>
+      <div className="col">
+        <button className="btn wrapbtn" onClick={openBugReport}><Ico e="🐞" /> <span>Report a bug <span className="tiny sub">adds the app version and a screenshot</span></span></button>
         <h3 style={{ margin: 0 }}><Ico e="🛟" /> Contact the ZeeT team</h3>
         <div className="tiny sub">Messages go to support, moderators and admins. If they can't sort it, they pass it up to the creators. To report a person, you can also tap <Ico e="🚩" /> Report on their profile.</div>
         <div className="row wrap" style={{ gap: 6 }}>

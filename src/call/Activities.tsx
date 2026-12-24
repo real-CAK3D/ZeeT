@@ -144,6 +144,8 @@ function WorkoutPanel({ ses }: { ses: RoomSession }) {
   }, [allReady])
   return (
     <div className="col">
+      <h3><Ico e="🧍" /> Form coach</h3>
+      <FormCoachButton ses={ses} />
       <h3><Ico e="✅" /> Vibe check</h3>
       {ready ? (
         <div className="card">
@@ -163,8 +165,6 @@ function WorkoutPanel({ ses }: { ses: RoomSession }) {
       ) : (
         <button className="btn" onClick={() => ses.dispatch({ t: 'ready/start', ready: { id: uid(), by: me.id, yes: [me.id], at: Date.now() } })}>Start a vibe check ("everyone ready?")</button>
       )}
-      <h3><Ico e="🧍" /> Form coach</h3>
-      <FormCoachButton ses={ses} mine={mine} />
       <h3><Ico e="🔢" /> Rep counter</h3>
       <RepCounter ses={ses} mine={mine} />
       <AnimatePresence>
@@ -183,23 +183,31 @@ function WorkoutPanel({ ses }: { ses: RoomSession }) {
   )
 }
 
-/** pose tracking with dots on your joints; its reps count on the room's board too */
-function FormCoachButton({ ses, mine }: { ses: RoomSession; mine: number }) {
-  const [open, setOpen] = useState(false)
+/** the Form coach inside a room: its reps count on the room's board too (also opened from the call's own button) */
+export function FormCoachModal({ ses, open, onClose }: { ses: RoomSession; open: boolean; onClose: () => void }) {
   const cam = ses.store.use((s) => s.localCam)
+  const mine = ses.shared.use((s) => s.reps)[ses.meProfile.id] || 0
   const count = useRef(mine)
   count.current = mine
+  return (
+    <PoseCoach open={open} onClose={onClose} stream={cam} onRep={() => {
+      const n = count.current + 1
+      count.current = n
+      ses.dispatch({ t: 'reps/set', uid: ses.meProfile.id, count: n, by: 'cam' })
+    }} />
+  )
+}
+
+/** pose tracking with dots on your joints; its reps count on the room's board too */
+function FormCoachButton({ ses }: { ses: RoomSession }) {
+  const [open, setOpen] = useState(false)
   return (
     <>
       <button className="card row gang-opt" onClick={() => setOpen(true)}>
         <span className="gang-opt-ico"><Ico e="🧍" /></span>
-        <span className="grow"><b>Track my form</b><span className="sub small"> Dots on your joints, rep counts and posture tips. Live or from a video.</span></span>
+        <span className="grow"><b>Track my form</b><span className="sub small"> 28 moves and 7 workouts. Dots on your joints, counts your reps out loud, calls out your form. Live or from a video.</span></span>
       </button>
-      <PoseCoach open={open} onClose={() => setOpen(false)} stream={cam} onRep={() => {
-        const n = count.current + 1
-        count.current = n
-        ses.dispatch({ t: 'reps/set', uid: ses.meProfile.id, count: n, by: 'cam' })
-      }} />
+      <FormCoachModal ses={ses} open={open} onClose={() => setOpen(false)} />
     </>
   )
 }
@@ -677,7 +685,7 @@ export function ActivitiesPanel({ ses, start }: { ses: RoomSession; start?: stri
   const mode = ses.room.mode
   const order: Record<string, string[]> = {
     study: ['timer', 'todo', 'watch', 'board', 'polls', 'breakout', 'games', 'sounds'],
-    workout: ['timer', 'workout', 'watch', 'polls', 'games', 'sounds', 'todo', 'board', 'breakout'],
+    workout: ['workout', 'timer', 'watch', 'polls', 'games', 'sounds', 'todo', 'board', 'breakout'],
     gaming: ['games', 'polls', 'sounds', 'watch', 'board', 'timer', 'breakout', 'todo'],
     chill: ['watch', 'games', 'board', 'polls', 'sounds', 'timer', 'todo', 'breakout']
   }

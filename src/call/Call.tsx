@@ -11,7 +11,7 @@ import { settings } from '../lib/settings'
 import { setModeTheme, MODE_THEMES, levelFor } from '../lib/theme'
 import { audioCtx, sfx } from '../lib/sounds'
 import { RoomSession, camOf, screenOf, type Participant } from './session'
-import { ActivitiesPanel, PollsPanel, TimerView, Whiteboard, WatchTogether } from './Activities'
+import { ActivitiesPanel, FormCoachModal, PollsPanel, TimerView, Whiteboard, WatchTogether } from './Activities'
 import { DoorStrip, RoomCommands } from '../ui/Doors'
 import { Avatar, Name, QR, confetti, useNow } from '../ui/kit'
 import { bubbleBg } from '../lib/shop'
@@ -25,7 +25,7 @@ import { runSlash, textCommand, type GameCard } from '../lib/commands'
 import { ztsOnMessage, ztsOnJoin, type ZtsCard } from '../lib/zts/client'
 import { uid } from '../lib/db'
 import { MediaPicker, MediaMsg } from '../ui/Media'
-import { Mic, MicOff, Video as VideoIcon, VideoOff, ScreenShare, Hand, Smile, MessageCircle, Dices, Users, PhoneOff, Maximize, Ellipsis, Send, X, Footprints, Blend, Square, LayoutGrid, Presentation, Volume2, Camera, Sticker, FileCode2 } from 'lucide-react'
+import { Mic, MicOff, Video as VideoIcon, VideoOff, ScreenShare, Hand, Smile, MessageCircle, Dices, Users, PhoneOff, Maximize, Ellipsis, Send, X, Footprints, Blend, Square, LayoutGrid, Presentation, Volume2, Camera, Sticker, FileCode2, PersonStanding } from 'lucide-react'
 
 const QUICK = ['👍', '😂', '❤️', '🔥', '👏', '😮', '🎉', '💀', '🙌', '😭', '💯', '🤯']
 
@@ -118,6 +118,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
   const [layout, setLayout] = useState<'grid' | 'speaker'>('grid')
   const [reactOpen, setReactOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [coachOpen, setCoachOpen] = useState(false)
   const [chatText, setChatText] = useState('')
   const [knocks, setKnocks] = useState<{ id: number; user_id: string; name: string; avatar: string }[]>([])
   const [rec, setRec] = useState<MediaRecorder | null>(null)
@@ -767,6 +768,11 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
         <button className={'cbtn' + (panel === 'activities' ? ' on' : '')} onClick={() => setPanel(panel === 'activities' ? null : 'activities')} aria-label="Activities">
           <Ico i={Dices} />
         </button>
+        {ses.room.mode === 'workout' && (
+          <button className={'cbtn coach' + (coachOpen ? ' on' : '')} onClick={() => setCoachOpen(true)} aria-label="Form coach" title="Form coach: track your reps and form">
+            <Ico i={PersonStanding} />
+          </button>
+        )}
         <button className={'cbtn' + (panel === 'people' ? ' on' : '')} onClick={() => setPanel(panel === 'people' ? null : 'people')} aria-label="People">
           <Ico i={Users} />{hands.length > 0 && <span className="badge"><Ico e="✋" />{hands.length}</span>}
         </button>
@@ -776,6 +782,7 @@ export default function Call({ room, me, mic, cam, onLeave }: { room: Room; me: 
         <button className="cbtn red" onClick={leave} aria-label="Leave">
           <Ico i={PhoneOff} />
         </button>
+        {ses.room.mode === 'workout' && <FormCoachModal ses={ses} open={coachOpen} onClose={() => setCoachOpen(false)} />}
       </div>
     </motion.div>
   )

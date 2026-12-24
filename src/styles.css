@@ -2213,3 +2213,21 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .drop-tile img { width: 100%; height: 100%; object-fit: cover; }
 .drop-tile-by { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; font-size: .7em; color: #fff; background: linear-gradient(transparent, #000a); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drop-big { width: 100%; max-width: 420px; align-self: center; aspect-ratio: 1; border-radius: 18px; border: 1px solid var(--line); }
+
+/* bot verification steps */
+.bot-steps { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.bot-steps-bar { height: 6px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.bot-steps-bar span { display: block; height: 100%; background: var(--grad); border-radius: 99px; transition: width .4s; }
+.bot-step { display: flex; align-items: center; gap: 8px; font-size: .9em; opacity: .85; }
+.bot-step.done { opacity: 1; }
+.bot-step.done .grow { text-decoration: line-through; text-decoration-color: #fff5; }
+/* a button whose words may need two lines on a phone */
+.btn.wrapbtn { white-space: normal; text-align: left; line-height: 1.25; }
+.btn.wrapbtn .tiny { display: block; font-weight: 500; }
+/* update ready: centered card */
+.updmodal { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 24px; background: #0009; backdrop-filter: blur(6px); }
+.updcard { width: min(360px, 100%); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 26px 22px 18px; border-radius: 26px; background: var(--card, #1b1030); border: 1px solid var(--line); box-shadow: 0 20px 60px #000a; }
+.updcard-ic { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: var(--grad); color: #fff; animation: updpulse 1.6s ease-in-out infinite; }
+.updcard-t { font-size: 1.35em; }
+.updcard-go { width: 100%; padding: 15px; font-size: 1.1em; margin-top: 6px; }
+.updcard-later { background: none; border: 0; color: inherit; opacity: .7; padding: 8px 16px; font-weight: 600; cursor: pointer; }
