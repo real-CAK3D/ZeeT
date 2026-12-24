@@ -52,6 +52,16 @@ try {
   await ev(A, async (c) => { const { sb } = await import('/src/lib/supabase.ts'); await sb.rpc('zt_add_friend', { p_code: c }); await (await import('/src/lib/app.ts')).loadFriends() }, bCode)
   await ev(B, async (a) => { const { sb } = await import('/src/lib/supabase.ts'); const { app, loadFriends } = await import('/src/lib/app.ts'); await sb.from('zt_friends').update({ status: 'accepted' }).eq('from_id', a).eq('to_id', app.get().userId); await loadFriends() }, aId)
   await ev(A, async () => (await import('/src/lib/app.ts')).loadFriends())
+  // C is in BOTH A's and B's gang: the closest anyone can be without being sent the drop
+  const C = await user('Cee')
+  const cId = await ev(C, async () => (await import('/src/lib/app.ts')).app.get().userId)
+  const cCode = await ev(C, async () => (await import('/src/lib/app.ts')).app.get().me.friend_code)
+  for (const [P, pid] of [[A, aId], [B, bId]]) {
+    await ev(P, async (c) => { const { sb } = await import('/src/lib/supabase.ts'); await sb.rpc('zt_add_friend', { p_code: c }) }, cCode)
+    await ev(C, async (x) => { const { sb } = await import('/src/lib/supabase.ts'); const { app } = await import('/src/lib/app.ts'); await sb.from('zt_friends').update({ status: 'accepted' }).eq('from_id', x).eq('to_id', app.get().userId) }, pid)
+  }
+  for (const P of [A, B, C]) await ev(P, async () => (await import('/src/lib/app.ts')).loadFriends())
+  ok('C is in both gangs', (await ev(C, async () => (await import('/src/lib/app.ts')).app.get().friends.filter((f) => f.status === 'accepted').length)) === 2)
 
   // B links a "phone" (this script) for the widget
   const code = await ev(B, async () => (await (await import('/src/lib/supabase.ts')).sb.rpc('zt_drop_handoff')).data)
@@ -80,7 +90,7 @@ try {
   await A.screenshot({ path: OUT + '/composer.png' })
   ok('send turns on after drawing', !(await send.isDisabled()))
   await send.click()
-  ok('sent toast', await vis(A.getByText('Dropped!')))
+  ok('sent toast', await vis(A.getByText('Dropped!'), 20000)) // the upload can take a while
   const rows = await ev(B, async () => (await (await import('/src/lib/supabase.ts')).sb.from('zt_drops').select('kind, img')).data)
   ok('B has the drop', rows?.length === 1 && rows[0].kind === 'draw', JSON.stringify(rows))
 
@@ -89,6 +99,23 @@ try {
   ok('widget gets the newest drop with sender', w.drop?.from === 'Artsy' && !!w.drop.img, JSON.stringify({ ...w.drop, img: !!w.drop?.img }))
   const img = w.drop?.img ? await fetch(w.drop.img) : null
   ok('widget picture downloads', img?.status === 200 && /webp/.test(img.headers.get('content-type') || ''), String(img?.status))
+
+  // C (gang with both, not picked) tries every way to see A's drop to B
+  const peekC = await ev(C, async (path) => {
+    const { sb } = await import('/src/lib/supabase.ts')
+    const all = (await sb.from('zt_drops').select('*')).data
+    const byPath = (await sb.from('zt_drops').select('*').eq('img', path)).data
+    const signed = await sb.storage.from('zt-drops').createSignedUrl(path, 60)
+    const dl = await sb.storage.from('zt-drops').download(path)
+    const list = (await sb.storage.from('zt-drops').list(path.split('/')[0])).data
+    return { all: all?.length, byPath: byPath?.length, signed: !!signed.data?.signedUrl, dl: !!dl.data, list: list?.length ?? 0 }
+  }, rows[0].img)
+  ok("C can't see the drop record", peekC.all === 0 && peekC.byPath === 0, JSON.stringify(peekC))
+  ok("C can't get a link to the picture", !peekC.signed, JSON.stringify(peekC))
+  ok("C can't download the picture", !peekC.dl, JSON.stringify(peekC))
+  ok("C can't list A's pictures", peekC.list === 0, JSON.stringify(peekC))
+  const pub = await fetch(`https://rmshsswlodfvdffnlqdy.supabase.co/storage/v1/object/public/zt-drops/${rows[0].img}`)
+  ok('no public link to the picture', pub.status >= 400, String(pub.status))
   const bad = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'f'.repeat(64) }) })
   ok('wrong widget key refused', bad.status === 401)
 
@@ -114,6 +141,16 @@ try {
   ok('opens big with Drop one back', await vis(B.getByRole('button', { name: 'Drop one back' })))
   await B.screenshot({ path: OUT + '/view.png' })
   await B.getByRole('button', { name: 'Back', exact: true }).click()
+
+  // a drop to B and C together: each sees their own copy, neither sees who else got it
+  const firstImg = rows[0].img
+  const groupN = await ev(A, async ([b, c, path]) => (await (await import('/src/lib/supabase.ts')).sb.rpc('zt_drop_send', { p_to: [b, c], p_kind: 'draw', p_img: path })).data, [bId, cId, firstImg])
+  ok('group drop reaches both', groupN === 2, String(groupN))
+  const cSees = await ev(C, async (path) => { const { sb } = await import('/src/lib/supabase.ts'); const r = (await sb.from('zt_drops').select('to_id')).data; const dl = await sb.storage.from('zt-drops').download(path); return { rows: r, dl: !!dl.data } }, firstImg)
+  ok('C now sees only their own copy', cSees.rows?.length === 1 && cSees.rows[0].to_id === cId, JSON.stringify(cSees.rows))
+  ok('C can open the picture they were sent', cSees.dl)
+  const bSees = await ev(B, async (c) => (await (await import('/src/lib/supabase.ts')).sb.from('zt_drops').select('to_id').eq('to_id', c)).data?.length, cId)
+  ok("B can't see that C got it too", bSees === 0, String(bSees))
 
   // B turns drops off -> A's next drop reaches nobody
   await B.getByRole('switch', { name: 'Let my gang drop on me' }).click()
