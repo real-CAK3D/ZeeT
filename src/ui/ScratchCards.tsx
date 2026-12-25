@@ -153,7 +153,7 @@ function Pool() {
         Throw in the pot as much or as little aura as you like. Your first throw-in each week earns a ticket. On the 1st of next month one ticket is drawn and that
         person takes the whole pot.
       </div>
-      <div className="row tiny">
+      <div className="row wrap tiny">
         <span className="chip"><Ico e="🎟" /> Your tickets: {info?.my_tickets ?? 0}</span>
         <span className="chip">All tickets: {info?.tickets ?? 0}</span>
         <span className="chip">You threw in: <Ico e="✨" /> {fmtPts(info?.my_total || 0)}</span>

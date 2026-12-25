@@ -1109,7 +1109,7 @@ function AccountSec({ onDanger }: { onDanger: () => void }) {
         Log out
       </button>
 
-      <button className="btn ghost" style={{ color: 'var(--danger)' }} onClick={onDanger}>
+      <button className="btn ghost wrapbtn" style={{ color: 'var(--danger)' }} onClick={onDanger}>
         <Ico e="⚠" /> Danger zone: delete account and more →
       </button>
     </div>

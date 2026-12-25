@@ -282,7 +282,7 @@ export function BadgeMarket() {
             if (!b) return null
             const listed = m.listings.find((l) => l.user_id === me.id && l.badge_key === o.badge_key)
             return (
-              <div key={o.badge_key} className="card row" style={{ gap: 12 }}>
+              <div key={o.badge_key} className="card row mybadge" style={{ gap: 12 }}>
                 <button className="bcell" onClick={() => setInfo({ b, serial: o.serial })}>
                   <BadgeImg b={b} size={64} serial={o.serial} />
                 </button>
@@ -301,7 +301,7 @@ export function BadgeMarket() {
                     Unlist
                   </button>
                 ) : (
-                  <div className="row" style={{ gap: 6 }}>
+                  <div className="row mybadge-sell" style={{ gap: 6 }}>
                     <input className="in" inputMode="numeric" placeholder={vals[o.badge_key] ? String(vals[o.badge_key].value) : 'Price'} aria-label={'Price for ' + b.name} style={{ width: 110 }} value={price[o.badge_key] || ''} onChange={(e) => setPrice({ ...price, [o.badge_key]: e.target.value })} />
                     <button className="btn sm primary" onClick={() => sell(o)}>
                       Sell

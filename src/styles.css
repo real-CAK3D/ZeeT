@@ -2242,3 +2242,39 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
 .seg::-webkit-scrollbar { display: none; }
 .seg.seg-grid { display: grid; grid-template-columns: repeat(4, auto); }
 @media (max-width: 440px) { .seg.seg-grid { grid-template-columns: 1fr 1fr; border-radius: 20px; } .seg.seg-grid button { text-align: center; } }
+
+/* v0.60.1: small and narrow phones (old 320 px phones, Fold cover screens) */
+@media (max-width: 400px) {
+  /* tab rows wrap onto a second line instead of hiding tabs off the edge */
+  .seg:not(.seg-grid) { flex-wrap: wrap; border-radius: 20px; justify-content: center; }
+}
+@media (max-width: 340px) {
+  /* long buttons wrap their words instead of running off */
+  .btn { white-space: normal; text-align: center; }
+}
+@media (max-width: 440px) {
+  /* the update card: words on top, buttons underneath */
+  .wn-news { flex-wrap: wrap; }
+  .wn-news > .grow { flex: 1 1 calc(100% - 60px); }
+  .wn-news > .btn { flex: 1; }
+}
+@media (max-width: 520px) {
+  /* badges you own: picture and words on top, price + Sell underneath (they used to squash the words) */
+  .mybadge { flex-wrap: wrap; }
+  .mybadge > .grow { flex: 1 1 calc(100% - 90px); min-width: 0; }
+  .mybadge-sell { flex: 1 1 100%; }
+  .mybadge-sell .in { flex: 1; width: auto !important; min-width: 0; }
+}
+@media (max-width: 400px) {
+  .lockin { flex-wrap: wrap; }
+  .lockin > .grow { flex: 1 1 calc(100% - 50px); min-width: 0; }
+  .lockin > .btn { flex: 1 1 100%; }
+}
+@media (max-width: 340px) {
+  .dangerrow { flex-wrap: wrap; }
+  .dangerrow > .grow { flex: 1 1 100%; }
+  .dangerrow > .btn { flex: 1 1 100%; }
+  .quest { flex-wrap: wrap; }
+  .quest > .grow { flex: 1 1 calc(100% - 50px); min-width: 0; }
+  .quest > .btn { flex: 1 1 100%; }
+}

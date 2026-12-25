@@ -138,7 +138,7 @@ export default function Home() {
       </button>}
       <CrystalBall open={ball} onClose={() => setBall(false)} start="spin" />
       {!me.has_login && (
-        <div className="card row" style={{ gap: 12, borderColor: 'var(--accent)' }}>
+        <div className="card row lockin" style={{ gap: 12, borderColor: 'var(--accent)' }}>
           <Ico e="🔐" size={28} />
           <div className="grow">
             <b>Lock in your account</b>

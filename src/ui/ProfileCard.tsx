@@ -349,7 +349,7 @@ function ProfileCard({ uid, onClose }: { uid: string; onClose: () => void }) {
           <Avatar emoji={p.avatar} color={p.color} size={40} url={p.avatar_url} flair={p.flair} />
           <div className="grow" style={{ minWidth: 0 }}>
             <b className="ellipsis" style={{ display: 'block' }}><Name p={p} /></b>
-            <span className="tiny sub">@{p.handle} · Lv {lvl}</span>
+            <span className="tiny sub ellipsis" style={{ display: 'block' }}>@{p.handle} · Lv {lvl}</span>
           </div>
           {flipBtn('Front')}
           <button className="iconbtn" onClick={onClose} aria-label="Close">✕</button>
