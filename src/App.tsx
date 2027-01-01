@@ -13,6 +13,7 @@ import { finishSpotifyLogin, startNowPlaying, takeDiscordReturn, finishDiscordLo
 import { settings } from './lib/settings'
 import { levelFor } from './lib/theme'
 import { Background, Splash, Toasts, confetti } from './ui/kit'
+import { BackupHost } from './ui/Backup'
 import { DropsHost, openDrop, openDrops } from './ui/Drops'
 import { ProfileCardHost } from './ui/ProfileCard'
 import { AgeGate } from './ui/AgeCheck'
@@ -433,6 +434,7 @@ export default function App() {
       {s.me && <BotRoomHost />}
       {s.me && <CoachHost />}
       {s.me && <DropsHost />}
+      {s.me && <BackupHost />}
       {s.me && <CmdBoardHost />}
       {s.me && <BrainSheet />}
       {s.me && <ZtsStudio />}

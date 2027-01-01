@@ -2278,3 +2278,9 @@ sup.tm { font-size: 0.45em; vertical-align: super; margin-left: 1px; opacity: 0.
   .quest > .grow { flex: 1 1 calc(100% - 50px); min-width: 0; }
   .quest > .btn { flex: 1 1 100%; }
 }
+
+/* v0.61: chat backup */
+.bkcard { display: flex; flex-direction: column; gap: 10px; }
+.bk-ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--grad); color: #fff; flex: none; }
+.bk-warn { padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); background: var(--soft); }
+.msg-wait { opacity: .7; font-style: italic; }

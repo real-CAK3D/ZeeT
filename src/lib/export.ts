@@ -37,7 +37,7 @@ export async function exportMyData(includeMessages: boolean) {
   const out: Record<string, unknown> = {
     exported_at: new Date().toISOString(),
     app: 'ZeeT',
-    note: 'Your ZeeT data. Direct messages live only on your devices, so the ones included here come from this device.',
+    note: 'Your ZeeT data. Direct messages live on your devices (and, locked, in your chat backup if it is on), so the ones included here come from this device.',
     profile,
     friends,
     blocked: blocks,
@@ -58,6 +58,7 @@ export async function exportMyData(includeMessages: boolean) {
     stonks_company: company,
     stonks_shares: holdings,
     stonks_trades: stockTrades,
+    chat_backup: await rows('zt_backups', (q) => q.maybeSingle(), 'created_at,updated_at,bytes'),
     settings_on_this_device: settings.get()
   }
   if (includeMessages) {

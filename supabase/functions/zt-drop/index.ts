@@ -1,6 +1,6 @@
 // zt-drop: Drops on home screen widgets (Android app).
 //  - pg_net (x-hook-secret) {wake: uid}: Firebase push to each of that person's linked phones, so their widget refreshes now
-//  - pg_net (x-hook-secret) {tidy: true}: deletes drops (and their pictures) older than 7 days
+//  - pg_net (x-hook-secret) {tidy: true}: deletes drops (and their pictures) older than 7 days, and leftover chat backup files
 //  - pg_net (x-hook-secret) {wake_chat: [uid]}: push to phones that show the Chats widget (a new room message)
 //  - a phone's widget {key}: the newest drop for that phone's owner, with a short-lived link to the picture
 //  - Android 1.4+ {key, w: ['drop','chat','stats','gang','quick'], today}: also Chats, My stats and Who's on
@@ -83,7 +83,11 @@ async function tidy() {
   const { data: orphans } = await sb.rpc('zt_drop_orphans')
   const gone = (orphans || []) as string[]
   for (let i = 0; i < gone.length; i += 100) await sb.storage.from('zt-drops').remove(gone.slice(i, i + 100))
-  return (old?.length ?? 0) + gone.length
+  // chat backup files whose owner deleted their account or turned backup off
+  const { data: bk } = await sb.rpc('zt_backup_orphans')
+  const left = (bk || []) as string[]
+  for (let i = 0; i < left.length; i += 100) await sb.storage.from('zt-backup').remove(left.slice(i, i + 100))
+  return (old?.length ?? 0) + gone.length + left.length
 }
 
 async function sha256(s: string) {

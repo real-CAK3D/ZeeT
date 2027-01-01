@@ -4,10 +4,11 @@ import { Ico } from '../ui/icons'
 
 // Bump this whenever any of the three documents change in a way people should re-read.
 // Everyone whose accepted version is older sees the accept screen again.
-export const LEGAL_VERSION = '2026-12-24.25'
-export const LEGAL_UPDATED = 'December 23, 2026'
+export const LEGAL_VERSION = '2027-01-01.26'
+export const LEGAL_UPDATED = 'January 1, 2027'
 /** what changed in this version, shown on the "please re-read" screen */
 export const LEGAL_CHANGES = [
+  "Chat backup (optional, off unless you turn it on): your direct messages, photos and voice notes are locked on your phone with a backup password only you know, then stored on our server so a new phone can get them back. We can't read the backup or reset its password. Disappearing messages are never in it. You can delete it any time in Settings > Data.",
   "Home screen widgets (Android app): besides Drops, you can add Chats, My stats, Who's on and Shortcuts widgets. Once you link them, the phone uses its widget key to fetch the newest messages from your rooms, your own stats, and which of your gang are online, and shows them on your home screen, where anyone holding your unlocked phone can see them. When someone writes in one of your rooms, Firebase Cloud Messaging sends the phone a signal (no text) so the Chats widget updates. Remove the widgets or unlink them any time.",
   "Drops: pictures, notes and drawings you send to your gang with Drops are stored on our server (Supabase) so the people you picked can see them, in ZeeT and on their home screen widget, and are deleted after 7 days. Only you and the people you sent one to can see it. If you link the ZeeT Android app's Drops widget, we store a key for that phone and the push token Google's Firebase Cloud Messaging gives it, so the widget updates the moment someone drops on you. The push itself carries no picture or text, only a signal to check for new drops. You can turn drops off, delete drops you got, or unlink the widget any time.",
   "ZeeT Net now reaches further: when a ZeeT Net phone has internet, the locked messages it carries also pass through our server for up to 24 hours so they can reach your gang far away. We can't read them. Turn off \"Reach further over the internet\" in ZeeT Net to keep messages Bluetooth-only.",
@@ -215,6 +216,9 @@ export function Privacy() {
         </li>
         <li>
           <b>Delivering messages:</b> while a private message waits to be delivered it also sits in a delivery box, which is emptied as soon as the other person's app picks it up. Reactions, poll votes and "Seen" receipts travel the same way (turn off read receipts in Settings if you don't want to send them). After that your messages live on your devices (and in the 90-day safety record above).
+        </li>
+        <li>
+          <b>Chat backup (optional):</b> if you turn it on, a copy of your direct messages, photos and voice notes is encrypted on your phone and then stored on our server (Supabase) until you delete it. It is locked with a backup password only you know: we can't open it, and we can't reset the password if you forget it. We can see only that you have a backup, when it last ran, and the number, names and sizes of its files (named by month and by random-looking codes). Disappearing messages are never included. Delete it any time in Settings → Data; deleting your account deletes it too. This is separate from the 90-day safety record above, which works the same whether backup is on or off.
         </li>
         <li>
           <b>Room chat:</b> text messages, GIFs and stickers you send in a room, from its chat or from a call in it, are saved in that room on our servers for <b>30 days</b> (only the newest 500 are kept), with your name, avatar and when you sent it, so the room's members can scroll back. Only current members of the room can read them, and you won't see messages from people you've blocked. Photos sent in a call aren't saved there; they only go to the people in the call. Room chat is also in the 90-day safety record above.

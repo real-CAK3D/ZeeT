@@ -20,6 +20,11 @@ export type LocalMsg = {
   /** slash-command result card (game moves, rolls, custom commands) */
   game?: import('./commands').GameCard
   mine?: boolean
+  /** the account on this device it belongs to (someone else may sign in here later) */
+  own?: string
+  /** restored from a backup, its photo or voice note is still loading / wasn't in the backup */
+  need?: 1
+  lost?: 1
 }
 
 export type Todo = { id: string; room: string; text: string; done: boolean; by: string; ts: number }
@@ -38,6 +43,11 @@ class ZeetDB extends Dexie {
   }
 }
 export const db = new ZeetDB()
+/** who is signed in (set at boot), stamped on every message saved here */
+export const owner = { id: '' }
+db.msgs.hook('creating', (_k, m) => {
+  if (!m.own && owner.id) m.own = owner.id
+})
 
 export async function saveMsg(m: LocalMsg) {
   await db.msgs.put(m)

@@ -10,7 +10,7 @@ import { ParticleNetwork } from '../fx/ParticleNetwork'
 const FEATURES = [
   { i: Video, t: 'Hang out live', d: 'Drop into rooms with your gang. Video, voice, screen share, watch parties, a shared whiteboard and study timers.' },
   { i: Phone, t: 'Call anyone in your gang', d: 'Ring a friend like a normal phone call. Missed it? They can leave you a quick message.' },
-  { i: MessageCircle, t: 'DMs that stay yours', d: 'Chats, voice notes, stickers and polls. Messages live on your phone, not on our servers.' },
+  { i: MessageCircle, t: 'DMs that stay yours', d: 'Chats, voice notes, stickers and polls. Your chats live on your phone, with an optional backup only you can open.' },
   { i: Sparkles, t: 'Post your vibe', d: "Share what you're up to. Your gang can heart it and reply." },
   { i: ZeetCoin, t: 'Earn aura', d: 'Hang out, chat and finish side quests to earn aura, then spend it in the Swag shop.' },
   { i: CreditCard, t: 'Holo profile cards', d: 'A shiny holographic card for your profile with frames, name effects and animated headers.' },

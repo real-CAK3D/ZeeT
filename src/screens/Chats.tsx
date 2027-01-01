@@ -1,3 +1,4 @@
+import { BackupNudge } from '../ui/Backup'
 import { LinkText } from '../ui/Embed'
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
@@ -100,6 +101,7 @@ export default function Chats() {
     <div className="col" style={{ gap: 12 }}>
       <h1>Chats</h1>
       <div className="tiny sub"><Ico e="🔐" /> Messages live on your devices. A safety copy is kept for 90 days (see Privacy).</div>
+      <BackupNudge hasChats={Object.keys(last).length > 0} />
       {sorted.length === 0 && (
         <div className="card empty">
           <div className="big"><Ico e="💬" size={40} /></div>
@@ -365,6 +367,7 @@ function Thread({ friendId }: { friendId: string }) {
                 onDoubleClick={() => reactTo(friendId, m.id, m.reactions?.[s.userId] === '❤️' ? null : '❤️')}
                 style={(m.kind === 'text' && /^\p{Extended_Pictographic}{1,3}$/u.test(m.text)) || m.kind === 'sticker' || m.kind === 'gif' ? { fontSize: 42, background: 'none', border: 0, padding: 0 } : undefined}
               >
+                {(m.need || m.lost) && <div className="small msg-wait">{m.need ? (m.kind === 'voice' ? 'Voice note loading from your backup…' : 'Photo loading from your backup…') : m.kind === 'voice' ? "This voice note wasn't in your backup" : "This photo wasn't in your backup"}</div>}
                 {m.kind === 'image' && safeMedia(m.data) && <img src={m.data} alt="" />}
                 {(m.kind === 'gif' || (m.kind === 'sticker' && isZeetSticker(m.data))) && <MediaMsg kind={m.kind} data={m.data} />}
                 {m.kind === 'sticker' && safeMedia(m.data) && (

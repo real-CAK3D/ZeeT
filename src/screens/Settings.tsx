@@ -34,6 +34,8 @@ import { VerifyButton, isProven } from '../ui/Verify'
 import { SupportCenter } from '../ui/Support'
 import { IdeasCenter } from '../ui/Ideas'
 import { Ico } from '../ui/icons'
+import { BackupSec } from '../ui/Backup'
+import { backup, deviceCleared, removeBackup } from '../lib/backup'
 import { TAP_LOOKS } from '../fx/Sparks'
 import { HoloEditor } from '../ui/HoloEditor'
 const ImageCropper = lazy(() => import('../ui/ImageCropper').then((m) => ({ default: m.ImageCropper })))
@@ -1000,6 +1002,7 @@ function DataSec() {
   }, [])
   return (
     <div className="col">
+      <BackupSec />
       <Row title={<><Ico e="☀️" /> Keep screen on</>} desc="Stop your phone going to sleep while ZeeT is open"><Toggle on={s.keepAwake !== false} onChange={(v) => settings.set({ keepAwake: v })} /></Row>
       <Row title="Data saver" desc="Lower video quality and bandwidth"><Toggle on={s.dataSaver} onChange={(v) => settings.set({ dataSaver: v })} /></Row>
       <Row title="Battery saver auto mode" desc="Switch on data saver when your battery drops below 20%"><Toggle on={s.batteryAuto} onChange={(v) => settings.set({ batteryAuto: v })} /></Row>
@@ -1170,8 +1173,9 @@ function DangerSec() {
     })
   const clearMessages = () =>
     run('msgs', async () => {
-      if (!confirm('Delete all chat messages saved on this device? Your gang keeps their copies.')) return
+      if (!confirm('Delete all chat messages saved on this device? Your gang keeps their copies.' + (backup.get().on ? ' Your chat backup stays too (delete it under Data).' : ''))) return
       await db.msgs.clear()
+      await deviceCleared()
       window.dispatchEvent(new CustomEvent('zeet:msgs'))
       toast('Messages on this device cleared', '🧹')
     })
@@ -1186,6 +1190,8 @@ function DangerSec() {
       // remove my uploaded pictures first (storage files don't cascade)
       const { data: files } = await sb.storage.from('zeet-media').list(me.id, { limit: 1000 })
       if (files?.length) await sb.storage.from('zeet-media').remove(files.map((f) => `${me.id}/${f.name}`))
+      // and the chat backup (anything missed is swept up at night)
+      if (backup.get().row) await removeBackup().catch(() => {})
       const { error } = await sb.rpc('zt_delete_account', { p_confirm: del })
       if (error) throw error
       await signOutDevice().catch(() => {})

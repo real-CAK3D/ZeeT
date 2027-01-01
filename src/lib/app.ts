@@ -4,8 +4,9 @@ import { createStore } from './store'
 import { loadRoles, loadConfig } from './roles'
 import { loadBadges, startHeartbeat } from './badges'
 import { loadShopLive } from './shop'
-import { db, saveMsg, addMsg, uid, purgeExpired, type LocalMsg } from './db'
+import { db, owner, saveMsg, addMsg, uid, purgeExpired, type LocalMsg } from './db'
 import { sfx, vibrate } from './sounds'
+import { startBackup, chatDeleted } from './backup'
 import { settings } from './settings'
 import { checkAlerts } from './alerts'
 import { gotPing, gotPong } from './ping'
@@ -82,6 +83,7 @@ export async function boot() {
   }
   const userId = data.session!.user.id
   app.set({ userId })
+  owner.id = userId
   // roles + app settings are tiny and needed for badges, the admin tab and the welcome screen
   await Promise.all([loadRoles(), loadConfig()]).catch(() => {})
   loadBadges().catch(() => {})
@@ -206,6 +208,7 @@ async function afterProfile() {
   // my own and my friends' profile changes (now playing, status, points) arrive live
   watchProfiles()
   await pullMail()
+  startBackup()
   // catch up on messages whose live ping was missed while the app slept or was offline
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) pullMail()
@@ -635,6 +638,9 @@ async function pullMailOnce() {
   }
 }
 export async function clearThread(thread: string) {
+  const media: string[] = []
+  await db.msgs.where('thread').equals(thread).each((m) => { if (m.data || m.need) media.push(m.id) })
   await db.msgs.where('thread').equals(thread).delete()
+  await chatDeleted(thread, media)
   window.dispatchEvent(new CustomEvent('zeet:msgs'))
 }
